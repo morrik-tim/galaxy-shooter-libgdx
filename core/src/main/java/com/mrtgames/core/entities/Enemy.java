@@ -1,0 +1,328 @@
+package com.mrtgames.core.entities;
+
+import com.mrtgames.core.main.GamePanel;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+
+/** Враг с параметрами, зависящими от типа и ранга; враги движутся и отскакивают от краёв поля. */
+public class Enemy {
+    /** Координаты, скорость, радиус, запас здоровья, тип и ранг задают поведение врага. */
+    private double x;
+    private double y;
+    private int r;
+    private double dx;
+    private double dy;
+    private double rad;
+    private double speed;
+    private int health;
+    private int type;
+    private int rank;
+    private Color color;
+    private Color color2;
+    /** Флаги анимации, смерти, временного замедления и усиленного урона. */
+    private boolean ready;
+    private boolean dead;
+    private boolean hit;
+    private long hitTimer;
+    private boolean doubDamage;
+    private boolean tripleDamage;
+    private boolean slow;
+    public BufferedImage img;
+
+    /** Создаёт врага заданного типа и ранга, назначая ему размер, скорость и здоровье. */
+    public Enemy(int type, int rank) {
+        this.type = type;
+        this.rank = rank;
+        if (type == 1) {
+            this.color = new Color(255, 69, 0, 128);
+            if (rank == 1) {
+                this.speed = 2.0;
+                this.r = 4;
+                this.health = 2;
+            }
+            if (rank == 2) {
+                this.speed = 3.0;
+                this.r = 5;
+                this.health = 3;
+            }
+            if (rank == 3) {
+                this.speed = 1.5;
+                this.r = 6;
+                this.health = 6;
+            }
+        }
+        if (type == 2) {
+            this.color = new Color(255, 171, 15, 128);
+            if (rank == 1) {
+                this.speed = 4.0;
+                this.r = 7;
+                this.health = 3;
+            }
+            if (rank == 2) {
+                this.speed = 2.0;
+                this.r = 8;
+                this.health = 6;
+            }
+            if (rank == 3) {
+                this.speed = 1.5;
+                this.r = 9;
+                this.health = 8;
+            }
+        }
+        if (type == 3) {
+            this.color = new Color(255, 242, 161, 128);
+            if (rank == 1) {
+                this.speed = 2.5;
+                this.r = 10;
+                this.health = 7;
+            }
+            if (rank == 2) {
+                this.speed = 1.7;
+                this.r = 11;
+                this.health = 8;
+            }
+            if (rank == 3) {
+                this.speed = 1.0;
+                this.r = 12;
+                this.health = 12;
+            }
+        }
+        if (type == 4) {
+            this.color = new Color(248, 247, 255, 128);
+            if (rank == 1) {
+                this.speed = 2.0;
+                this.r = 13;
+                this.health = 8;
+            }
+            if (rank == 2) {
+                this.speed = 1.0;
+                this.r = 14;
+                this.health = 8;
+            }
+            if (rank == 3) {
+                this.speed = 1.0;
+                this.r = 15;
+                this.health = 15;
+            }
+        }
+        if (type == 5) {
+            this.color = new Color(248, 247, 255, 128);
+            if (rank == 1) {
+                this.speed = 3.0;
+                this.r = 16;
+                this.health = 10;
+            }
+            if (rank == 2) {
+                this.speed = 3.0;
+                this.r = 17;
+                this.health = 11;
+            }
+            if (rank == 3) {
+                this.speed = 4.0;
+                this.r = 18;
+                this.health = 7;
+            }
+        }
+        if (type == 6) {
+            this.color = new Color(202, 215, 255, 128);
+            if (rank == 1) {
+                this.speed = 3.0;
+                this.r = 19;
+                this.health = 11;
+            }
+            if (rank == 2) {
+                this.speed = 4.0;
+                this.r = 20;
+                this.health = 9;
+            }
+            if (rank == 3) {
+                this.speed = 21.0;
+                this.r = 21;
+                this.health = 7;
+            }
+        }
+        if (type == 7) {
+            this.color = new Color(170, 191, 255, 128);
+            if (rank == 1) {
+                this.speed = 5.0;
+                this.r = 22;
+                this.health = 8;
+            }
+            if (rank == 2) {
+                this.speed = 0.5;
+                this.r = 23;
+                this.health = 16;
+            }
+            if (rank == 3) {
+                this.speed = 0.5;
+                this.r = 24;
+                this.health = 20;
+            }
+        }
+        this.x = Math.random() * (double)GamePanel.WIDTH / 2.0 + (double)(GamePanel.WIDTH / 4);
+        this.y = -this.r;
+        double angle = Math.random() * 140.0 + 20.0;
+        this.rad = Math.toRadians(angle);
+        this.dx = Math.cos(this.rad) * this.speed;
+        this.dy = Math.sin(this.rad) * this.speed;
+        this.ready = false;
+        this.dead = false;
+        this.hit = false;
+        this.hitTimer = 0L;
+        this.doubDamage = false;
+        this.tripleDamage = false;
+    }
+
+    public double getX() {
+        return this.x;
+    }
+
+    public double getY() {
+        return this.y;
+    }
+
+    public int getR() {
+        return this.r;
+    }
+
+    public int getType() {
+        return this.type;
+    }
+
+    public int getRank() {
+        return this.rank;
+    }
+
+    public void setDoubDamage() {
+        this.doubDamage = true;
+    }
+
+    public void setTripleDamage() {
+        this.tripleDamage = true;
+    }
+
+    public void setDoubFDamage() {
+        this.doubDamage = false;
+    }
+
+    public void setTripleFDamage() {
+        this.tripleDamage = false;
+    }
+
+    public boolean getDoubDamage() {
+        return this.doubDamage;
+    }
+
+    public boolean getTripleDamage() {
+        return this.tripleDamage;
+    }
+
+    public void setSlow(boolean b) {
+        this.slow = b;
+    }
+
+    public boolean isDead() {
+        return this.dead;
+    }
+
+    /** Наносит 3 урона при двойном усилении, 6 при тройном, иначе 1; запускает вспышку попадания. */
+    public void hit() {
+        this.health = this.doubDamage ? (this.health -= 3) : (this.tripleDamage ? (this.health -= 6) : --this.health);
+        if (this.health <= 0) {
+            this.dead = true;
+        }
+        this.hit = true;
+        this.hitTimer = System.nanoTime();
+    }
+
+    /** Враги ранга выше первого распадаются на несколько врагов того же типа рангом ниже. */
+    public void explode() {
+        if (this.rank > 1) {
+            int amount = 0;
+            if (this.type == 1) {
+                amount = 5;
+            }
+            if (this.type == 2) {
+                amount = 4;
+            }
+            if (this.type == 3) {
+                amount = 3;
+            }
+            if (this.type == 4) {
+                amount = 3;
+            }
+            if (this.type == 5) {
+                amount = 2;
+            }
+            if (this.type == 6) {
+                amount = 2;
+            }
+            if (this.type == 7) {
+                amount = 2;
+            }
+            for (int i = 0; i < amount; ++i) {
+                Enemy e = new Enemy(this.getType(), this.getRank() - 1);
+                e.setSlow(this.slow);
+                e.x = this.x;
+                e.y = this.y;
+                double angle = 0.0;
+                angle = !this.ready ? Math.random() * 140.0 + 20.0 : Math.random() * 306.0;
+                e.rad = Math.toRadians(angle);
+                GamePanel.enemies.add(e);
+            }
+        }
+    }
+
+    /** Обновляет движение, отражение от границ, состояние готовности и вспышку после попадания. */
+    public void update() {
+        long elapsed;
+        if (this.slow) {
+            this.x += this.dx * 0.3;
+            this.y += this.dy * 0.3;
+        } else {
+            this.x += this.dx;
+            this.y += this.dy;
+        }
+        if (!this.ready && this.x > (double)this.r && this.x < (double)(GamePanel.WIDTH - this.r) && this.y > (double)this.r && this.y < (double)GamePanel.HEIGHT) {
+            this.ready = true;
+        }
+        if (this.x < (double)this.r && this.dx < 0.0) {
+            this.dx = -this.dx;
+        }
+        if (this.y < (double)this.r && this.dy < 0.0) {
+            this.dy = -this.dy;
+        }
+        if (this.x > (double)(GamePanel.WIDTH - this.r) && this.dx > 0.0) {
+            this.dx = -this.dx;
+        }
+        if (this.y > (double)(GamePanel.HEIGHT - this.r) && this.dy > 0.0) {
+            this.dy = -this.dy;
+        }
+        if (this.hit && (elapsed = (System.nanoTime() - this.hitTimer) / 1000000L) > 50L) {
+            this.hit = false;
+            this.hitTimer = 0L;
+        }
+    }
+
+    public void draw(Graphics2D g) {
+        if (this.hit) {
+            this.color2 = new Color(255, 150, 150, 128);
+            g.setColor(this.color2);
+            g.fillOval((int)(this.x - (double)this.r), (int)(this.y - (double)this.r), 2 * this.r, 2 * this.r);
+            g.setStroke(new BasicStroke(3.0f));
+            this.color2 = new Color(255, 150, 150, 128);
+            g.setColor(this.color2);
+            g.drawOval((int)(this.x - (double)this.r), (int)(this.y - (double)this.r), 2 * this.r, 2 * this.r);
+            g.setStroke(new BasicStroke(1.0f));
+        } else {
+            g.setColor(this.color);
+            g.fillOval((int)(this.x - (double)this.r), (int)(this.y - (double)this.r), 2 * this.r, 2 * this.r);
+            g.setStroke(new BasicStroke(3.0f));
+            g.setColor(this.color.darker());
+            g.drawOval((int)(this.x - (double)this.r), (int)(this.y - (double)this.r), 2 * this.r, 2 * this.r);
+            g.setStroke(new BasicStroke(1.0f));
+        }
+    }
+}

@@ -1,0 +1,12 @@
+allprojects {
+    group = 'com.mrtgames'
+    version = '1.0.0'
+    repositories { mavenCentral() }
+}
+
+subprojects {
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.compilerArgs += ['-Xlint:all']
+    }
+}

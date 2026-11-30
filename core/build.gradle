@@ -1,0 +1,11 @@
+plugins { id 'java-library' }
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+
+dependencies {
+    api "com.badlogicgames.gdx:gdx:$gdxVersion"
+}
+
+sourceSets.main.resources.srcDirs += rootProject.file('assets')

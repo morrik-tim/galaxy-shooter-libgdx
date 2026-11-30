@@ -1,0 +1,397 @@
+package com.mrtgames.core.simulation;
+
+import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.effects.Explosion;
+import com.mrtgames.core.effects.Text;
+import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.entities.Enemy;
+import com.mrtgames.core.entities.PowerUp;
+import com.mrtgames.core.spawning.CreateNewEnemies;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * Содержит один шаг игровой логики; GamePanel вызывает его с фиксированной частотой отдельно от рисования.
+ * Сущности и экраны пока доступны через общее состояние GamePanel для совместимости.
+ */
+public final class GameSimulation {
+    // Относительные веса бонусов; недоступные для текущего игрока типы исключаются из выбора.
+    private static final double ENEMY_POWER_UP_DROP_CHANCE = 0.22;
+    private static final int EXTRA_LIFE_WEIGHT = 20;
+    private static final int DOUBLE_POWER_WEIGHT = 25;
+    private static final int POWER_WEIGHT = 15;
+    private static final int SLOW_DOWN_WEIGHT = 12;
+    private static final int SCORE_WEIGHT = 8;
+    private static final int DOUBLE_DAMAGE_WEIGHT = 6;
+    private static final int TRIPLE_DAMAGE_WEIGHT = 5;
+    private static final int SPEED_WEIGHT = 9;
+
+    // Таймеры волн измеряются через nanoTime; разность переводится в миллисекунды.
+    private long waveStartTimer;
+    private long waveStartTimerDiff;
+    private int waveNumber;
+    private boolean waveStart = true;
+    private static final int WAVE_DELAY = 3000;
+    // Временные усиления игрока и эффекты замедления мира.
+    private long slowDownTimer;
+    private long slowDownTimerDiff;
+    private static final int SLOW_DOWN_LENGTH = 6000;
+    private long shiftTimer;
+    private long shiftDiffTimer;
+    private static final int SHIFT_LENGTH = 8000;
+
+    /** Сбрасывает номер и таймеры волн, замедления врагов и ускоренного рывка. */
+    public void reset() {
+        waveStartTimer = 0L;
+        waveStartTimerDiff = 0L;
+        waveNumber = 0;
+        waveStart = true;
+        slowDownTimer = 0L;
+        slowDownTimerDiff = 0L;
+        shiftTimer = 0L;
+        shiftDiffTimer = 0L;
+    }
+
+    public int getWaveNumber() {
+        return waveNumber;
+    }
+
+    /** Сбрасывает номер волны; имя сохранено ради совместимости со старым кодом. */
+    public int setWaveNumber() {
+        waveNumber = 0;
+        return 0;
+    }
+
+    /** Сбрасывает таймер начала волны. */
+    public long setWaveStartTimer() {
+        waveStartTimer = 0L;
+        return 0L;
+    }
+
+    /** Сбрасывает сохранённую длительность ожидания волны. */
+    public long setWaveStartTimerDiff() {
+        waveStartTimerDiff = 0L;
+        return 0L;
+    }
+
+    /** Разрешает создать следующую волну. */
+    public boolean setWaveStart() {
+        waveStart = true;
+        return true;
+    }
+
+    /** Запускает таймер рывка или сбрасывает его, если передано 0. */
+    public long setShiftTimer(long value) {
+        shiftTimer = value;
+        return shiftTimer;
+    }
+
+    public long getWaveStartTimer() {
+        return waveStartTimer;
+    }
+
+    public long getWaveStartTimerDiff() {
+        return waveStartTimerDiff;
+    }
+
+    public int getWaveDelay() {
+        return WAVE_DELAY;
+    }
+
+    public boolean isSlowDownActive() {
+        return slowDownTimer != 0L;
+    }
+
+    public long getSlowDownTimerDiff() {
+        return slowDownTimerDiff;
+    }
+
+    public int getSlowDownLength() {
+        return SLOW_DOWN_LENGTH;
+    }
+
+    public boolean isShiftActive() {
+        return shiftTimer != 0L;
+    }
+
+    public long getShiftDiffTimer() {
+        return shiftDiffTimer;
+    }
+
+    public int getShiftLength() {
+        return SHIFT_LENGTH;
+    }
+
+    /** Выполняет один шаг симуляции: волны, движение, столкновения, бонусы и таймеры эффектов. */
+    public void update() {
+        double dy;
+        double dx;
+        int i;
+        int px;
+        int i2;
+        // Новая волна начинается после уничтожения всех врагов; перед следующим составом есть пауза.
+        if (waveStartTimer == 0L && GamePanel.enemies.size() == 0) {
+            ++waveNumber;
+            waveStart = false;
+            waveStartTimer = System.nanoTime();
+        } else {
+            waveStartTimerDiff = (System.nanoTime() - waveStartTimer) / 1000000L;
+            if (waveStartTimerDiff > WAVE_DELAY) {
+                waveStart = true;
+                waveStartTimer = 0L;
+                waveStartTimerDiff = 0L;
+            }
+        }
+        if (waveStart && GamePanel.enemies.size() == 0) {
+            CreateNewEnemies.createNewEnemies();
+        }
+        GamePanel.player.update();
+        for (i2 = 0; i2 < GamePanel.bullets.size(); ++i2) {
+            boolean remove = GamePanel.bullets.get(i2).update();
+            if (!remove) continue;
+            GamePanel.bullets.remove(i2);
+            --i2;
+        }
+        for (i2 = 0; i2 < GamePanel.enemies.size(); ++i2) {
+            GamePanel.enemies.get(i2).update();
+        }
+        // Проверяем попадание каждого снаряда во врагов; квадрат расстояния избавляет от корня.
+        block2: for (i2 = 0; i2 < GamePanel.bullets.size(); ++i2) {
+            Bullet b = GamePanel.bullets.get(i2);
+            double bx = b.getX();
+            double by = b.getY();
+            double br = b.getR();
+            for (int j = 0; j < GamePanel.enemies.size(); ++j) {
+                Enemy e = GamePanel.enemies.get(j);
+                double ex = e.getX();
+                double ey = e.getY();
+                double er = e.getR();
+                double dx2 = bx - ex;
+                double dy2 = by - ey;
+                double radii = br + er;
+                double distanceSquared = dx2 * dx2 + dy2 * dy2;
+                if (!(distanceSquared < radii * radii)) continue;
+                e.hit();
+                GamePanel.bullets.remove(i2);
+                --i2;
+                GamePanel.a_hit.sound();
+                GamePanel.a_hit.setVolume();
+                continue block2;
+            }
+        }
+        // Удаляем погибших врагов и запускаем их эффекты после столкновений со снарядами.
+        for (i2 = 0; i2 < GamePanel.enemies.size(); ++i2) {
+            if (!GamePanel.enemies.get(i2).isDead()) continue;
+            Enemy e = GamePanel.enemies.get(i2);
+            this.tryDropPowerUp(e);
+            GamePanel.player.addScore((e.getType() + e.getRank()) / 2);
+            GamePanel.enemies.remove(i2);
+            --i2;
+            GamePanel.a_dead.sound();
+            GamePanel.a_dead.setVolume();
+            e.explode();
+            GamePanel.explosions.add(new Explosion(e.getX(), e.getY(), e.getR(), e.getR() + 30));
+        }
+        // Сначала завершаем проверки столкновений, затем переключаем состояние экрана.
+        if (GamePanel.player.isDead()) {
+            GamePanel.a_dead.sound();
+            GamePanel.a_dead.setVolume();
+            GamePanel.states = GamePanel.STATES.GAMEOVER;
+        }
+        if (!GamePanel.player.isRecovering()) {
+            px = GamePanel.player.getX();
+            int py = GamePanel.player.getY();
+            int pr = GamePanel.player.getR();
+            for (i = 0; i < GamePanel.enemies.size(); ++i) {
+                Enemy e = GamePanel.enemies.get(i);
+                double ex = e.getX();
+                double ey = e.getY();
+                double er = e.getR();
+                dx = (double)px - ex;
+                dy = (double)py - ey;
+                double radii = (double) pr + er;
+                double distanceSquared = dx * dx + dy * dy;
+                if (!(distanceSquared < radii * radii)) continue;
+                GamePanel.player.loseLife();
+                GamePanel.a_hit.sound();
+                GamePanel.a_hit.setVolume();
+            }
+        }
+        px = GamePanel.player.getX();
+        int py = GamePanel.player.getY();
+        int pr = GamePanel.player.getR();
+        // Подбираем бонусы до перемещения оставшихся; обработанный бонус удаляется из списка.
+        for (i = 0; i < GamePanel.powerUps.size(); ++i) {
+            int j;
+            PowerUp p = GamePanel.powerUps.get(i);
+            double x = p.getX();
+            double y = p.getY();
+            double r = p.getR();
+            dx = (double)px - x;
+            dy = (double)py - y;
+            double radii = (double) pr + r;
+            double distanceSquared = dx * dx + dy * dy;
+            if (!(distanceSquared < radii * radii)) continue;
+            int type = p.getType();
+            if (type == 1) {
+                GamePanel.player.gainLife();
+                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  E X T R A  L I F E  -"));
+                GamePanel.a_pickup.sound();
+                GamePanel.a_pickup.setVolume();
+            }
+            if (type == 2) {
+                GamePanel.player.increasePower(1);
+                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  P O W E R  -"));
+                GamePanel.a_powerup.sound();
+                GamePanel.a_powerup.setVolume();
+            }
+            if (type == 3) {
+                GamePanel.player.increasePower(2);
+                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  D O U B L E  P O W E R  -"));
+                GamePanel.a_powerup.sound();
+                GamePanel.a_powerup.setVolume();
+            }
+            if (type == 4) {
+                this.slowDownTimer = System.nanoTime();
+                for (j = 0; j < GamePanel.enemies.size(); ++j) {
+                    GamePanel.enemies.get(j).setSlow(true);
+                }
+                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  S L O W  D O W N  -"));
+                GamePanel.a_pickup.sound();
+                GamePanel.a_pickup.setVolume();
+            }
+            if (type == 5) {
+                int previousScore = GamePanel.player.getScore();
+                GamePanel.player.gainScore();
+                int scoreGained = GamePanel.player.getScore() - previousScore;
+                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  +  " + scoreGained + "  S C O R E  -"));
+                GamePanel.a_pickup.sound();
+                GamePanel.a_pickup.setVolume();
+            }
+            if (type == 6) {
+                for (j = 0; j < GamePanel.enemies.size(); ++j) {
+                    GamePanel.enemies.get(j).setDoubDamage();
+                }
+                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  D O U B L E  D A M A G E  -"));
+                GamePanel.a_pickup.sound();
+                GamePanel.a_pickup.setVolume();
+            }
+            if (type == 7) {
+                GamePanel.player.gainSpeed();
+                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  I N C R E A S E D  S P E E D  -"));
+                GamePanel.a_pickup.sound();
+                GamePanel.a_pickup.setVolume();
+            }
+            if (type == 8) {
+                for (j = 0; j < GamePanel.enemies.size(); ++j) {
+                    GamePanel.enemies.get(j).setTripleDamage();
+                }
+                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  T R I P L E  D A M A G E  -"));
+                GamePanel.a_pickup.sound();
+                GamePanel.a_pickup.setVolume();
+            }
+            GamePanel.powerUps.remove(i);
+            --i;
+        }
+        for (i = 0; i < GamePanel.powerUps.size(); ++i) {
+            boolean remove = GamePanel.powerUps.get(i).update();
+            if (!remove) continue;
+            GamePanel.powerUps.remove(i);
+            --i;
+        }
+        for (i = 0; i < GamePanel.explosions.size(); ++i) {
+            boolean remove = GamePanel.explosions.get(i).update();
+            if (!remove) continue;
+            GamePanel.explosions.remove(i);
+            --i;
+        }
+        for (i = 0; i < GamePanel.texts.size(); ++i) {
+            boolean remove = GamePanel.texts.get(i).update();
+            if (!remove) continue;
+            GamePanel.texts.remove(i);
+            --i;
+        }
+        if (this.slowDownTimer != 0L) {
+            int j;
+            this.slowDownTimerDiff = (System.nanoTime() - this.slowDownTimer) / 1000000L;
+            if (this.slowDownTimerDiff > SLOW_DOWN_LENGTH) {
+                this.slowDownTimer = 0L;
+                for (j = 0; j < GamePanel.enemies.size(); ++j) {
+                    GamePanel.enemies.get(j).setSlow(false);
+                }
+            } else if (this.slowDownTimerDiff < SLOW_DOWN_LENGTH) {
+                for (j = 0; j < GamePanel.enemies.size(); ++j) {
+                    GamePanel.enemies.get(j).setSlow(true);
+                }
+            }
+        }
+        if (shiftTimer != 0L) {
+            this.shiftDiffTimer = (System.nanoTime() - shiftTimer) / 1000000L;
+            if (this.shiftDiffTimer > SHIFT_LENGTH || !GamePanel.player.getShifting()) {
+                shiftTimer = 0L;
+                GamePanel.player.setShifting(false);
+            }
+        }
+        GamePanel.records.update();
+        // После двадцать первой волны создаётся пустой состав, и игра показывает финальный экран.
+        if (waveNumber == 22) {
+            GamePanel.states = GamePanel.STATES.GAMEEND;
+        }
+    }
+
+    /** С вероятностью 22% выбирает бонус по весам, исключая уже достигнутые пределы игрока. */
+    private void tryDropPowerUp(Enemy defeatedEnemy) {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        if (random.nextDouble() >= ENEMY_POWER_UP_DROP_CHANCE) return;
+
+        boolean canDropLife = GamePanel.player.getLives() < 10;
+        boolean canDropPower = GamePanel.player.getPowerLevel() < 4
+                && GamePanel.player.getPower() <= 4
+                && GamePanel.player.getRequiredPower() < 4;
+        boolean canDropDoubleDamage = !defeatedEnemy.getDoubDamage();
+        boolean canDropTripleDamage = !defeatedEnemy.getTripleDamage();
+        boolean canDropSpeed = GamePanel.player.getSpeed() < 6;
+
+        // Суммируем только доступные категории, чтобы выбранный интервал всегда соответствовал бонусу.
+        int totalWeight = (canDropLife ? EXTRA_LIFE_WEIGHT : 0)
+                + (canDropPower ? DOUBLE_POWER_WEIGHT + POWER_WEIGHT : 0)
+                + SLOW_DOWN_WEIGHT
+                + SCORE_WEIGHT
+                + (canDropDoubleDamage ? DOUBLE_DAMAGE_WEIGHT : 0)
+                + (canDropTripleDamage ? TRIPLE_DAMAGE_WEIGHT : 0)
+                + (canDropSpeed ? SPEED_WEIGHT : 0);
+        int selection = random.nextInt(totalWeight);
+        int type = 0;
+
+        if (canDropLife) {
+            if (selection < EXTRA_LIFE_WEIGHT) type = 1;
+            else selection -= EXTRA_LIFE_WEIGHT;
+        }
+        if (type == 0 && canDropPower) {
+            if (selection < DOUBLE_POWER_WEIGHT) type = 3;
+            else selection -= DOUBLE_POWER_WEIGHT;
+        }
+        if (type == 0 && canDropPower) {
+            if (selection < POWER_WEIGHT) type = 2;
+            else selection -= POWER_WEIGHT;
+        }
+        if (type == 0) {
+            if (selection < SLOW_DOWN_WEIGHT) type = 4;
+            else selection -= SLOW_DOWN_WEIGHT;
+        }
+        if (type == 0) {
+            if (selection < SCORE_WEIGHT) type = 5;
+            else selection -= SCORE_WEIGHT;
+        }
+        if (type == 0 && canDropDoubleDamage) {
+            if (selection < DOUBLE_DAMAGE_WEIGHT) type = 6;
+            else selection -= DOUBLE_DAMAGE_WEIGHT;
+        }
+        if (type == 0 && canDropTripleDamage) {
+            if (selection < TRIPLE_DAMAGE_WEIGHT) type = 8;
+            else selection -= TRIPLE_DAMAGE_WEIGHT;
+        }
+        if (type == 0 && canDropSpeed) type = 7;
+
+        if (type != 0) GamePanel.powerUps.add(new PowerUp(type, defeatedEnemy.getX(), defeatedEnemy.getY()));
+    }
+}

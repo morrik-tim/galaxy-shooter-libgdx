@@ -1,81 +1,55 @@
 package com.mrtgames.core.screens;
 
-import com.mrtgames.core.score.Records;
-
 import com.badlogic.gdx.Gdx;
+import com.mrtgames.core.main.GameVersion;
 import com.mrtgames.core.main.GamePanel;
-import java.awt.BasicStroke;
+import com.mrtgames.core.score.Records;
+import com.mrtgames.core.ui.UiTheme;
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 
-/** Стартовый экран: показывает рекорд и обрабатывает кнопки начала игры и выхода. */
+/** Стартовый экран игры с рекордом, управлением и кнопками запуска. */
 public class MenuDef {
-    private int buttonWidth = 170;
-    private int buttonHeight = 48;
-    private Color color = Color.WHITE.darker();
-    private int transparency = 0;
-    private int transparency2 = 0;
-    private String a = "-  P L A Y  -";
-    private String q = "-  E X I T  -";
+    private static final int BUTTON_WIDTH = 260;
+    private static final int BUTTON_HEIGHT = 56;
+    private boolean startHovered;
+    private boolean exitHovered;
 
-    /** Обновляет подсветку кнопок и выполняет действие при нажатии мышью или клавишей. */
+    /** Обрабатывает наведение, запуск игры и выход из главного меню. */
     public void update() {
-        if (GamePanel.enter) {
-            this.transparency = 60;
-        } else if (GamePanel.bksp) {
-            this.transparency2 = 60;
-        } else if (GamePanel.mouseX > GamePanel.WIDTH / 2 - this.buttonWidth / 2 && GamePanel.mouseX < GamePanel.WIDTH / 2 + this.buttonWidth / 2 && GamePanel.mouseY > GamePanel.HEIGHT / 2 - this.buttonHeight / 2 && GamePanel.mouseY < GamePanel.HEIGHT / 2 + this.buttonHeight / 2) {
-            this.transparency = 60;
-            if (GamePanel.leftMouse) {
-                GamePanel.states = GamePanel.STATES.PLAY;
-            }
-        } else if (GamePanel.mouseX > GamePanel.WIDTH / 2 - this.buttonWidth / 2 && GamePanel.mouseX < GamePanel.WIDTH / 2 + this.buttonWidth / 2 && GamePanel.mouseY > GamePanel.HEIGHT / 2 - this.buttonHeight / 2 + 90 && GamePanel.mouseY < GamePanel.HEIGHT / 2 + this.buttonHeight / 2 + 90) {
-            this.transparency2 = 60;
-            if (GamePanel.leftMouse) {
-                Gdx.app.exit();
-            }
-        } else {
-            this.transparency = 0;
-            this.transparency2 = 0;
+        int centerX = GamePanel.WIDTH / 2;
+        int startY = GamePanel.HEIGHT / 2;
+        int exitY = startY + 90;
+        startHovered = GamePanel.enter
+                || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, startY, BUTTON_WIDTH, BUTTON_HEIGHT);
+        exitHovered = GamePanel.bksp
+                || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, exitY, BUTTON_WIDTH, BUTTON_HEIGHT);
+
+        if (startHovered && GamePanel.leftMouse) {
+            GamePanel.states = GamePanel.STATES.PLAY;
+        } else if (exitHovered && GamePanel.leftMouse) {
+            Gdx.app.exit();
         }
     }
 
-    /** Рисует заголовок, рекорд и кнопки стартового экрана. */
+    /** Рисует главное меню в едином стиле с остальными экранами игры. */
     public void draw(Graphics2D g) {
-        g.setColor(Color.WHITE);
-        g.setFont(new Font("SF UI Text", 0, 22));
-        String s = "Galaxy Shooter 1.0.0";
-        int length2 = (int)g.getFontMetrics().getStringBounds(s, g).getWidth();
-        g.drawString(s, (GamePanel.WIDTH - length2) / 2, GamePanel.HEIGHT / 2 - 280);
-        s = "-  R E C O R D  " + Records.getBestScore() + " -";
-        length2 = (int)g.getFontMetrics().getStringBounds(s, g).getWidth();
-        g.drawString(s, (GamePanel.WIDTH - length2) / 2, GamePanel.HEIGHT / 2 - 250);
-        s = "Dev by Marat Timerzyanov";
-        length2 = (int)g.getFontMetrics().getStringBounds(s, g).getWidth();
-        g.drawString(s, (GamePanel.WIDTH - length2) / 2, GamePanel.HEIGHT / 2 + 250);
-        s = "Music written by Zarina Nugmanova";
-        length2 = (int)g.getFontMetrics().getStringBounds(s, g).getWidth();
-        g.drawString(s, (GamePanel.WIDTH - length2) / 2, GamePanel.HEIGHT / 2 + 280);
-        g.setColor(this.color);
-        g.setStroke(new BasicStroke(3.0f));
-        g.drawRect(GamePanel.WIDTH / 2 - this.buttonWidth / 2, GamePanel.HEIGHT / 2 - this.buttonHeight / 2, this.buttonWidth, this.buttonHeight);
-        g.setColor(new Color(255, 255, 255, this.transparency));
-        g.fillRect(GamePanel.WIDTH / 2 - this.buttonWidth / 2, GamePanel.HEIGHT / 2 - this.buttonHeight / 2, this.buttonWidth, this.buttonHeight);
-        g.setStroke(new BasicStroke(1.0f));
-        g.setColor(this.color);
-        g.setFont(new Font("SF UI Text", 1, 24));
-        long length = (int)g.getFontMetrics().getStringBounds(this.a, g).getWidth();
-        g.drawString(this.a, (int)((long)(GamePanel.WIDTH / 2) - length / 2L), GamePanel.HEIGHT / 2 + this.buttonHeight / 4);
-        g.setColor(this.color);
-        g.setStroke(new BasicStroke(3.0f));
-        g.drawRect(GamePanel.WIDTH / 2 - this.buttonWidth / 2, GamePanel.HEIGHT / 2 - this.buttonHeight / 2 + 90, this.buttonWidth, this.buttonHeight);
-        g.setColor(new Color(255, 255, 255, this.transparency2));
-        g.fillRect(GamePanel.WIDTH / 2 - this.buttonWidth / 2, GamePanel.HEIGHT / 2 - this.buttonHeight / 2 + 90, this.buttonWidth, this.buttonHeight);
-        g.setStroke(new BasicStroke(1.0f));
-        g.setColor(this.color);
-        g.setFont(new Font("SF UI Text", 1, 24));
-        long length3 = (int)g.getFontMetrics().getStringBounds(this.q, g).getWidth();
-        g.drawString(this.q, (int)((long)(GamePanel.WIDTH / 2) - length3 / 2L), GamePanel.HEIGHT / 2 + this.buttonHeight / 4 + 90);
+        int centerX = GamePanel.WIDTH / 2;
+        int centerY = GamePanel.HEIGHT / 2;
+        UiTheme.drawPanel(g, centerX, centerY, 340, 440);
+        UiTheme.drawTitle(g, "GALAXY SHOOTER", centerX, 126, UiTheme.CYAN);
+        UiTheme.drawBadge(g, "VERSION " + GameVersion.VERSION, centerX, 153);
+        UiTheme.drawStatCard(g, "BEST SCORE", Records.getBestScore(),
+                centerX, 205, 220, 58, UiTheme.GOLD);
+        UiTheme.drawButton(g, "START GAME", centerX, centerY, BUTTON_WIDTH, BUTTON_HEIGHT,
+                startHovered, true);
+        UiTheme.drawButton(g, "EXIT", centerX, centerY + 90, BUTTON_WIDTH, BUTTON_HEIGHT,
+                exitHovered, false);
+        UiTheme.drawCenteredText(g, "WASD / ARROWS   ·   SPACE TO FIRE", centerX, 470,
+                UiTheme.SMALL_FONT, UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, "DEVELOPED BY MARAT", centerX, GamePanel.HEIGHT - 43,
+                UiTheme.SMALL_FONT, new Color(205, 220, 237));
+        UiTheme.drawCenteredText(g, "MUSIC  ·  ZARINA NUGMANOVA", centerX, GamePanel.HEIGHT - 22,
+                UiTheme.SMALL_FONT, UiTheme.MUTED);
     }
 }

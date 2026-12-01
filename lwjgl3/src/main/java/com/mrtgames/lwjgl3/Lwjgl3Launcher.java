@@ -13,8 +13,8 @@ public final class Lwjgl3Launcher {
     public static void main(String[] args) {
         Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
         configuration.setTitle("Galaxy Shooter");
-        configuration.setWindowedMode(400, 600);
-        configuration.setResizable(false);
+        configuration.setWindowedMode(430, 932);
+        configuration.setResizable(true);
         configuration.useVsync(true);
         configuration.setForegroundFPS(60);
         new Lwjgl3Application(new GalaxyShooterGame(), configuration);

@@ -2,9 +2,8 @@ package com.mrtgames.core.rendering;
 
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.simulation.GameSimulation;
-import java.awt.BasicStroke;
+import com.mrtgames.core.ui.UiTheme;
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.io.IOException;
 import java.net.URL;
@@ -14,23 +13,14 @@ public final class GameRenderer {
     private static final Color BACKGROUND_COLOR = new Color(0, 0, 25);
     private static final Color SPACE_DARK_OVERLAY = new Color(0, 0, 25, 60);
     private static final Color SLOW_OVERLAY_COLOR = new Color(255, 255, 255, 30);
-    private static final Color PINK_DARK_COLOR = Color.PINK.darker();
-    private static final Color CYAN_DARK_COLOR = Color.CYAN.darker();
-    private static final Color PAUSE_BUTTON_COLOR = Color.WHITE.darker();
-    private static final Color[] WHITE_ALPHA_COLORS = createWhiteAlphaColors();
-    private static final Font WAVE_FONT = new Font("SF UI Text", Font.PLAIN, 24);
-    private static final Font SCORE_FONT = new Font("SF UI Text", Font.PLAIN, 14);
-    private static final BasicStroke OUTLINE_STROKE = new BasicStroke(3.0f);
-    private static final BasicStroke DETAIL_STROKE = new BasicStroke(2.0f);
-    private static final BasicStroke NORMAL_STROKE = new BasicStroke(1.0f);
-    private static final int PAUSE_BUTTON_WIDTH = 24;
-    private static final int PAUSE_BUTTON_HEIGHT = 24;
+    private static final int PAUSE_BUTTON_WIDTH = 32;
+    private static final int PAUSE_BUTTON_HEIGHT = 32;
     private static final int STARFIELD_IMAGE_WIDTH = 400;
     private static final int STARFIELD_IMAGE_HEIGHT = 600;
 
     private final AnimatedGifBackground starfieldImage;
     private final long starfieldStartNanos = System.nanoTime();
-    private int pauseButtonAlpha;
+    private boolean pauseButtonHovered;
 
     public GameRenderer() {
         URL starfield = GameRenderer.class.getResource("/com/mrtGames/res/img/space-flythrough-background.gif");
@@ -62,12 +52,11 @@ public final class GameRenderer {
 
     /** Подсвечивает кнопку паузы и переводит игру в меню при нажатии на неё. */
     public void updatePauseButton(int mouseX, int mouseY, boolean leftMouse) {
-        boolean hovering = mouseX > GamePanel.WIDTH - 15 - PAUSE_BUTTON_WIDTH / 2
-                && mouseX < GamePanel.WIDTH - 15 + PAUSE_BUTTON_WIDTH / 2
-                && mouseY > GamePanel.HEIGHT - 15 - PAUSE_BUTTON_HEIGHT / 2
-                && mouseY < GamePanel.HEIGHT - 15 + PAUSE_BUTTON_HEIGHT / 2;
-        pauseButtonAlpha = hovering ? 60 : 0;
-        if (hovering && leftMouse) GamePanel.states = GamePanel.STATES.MENU;
+        int centerX = GamePanel.WIDTH - 24;
+        int centerY = GamePanel.HEIGHT - 24;
+        pauseButtonHovered = UiTheme.contains(mouseX, mouseY, centerX, centerY,
+                PAUSE_BUTTON_WIDTH, PAUSE_BUTTON_HEIGHT);
+        if (pauseButtonHovered && leftMouse) GamePanel.states = GamePanel.STATES.MENU;
     }
 
     /** Рисует кадр в порядке слоёв: объекты, эффекты и затем верхнюю панель интерфейса. */
@@ -86,14 +75,6 @@ public final class GameRenderer {
             GamePanel.enemies.get(i).draw(g);
         }
         GamePanel.player.draw(g);
-        for (i = 0; i < GamePanel.player.getLives(); ++i) {
-            g.setColor(Color.PINK);
-            g.fillRect(20 + 20 * i, 20, 8, 8);
-            g.setStroke(OUTLINE_STROKE);
-            g.setColor(PINK_DARK_COLOR);
-            g.drawRect(20 + 20 * i, 20, 8, 8);
-            g.setStroke(NORMAL_STROKE);
-        }
     }
 
     /** Рисует бонусы, взрывы, всплывающий текст, индикатор волны и уровень оружия. */
@@ -113,59 +94,69 @@ public final class GameRenderer {
             GamePanel.texts.get(i).draw(g);
         }
         if (simulation.getWaveStartTimer() != 0L) {
-            g.setFont(WAVE_FONT);
-            String s = "-  W A V E   " + simulation.getWaveNumber() + "  -";
-            int length = (int)g.getFontMetrics().getStringBounds(s, g).getWidth();
-            int alpha = (int)(225.0 * Math.sin(3.14 * (double)simulation.getWaveStartTimerDiff() / (double)simulation.getWaveDelay()));
+            long progressNanos = Math.max(0L, Math.min(simulation.getWaveDelay(), simulation.getWaveStartTimerDiff()));
+            int alpha = (int) Math.round(220.0 * Math.sin(Math.PI * progressNanos / simulation.getWaveDelay()));
             alpha = Math.max(0, Math.min(255, alpha));
-            g.setColor(WHITE_ALPHA_COLORS[alpha]);
-            g.drawString(s, GamePanel.WIDTH / 2 - length / 2, GamePanel.HEIGHT / 2);
+            UiTheme.drawPanel(g, GamePanel.WIDTH / 2, GamePanel.HEIGHT / 2, 230, 64);
+            Color waveColor = new Color(UiTheme.CYAN.getRed(), UiTheme.CYAN.getGreen(), UiTheme.CYAN.getBlue(), alpha);
+            UiTheme.drawCenteredText(g, "WAVE  " + simulation.getWaveNumber(), GamePanel.WIDTH / 2,
+                    GamePanel.HEIGHT / 2 + 8, UiTheme.VALUE_FONT, waveColor);
         }
-        g.setColor(Color.CYAN);
-        g.fillRect(20, 40, GamePanel.player.getPower() * 8, 8);
-        g.setColor(CYAN_DARK_COLOR);
-        g.setStroke(DETAIL_STROKE);
-        for (int i2 = 0; i2 < GamePanel.player.getRequiredPower(); ++i2) {
-            g.drawRect(20 + 8 * i2, 40, 8, 8);
-        }
-        g.setStroke(NORMAL_STROKE);
     }
 
     /** Отображает счётчики таймеров и кнопку паузы поверх игрового поля. */
     private void renderHud(Graphics2D g, GameSimulation simulation) {
-        g.setColor(Color.WHITE);
-        g.setFont(SCORE_FONT);
-        String s = "-  S C O R E  -";
-        g.drawString(s, GamePanel.WIDTH - 110, 30);
-        s = "- " + GamePanel.player.getScore() + " -";
-        g.drawString(s, GamePanel.WIDTH - 78, 60);
+        int leftPanelX = 84;
+        int rightPanelX = GamePanel.WIDTH - 78;
+        UiTheme.drawPanel(g, leftPanelX, 51, 146, 78);
+        UiTheme.drawPanel(g, rightPanelX, 51, 146, 78);
+
+        UiTheme.drawCenteredText(g, "HULL", 36, 34, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        int visibleLives = Math.min(GamePanel.player.getLives(), 6);
+        for (int life = 0; life < visibleLives; life++) {
+            int lifeX = 22 + life * 16;
+            g.setColor(new Color(255, 117, 168, 70));
+            g.fillRoundRect(lifeX - 2, 39, 15, 15, 7, 7);
+            g.setColor(new Color(255, 127, 181));
+            g.fillRoundRect(lifeX, 41, 11, 11, 6, 6);
+        }
+        if (GamePanel.player.getLives() > visibleLives) {
+            UiTheme.drawCenteredText(g, "+" + (GamePanel.player.getLives() - visibleLives), 133, 51,
+                    UiTheme.SMALL_FONT, UiTheme.TEXT);
+        }
+
+        UiTheme.drawCenteredText(g, "WEAPON", 42, 75, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        double weaponProgress = GamePanel.player.getRequiredPower() <= 0 ? 0.0
+                : GamePanel.player.getPower() / (double) GamePanel.player.getRequiredPower();
+        UiTheme.drawProgressBar(g, 70, 63, 72, 13, weaponProgress, UiTheme.CYAN);
+
+        UiTheme.drawCenteredText(g, "SCORE", rightPanelX, 34, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, Integer.toString(GamePanel.player.getScore()), rightPanelX, 67,
+                UiTheme.VALUE_FONT, UiTheme.TEXT);
+
         if (simulation.isSlowDownActive()) {
-            g.setColor(Color.WHITE);
-            g.drawRect(20, 60, 100, 8);
-            g.fillRect(20, 60, (int)(100.0 - 100.0 * (double)simulation.getSlowDownTimerDiff() / (double)simulation.getSlowDownLength()), 8);
+            drawStatusBar(g, "SLOW", simulation.getSlowDownTimerDiff(),
+                    simulation.getSlowDownLength(), 103, UiTheme.BLUE);
         }
         if (simulation.isShiftActive()) {
-            g.setColor(Color.WHITE);
-            g.drawRect(20, 90, 100, 8);
-            g.fillRect(20, 90, (int)(100.0 - 100.0 * (double)simulation.getShiftDiffTimer() / (double)simulation.getShiftLength()), 8);
+            drawStatusBar(g, "DASH", simulation.getShiftDiffTimer(),
+                    simulation.getShiftLength(), 124, UiTheme.GOLD);
         }
-        g.setColor(PAUSE_BUTTON_COLOR);
-        g.setStroke(OUTLINE_STROKE);
-        g.drawRect(GamePanel.WIDTH - 30, GamePanel.HEIGHT - 30, PAUSE_BUTTON_WIDTH, PAUSE_BUTTON_HEIGHT);
-        g.setColor(WHITE_ALPHA_COLORS[pauseButtonAlpha]);
-        g.fillRect(GamePanel.WIDTH - 30, GamePanel.HEIGHT - 30, PAUSE_BUTTON_WIDTH, PAUSE_BUTTON_HEIGHT);
-        g.setStroke(NORMAL_STROKE);
-        s = " || ";
-        g.setColor(PAUSE_BUTTON_COLOR);
-        g.drawString(s, GamePanel.WIDTH - 26, GamePanel.HEIGHT - 14);
+        int pauseX = GamePanel.WIDTH - 24;
+        int pauseY = GamePanel.HEIGHT - 24;
+        UiTheme.drawButton(g, "", pauseX, pauseY, PAUSE_BUTTON_WIDTH, PAUSE_BUTTON_HEIGHT,
+                pauseButtonHovered, false);
+        g.setColor(UiTheme.CYAN);
+        g.fillRoundRect(pauseX - 6, pauseY - 7, 4, 14, 3, 3);
+        g.fillRoundRect(pauseX + 2, pauseY - 7, 4, 14, 3, 3);
     }
 
-    /** Заранее создаёт все уровни прозрачности белого, чтобы не создавать цвет каждый кадр. */
-    private static Color[] createWhiteAlphaColors() {
-        Color[] colors = new Color[256];
-        for (int alpha = 0; alpha < colors.length; alpha++) {
-            colors[alpha] = new Color(255, 255, 255, alpha);
-        }
-        return colors;
+    /** Рисует короткий индикатор активного замедления времени или рывка. */
+    private static void drawStatusBar(Graphics2D g, String label, long elapsed, long duration,
+            int y, Color accent) {
+        int x = 20;
+        UiTheme.drawCenteredText(g, label, x + 23, y + 10, UiTheme.LABEL_FONT, accent);
+        double progress = duration <= 0L ? 0.0 : 1.0 - elapsed / (double) duration;
+        UiTheme.drawProgressBar(g, x + 48, y, 100, 12, progress, accent);
     }
 }

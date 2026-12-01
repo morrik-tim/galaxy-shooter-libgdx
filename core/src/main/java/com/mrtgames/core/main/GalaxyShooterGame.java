@@ -8,29 +8,38 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.utils.viewport.FitViewport;
 import java.awt.image.BufferedImage;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 
 /** Окно LibGDX: запускает старый игровой цикл и показывает его кадры как текстуру. */
 public final class GalaxyShooterGame extends ApplicationAdapter {
     private final GamePanel legacyEngine = new GamePanel();
-    private OrthographicCamera camera;
+    private FitViewport viewport;
     private SpriteBatch batch;
     private Pixmap framePixmap;
     private Texture frameTexture;
     private int[] argbPixels;
+    private final Vector3 pointerPosition = new Vector3();
 
     @Override
     /** Создаёт графические ресурсы, подключает ввод и инициализирует игровой цикл. */
     public void create() {
-        camera = new OrthographicCamera();
+        OrthographicCamera camera = new OrthographicCamera();
         camera.setToOrtho(true, GamePanel.WIDTH, GamePanel.HEIGHT);
+        viewport = new FitViewport(GamePanel.WIDTH, GamePanel.HEIGHT, camera);
+        viewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
         batch = new SpriteBatch();
-        framePixmap = new Pixmap(GamePanel.WIDTH, GamePanel.HEIGHT, Pixmap.Format.RGBA8888);
+        int bufferWidth = GamePanel.WIDTH * GamePanel.RENDER_SCALE;
+        int bufferHeight = GamePanel.HEIGHT * GamePanel.RENDER_SCALE;
+        framePixmap = new Pixmap(bufferWidth, bufferHeight, Pixmap.Format.RGBA8888);
         frameTexture = new Texture(framePixmap);
         frameTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        argbPixels = new int[GamePanel.WIDTH * GamePanel.HEIGHT];
+        argbPixels = new int[bufferWidth * bufferHeight];
         Gdx.input.setInputProcessor(new LegacyInput());
         legacyEngine.initialize();
     }
@@ -44,21 +53,27 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         BufferedImage frame = legacyEngine.getFrameImage();
         if (frame == null) return;
 
-        frame.getRGB(0, 0, GamePanel.WIDTH, GamePanel.HEIGHT, argbPixels, 0, GamePanel.WIDTH);
+        int bufferWidth = GamePanel.WIDTH * GamePanel.RENDER_SCALE;
+        int bufferHeight = GamePanel.HEIGHT * GamePanel.RENDER_SCALE;
+        frame.getRGB(0, 0, bufferWidth, bufferHeight, argbPixels, 0, bufferWidth);
         ByteBuffer rgba = framePixmap.getPixels();
-        int offset = 0;
-        // LibGDX ожидает байты каналов RGBA, поэтому распаковываем каждый пиксель BufferedImage.
-        for (int pixel : argbPixels) {
-            rgba.put(offset++, (byte) (pixel >>> 16));
-            rgba.put(offset++, (byte) (pixel >>> 8));
-            rgba.put(offset++, (byte) pixel);
-            rgba.put(offset++, (byte) (pixel >>> 24));
+        boolean littleEndian = ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN;
+        for (int index = 0; index < argbPixels.length; index++) {
+            int argb = argbPixels[index];
+            // Переставляем каналы в RGBA одним целым числом для быстрой записи через IntBuffer.
+            argbPixels[index] = littleEndian
+                    ? (argb & 0xFF000000) | ((argb & 0x00FF0000) >>> 16)
+                            | (argb & 0x0000FF00) | ((argb & 0x000000FF) << 16)
+                    : ((argb & 0x00FFFFFF) << 8) | ((argb >>> 24) & 0x000000FF);
         }
+        IntBuffer rgbaInts = rgba.order(ByteOrder.nativeOrder()).asIntBuffer();
+        rgbaInts.put(argbPixels);
         rgba.position(0);
-        rgba.limit(GamePanel.WIDTH * GamePanel.HEIGHT * 4);
+        rgba.limit(bufferWidth * bufferHeight * 4);
         frameTexture.draw(framePixmap, 0, 0);
 
-        batch.setProjectionMatrix(camera.combined);
+        viewport.apply();
+        batch.setProjectionMatrix(viewport.getCamera().combined);
         batch.begin();
         batch.draw(frameTexture, 0, 0, GamePanel.WIDTH, GamePanel.HEIGHT, 0, 0, 1, 1);
         batch.end();
@@ -67,7 +82,9 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     @Override
     /** Сохраняет логические размеры игрового поля при изменении размера окна. */
     public void resize(int width, int height) {
-        camera.setToOrtho(true, GamePanel.WIDTH, GamePanel.HEIGHT);
+        if (viewport != null && width > 0 && height > 0) {
+            viewport.update(width, height, true);
+        }
     }
 
     @Override
@@ -80,11 +97,11 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     }
 
     /** Переводит координаты указателя из размера окна в логические координаты игры. */
-    private static void updatePointer() {
-        float scaleX = (float) GamePanel.WIDTH / Math.max(1, Gdx.graphics.getWidth());
-        float scaleY = (float) GamePanel.HEIGHT / Math.max(1, Gdx.graphics.getHeight());
-        GamePanel.mouseX = Math.round(Gdx.input.getX() * scaleX);
-        GamePanel.mouseY = Math.round(Gdx.input.getY() * scaleY);
+    private void updatePointer() {
+        pointerPosition.set(Gdx.input.getX(), Gdx.input.getY(), 0f);
+        viewport.unproject(pointerPosition);
+        GamePanel.mouseX = Math.round(pointerPosition.x);
+        GamePanel.mouseY = Math.round(pointerPosition.y);
         GamePanel.leftMouse = Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT);
     }
 
@@ -211,8 +228,6 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
 
         @Override
         public boolean touchDown(int screenX, int screenY, int pointer, int button) {
-            GamePanel.mouseX = screenX;
-            GamePanel.mouseY = screenY;
             if (button == com.badlogic.gdx.Input.Buttons.LEFT) GamePanel.leftMouse = true;
             return true;
         }
@@ -225,8 +240,6 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
 
         @Override
         public boolean mouseMoved(int screenX, int screenY) {
-            GamePanel.mouseX = screenX;
-            GamePanel.mouseY = screenY;
             return true;
         }
 

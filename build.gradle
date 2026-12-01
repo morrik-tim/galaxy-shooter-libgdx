@@ -1,6 +1,16 @@
+def gameVersionFile = file('assets/com/mrtGames/res/version.txt')
+if (!gameVersionFile.isFile()) {
+    throw new GradleException("Не найден файл версии игры: ${gameVersionFile}")
+}
+
+def gameVersion = gameVersionFile.getText('UTF-8').trim()
+if (!(gameVersion ==~ /\d+\.\d+\.\d+/)) {
+    throw new GradleException("Неверный формат версии игры: ${gameVersion}")
+}
+
 allprojects {
     group = 'com.mrtgames'
-    version = '1.0.0'
+    version = gameVersion
     repositories { mavenCentral() }
 }
 

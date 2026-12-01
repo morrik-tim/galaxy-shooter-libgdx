@@ -28,6 +28,8 @@ public class GamePanel
     /** Логический размер игрового поля; окно может иметь другой физический размер. */
     public static int WIDTH = 400;
     public static int HEIGHT = 600;
+    /** Масштаб буфера Java2D; виртуальный игровой размер задаётся полями WIDTH и HEIGHT. */
+    public static final int RENDER_SCALE = 1;
     /** Последние координаты указателя и состояния одноразовых команд ввода. */
     public static int mouseX;
     public static int mouseY;
@@ -83,8 +85,9 @@ public class GamePanel
 
     /** Создаёт буфер кадра, игрока, списки объектов, экраны и заранее загружает звуки. */
     public void initialize() {
-        this.image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
+        this.image = new BufferedImage(WIDTH * RENDER_SCALE, HEIGHT * RENDER_SCALE, BufferedImage.TYPE_INT_RGB);
         this.g = this.image.createGraphics();
+        this.g.scale(RENDER_SCALE, RENDER_SCALE);
         this.g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         this.g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         // Плавно уменьшает изображения высокого разрешения до игрового размера спрайта.
@@ -194,7 +197,8 @@ public class GamePanel
         this.titleTimer += (long) (clampedDelta * 1_000_000_000L);
         ++this.fps;
         if (this.titleTimer >= 1_000_000_000L) {
-            Game.setTitle("Galaxy Shooter 1.0.0|FPS: " + this.fps + "|UPD: " + this.updates + "|UPDL: 0|");
+            Game.setTitle("Galaxy Shooter " + GameVersion.VERSION + "|FPS: " + this.fps
+                    + "|UPD: " + this.updates + "|UPDL: 0|");
             this.titleTimer %= 1_000_000_000L;
             this.fps = 0;
             this.updates = 0;
@@ -204,6 +208,31 @@ public class GamePanel
     /** Включает фоновую музыку экранов меню, если она ещё не играет. */
     private void startMenuMusic() {
         if (!a_msc.isPlaying()) a_msc.loop();
+    }
+
+    /** Очищает текущий забег и возвращает игрока к первой волне. */
+    public static void restartRun() {
+        if (player == null || bullets == null || enemies == null) return;
+        bullets.clear();
+        explosions.clear();
+        texts.clear();
+        powerUps.clear();
+        enemies.clear();
+        player.setPowerLevel();
+        player.setPower();
+        player.setRequiredPower();
+        setWaveStartTimer();
+        setWaveStartTimerDiff();
+        setWaveStart();
+        setWaveNumber();
+        player.setScore();
+        player.setX();
+        player.setY();
+        player.setLives();
+        enter = false;
+        res = false;
+        bksp = false;
+        states = STATES.PLAY;
     }
 
     /** Возвращает время с момента получения урона, пока корабль ещё находится в защите. */
@@ -217,7 +246,7 @@ public class GamePanel
         // Заливаем область до сдвига, чтобы при тряске по краям не оставались следы прошлого кадра.
         this.g.setTransform(new AffineTransform());
         this.g.setColor(new Color(0, 0, 25));
-        this.g.fillRect(0, 0, WIDTH, HEIGHT);
+        this.g.fillRect(0, 0, WIDTH * RENDER_SCALE, HEIGHT * RENDER_SCALE);
         this.g.setTransform(originalTransform);
 
         double progress = elapsedNanos / (double) DAMAGE_SCREEN_EFFECT_DURATION_NANOS;
@@ -235,7 +264,7 @@ public class GamePanel
         int alpha = (int) Math.round(DAMAGE_SCREEN_FLASH_MAX_ALPHA * (1.0 - progress));
         if (alpha > 0) {
             this.g.setColor(new Color(255, 255, 255, alpha));
-            this.g.fillRect(0, 0, WIDTH, HEIGHT);
+        this.g.fillRect(0, 0, WIDTH * RENDER_SCALE, HEIGHT * RENDER_SCALE);
         }
         this.g.setTransform(originalTransform);
     }

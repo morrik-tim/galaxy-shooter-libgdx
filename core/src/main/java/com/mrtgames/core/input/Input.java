@@ -86,6 +86,7 @@ MouseMotionListener {
             GamePanel.res = false;
             GamePanel.bullets.clear();
             GamePanel.explosions.clear();
+            GamePanel.pickupEffects.clear();
             GamePanel.texts.clear();
             GamePanel.powerUps.clear();
             GamePanel.enemies.clear();

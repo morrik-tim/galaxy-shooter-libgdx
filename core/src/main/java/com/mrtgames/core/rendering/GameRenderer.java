@@ -1,5 +1,6 @@
 package com.mrtgames.core.rendering;
 
+import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.simulation.GameSimulation;
 import com.mrtgames.core.ui.UiTheme;
@@ -90,6 +91,9 @@ public final class GameRenderer {
         for (i = 0; i < GamePanel.explosions.size(); ++i) {
             GamePanel.explosions.get(i).draw(g);
         }
+        for (i = 0; i < GamePanel.pickupEffects.size(); ++i) {
+            GamePanel.pickupEffects.get(i).draw(g);
+        }
         for (i = 0; i < GamePanel.texts.size(); ++i) {
             GamePanel.texts.get(i).draw(g);
         }
@@ -111,24 +115,27 @@ public final class GameRenderer {
         UiTheme.drawPanel(g, leftPanelX, 51, 146, 78);
         UiTheme.drawPanel(g, rightPanelX, 51, 146, 78);
 
-        UiTheme.drawCenteredText(g, "HULL", 36, 34, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, "LIFE", leftPanelX, 30, UiTheme.LABEL_FONT, UiTheme.MUTED);
         int visibleLives = Math.min(GamePanel.player.getLives(), 6);
+        int lifeGroupWidth = visibleLives == 0 ? 0 : (visibleLives - 1) * 16 + 11;
+        int lifeStartX = leftPanelX - lifeGroupWidth / 2;
         for (int life = 0; life < visibleLives; life++) {
-            int lifeX = 22 + life * 16;
+            int lifeX = lifeStartX + life * 16;
             g.setColor(new Color(255, 117, 168, 70));
-            g.fillRoundRect(lifeX - 2, 39, 15, 15, 7, 7);
+            g.fillRoundRect(lifeX - 2, 36, 15, 15, 7, 7);
             g.setColor(new Color(255, 127, 181));
-            g.fillRoundRect(lifeX, 41, 11, 11, 6, 6);
+            g.fillRoundRect(lifeX, 38, 11, 11, 6, 6);
         }
         if (GamePanel.player.getLives() > visibleLives) {
-            UiTheme.drawCenteredText(g, "+" + (GamePanel.player.getLives() - visibleLives), 133, 51,
+            int extraLivesX = lifeStartX + lifeGroupWidth + 13;
+            UiTheme.drawCenteredText(g, "+" + (GamePanel.player.getLives() - visibleLives), extraLivesX, 47,
                     UiTheme.SMALL_FONT, UiTheme.TEXT);
         }
 
-        UiTheme.drawCenteredText(g, "WEAPON", 42, 75, UiTheme.LABEL_FONT, UiTheme.MUTED);
-        double weaponProgress = GamePanel.player.getRequiredPower() <= 0 ? 0.0
+        UiTheme.drawCenteredText(g, "POWERUPS", leftPanelX, 62, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        double powerupProgress = GamePanel.player.getRequiredPower() <= 0 ? 0.0
                 : GamePanel.player.getPower() / (double) GamePanel.player.getRequiredPower();
-        UiTheme.drawProgressBar(g, 70, 63, 72, 13, weaponProgress, UiTheme.CYAN);
+        UiTheme.drawProgressBar(g, 20, 68, 128, 12, powerupProgress, UiTheme.CYAN);
 
         UiTheme.drawCenteredText(g, "SCORE", rightPanelX, 34, UiTheme.LABEL_FONT, UiTheme.MUTED);
         UiTheme.drawCenteredText(g, Integer.toString(GamePanel.player.getScore()), rightPanelX, 67,

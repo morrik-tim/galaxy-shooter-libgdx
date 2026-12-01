@@ -2,6 +2,7 @@ package com.mrtgames.core.main;
 
 import com.mrtgames.core.audio.Audio;
 import com.mrtgames.core.effects.Explosion;
+import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.Enemy;
@@ -66,6 +67,7 @@ public class GamePanel
     public static ArrayList<Enemy> enemies;
     public static ArrayList<PowerUp> powerUps;
     public static ArrayList<Explosion> explosions;
+    public static ArrayList<PickupEffect> pickupEffects;
     public static ArrayList<Text> texts;
     public static STATES states;
     public static MenuDef menuDef;
@@ -98,6 +100,7 @@ public class GamePanel
         enemies = new ArrayList<>();
         powerUps = new ArrayList<>();
         explosions = new ArrayList<>();
+        pickupEffects = new ArrayList<>();
         texts = new ArrayList<>();
         menuDef = new MenuDef();
         menu = new Menu();
@@ -215,6 +218,7 @@ public class GamePanel
         if (player == null || bullets == null || enemies == null) return;
         bullets.clear();
         explosions.clear();
+        pickupEffects.clear();
         texts.clear();
         powerUps.clear();
         enemies.clear();

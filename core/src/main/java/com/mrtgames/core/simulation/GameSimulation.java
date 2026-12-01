@@ -2,6 +2,7 @@ package com.mrtgames.core.simulation;
 
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.effects.Explosion;
+import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.Enemy;
@@ -234,19 +235,19 @@ public final class GameSimulation {
             int type = p.getType();
             if (type == 1) {
                 GamePanel.player.gainLife();
-                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  E X T R A  L I F E  -"));
+                showPickupFeedback(p, "EXTRA LIFE");
                 GamePanel.a_pickup.sound();
                 GamePanel.a_pickup.setVolume();
             }
             if (type == 2) {
                 GamePanel.player.increasePower(1);
-                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  P O W E R  -"));
+                showPickupFeedback(p, "POWER UP");
                 GamePanel.a_powerup.sound();
                 GamePanel.a_powerup.setVolume();
             }
             if (type == 3) {
                 GamePanel.player.increasePower(2);
-                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  D O U B L E  P O W E R  -"));
+                showPickupFeedback(p, "DOUBLE POWER");
                 GamePanel.a_powerup.sound();
                 GamePanel.a_powerup.setVolume();
             }
@@ -255,7 +256,7 @@ public final class GameSimulation {
                 for (j = 0; j < GamePanel.enemies.size(); ++j) {
                     GamePanel.enemies.get(j).setSlow(true);
                 }
-                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  S L O W  D O W N  -"));
+                showPickupFeedback(p, "SLOW TIME");
                 GamePanel.a_pickup.sound();
                 GamePanel.a_pickup.setVolume();
             }
@@ -263,7 +264,7 @@ public final class GameSimulation {
                 int previousScore = GamePanel.player.getScore();
                 GamePanel.player.gainScore();
                 int scoreGained = GamePanel.player.getScore() - previousScore;
-                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  +  " + scoreGained + "  S C O R E  -"));
+                showPickupFeedback(p, "+" + scoreGained + " SCORE");
                 GamePanel.a_pickup.sound();
                 GamePanel.a_pickup.setVolume();
             }
@@ -271,13 +272,13 @@ public final class GameSimulation {
                 for (j = 0; j < GamePanel.enemies.size(); ++j) {
                     GamePanel.enemies.get(j).setDoubDamage();
                 }
-                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  D O U B L E  D A M A G E  -"));
+                showPickupFeedback(p, "DOUBLE DAMAGE");
                 GamePanel.a_pickup.sound();
                 GamePanel.a_pickup.setVolume();
             }
             if (type == 7) {
                 GamePanel.player.gainSpeed();
-                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  I N C R E A S E D  S P E E D  -"));
+                showPickupFeedback(p, "SPEED BOOST");
                 GamePanel.a_pickup.sound();
                 GamePanel.a_pickup.setVolume();
             }
@@ -285,7 +286,7 @@ public final class GameSimulation {
                 for (j = 0; j < GamePanel.enemies.size(); ++j) {
                     GamePanel.enemies.get(j).setTripleDamage();
                 }
-                GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(), 2000L, "-  T R I P L E  D A M A G E  -"));
+                showPickupFeedback(p, "TRIPLE DAMAGE");
                 GamePanel.a_pickup.sound();
                 GamePanel.a_pickup.setVolume();
             }
@@ -302,6 +303,12 @@ public final class GameSimulation {
             boolean remove = GamePanel.explosions.get(i).update();
             if (!remove) continue;
             GamePanel.explosions.remove(i);
+            --i;
+        }
+        for (i = 0; i < GamePanel.pickupEffects.size(); ++i) {
+            boolean remove = GamePanel.pickupEffects.get(i).update();
+            if (!remove) continue;
+            GamePanel.pickupEffects.remove(i);
             --i;
         }
         for (i = 0; i < GamePanel.texts.size(); ++i) {
@@ -336,6 +343,13 @@ public final class GameSimulation {
         if (waveNumber == 22) {
             GamePanel.states = GamePanel.STATES.GAMEEND;
         }
+    }
+
+    /** Создаёт частицы и всплывающую подпись в цвет квадрата подобранного бонуса. */
+    private static void showPickupFeedback(PowerUp powerUp, String message) {
+        GamePanel.pickupEffects.add(new PickupEffect(powerUp.getX(), powerUp.getY(), powerUp.getColor()));
+        GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(),
+                1_700L, message, powerUp.getColor()));
     }
 
     /** С вероятностью 22% выбирает бонус по весам, исключая уже достигнутые пределы игрока. */

@@ -72,6 +72,11 @@ public class PowerUp {
         return this.type;
     }
 
+    /** Возвращает цвет квадрата бонуса для подсветки эффектов при его подборе. */
+    public Color getColor() {
+        return this.color == null ? Color.WHITE : this.color;
+    }
+
     public void setSlow(boolean b) {
         this.slow = b;
     }

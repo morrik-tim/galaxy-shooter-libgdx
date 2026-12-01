@@ -256,6 +256,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             if (GamePanel.states == GamePanel.STATES.MENUDEF || GamePanel.bullets == null) return;
             GamePanel.bullets.clear();
             GamePanel.explosions.clear();
+            GamePanel.pickupEffects.clear();
             GamePanel.texts.clear();
             GamePanel.powerUps.clear();
             GamePanel.enemies.clear();

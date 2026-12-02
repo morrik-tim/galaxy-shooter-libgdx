@@ -5,8 +5,11 @@ import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.main.GameMode;
 import com.mrtgames.core.simulation.GameSimulation;
 import com.mrtgames.core.ui.UiTheme;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Shape;
+import java.awt.Stroke;
 import java.io.IOException;
 import java.net.URL;
 
@@ -18,6 +21,12 @@ public final class GameRenderer {
     private static final Color LIFE_GLOW_COLOR = new Color(255, 117, 168, 70);
     private static final Color LIFE_COLOR = new Color(255, 127, 181);
     private static final Color EMPTY_ARMOR_COLOR = new Color(62, 82, 107);
+    private static final Color HUD_BAND_OVERLAY = new Color(1, 3, 10, 145);
+    private static final Color HUD_PANEL_BACKGROUND = new Color(3, 6, 12, 150);
+    private static final Color HUD_PANEL_BORDER = new Color(102, 188, 220, 100);
+    private static final Color HUD_PANEL_HIGHLIGHT = new Color(160, 220, 245, 42);
+    private static final Color HUD_BAND_SEPARATOR = new Color(92, 175, 215, 72);
+    private static final BasicStroke HUD_PANEL_STROKE = new BasicStroke(1.0f);
     private static final Color[] WAVE_COLORS = createWaveColors();
     private static final java.awt.Font AMMO_FONT = UiTheme.VALUE_FONT.deriveFont(18f);
     private static final int PAUSE_BUTTON_WIDTH = 32;
@@ -31,6 +40,10 @@ public final class GameRenderer {
     private final int starfieldDrawY;
     private final int starfieldDrawWidth;
     private final int starfieldDrawHeight;
+    private final int hudBackdropDrawX;
+    private final int hudBackdropDrawY;
+    private final int hudBackdropDrawWidth;
+    private final int hudBackdropDrawHeight;
     private boolean pauseButtonHovered;
 
     public GameRenderer() {
@@ -41,6 +54,13 @@ public final class GameRenderer {
         this.starfieldDrawHeight = (int) Math.ceil(STARFIELD_IMAGE_HEIGHT * scale);
         this.starfieldDrawX = (GamePanel.WIDTH - this.starfieldDrawWidth) / 2;
         this.starfieldDrawY = (GamePanel.HEIGHT - this.starfieldDrawHeight) / 2;
+        double frameScale = Math.max(
+                (double) GamePanel.WIDTH / STARFIELD_IMAGE_WIDTH,
+                (double) GamePanel.FRAME_HEIGHT / STARFIELD_IMAGE_HEIGHT);
+        this.hudBackdropDrawWidth = (int) Math.ceil(STARFIELD_IMAGE_WIDTH * frameScale);
+        this.hudBackdropDrawHeight = (int) Math.ceil(STARFIELD_IMAGE_HEIGHT * frameScale);
+        this.hudBackdropDrawX = (GamePanel.WIDTH - this.hudBackdropDrawWidth) / 2;
+        this.hudBackdropDrawY = (GamePanel.FRAME_HEIGHT - this.hudBackdropDrawHeight) / 2;
         URL starfield = GameRenderer.class.getResource("/com/mrtGames/res/img/space-flythrough-background.gif");
         if (starfield == null) {
             throw new IllegalStateException("Не найден GIF-фон игры: space-flythrough-background.gif");
@@ -50,6 +70,32 @@ public final class GameRenderer {
         } catch (IOException exception) {
             throw new IllegalStateException("Не удалось загрузить GIF-фон игры", exception);
         }
+    }
+
+    /** Заполняет полосы HUD приглушёнными звёздами и отделяет их тонкой линией от игрового поля. */
+    public void renderHudBackdrop(Graphics2D g) {
+        int bottomBandY = GamePanel.HUD_TOP_HEIGHT + GamePanel.HEIGHT;
+        Color oldColor = g.getColor();
+        Shape oldClip = g.getClip();
+        long elapsedNanos = System.nanoTime() - starfieldStartNanos;
+
+        g.clipRect(0, 0, GamePanel.WIDTH, GamePanel.HUD_TOP_HEIGHT);
+        starfieldImage.draw(g, hudBackdropDrawX, hudBackdropDrawY,
+                hudBackdropDrawWidth, hudBackdropDrawHeight, elapsedNanos);
+        g.setClip(oldClip);
+
+        g.clipRect(0, bottomBandY, GamePanel.WIDTH, GamePanel.HUD_BOTTOM_HEIGHT);
+        starfieldImage.draw(g, hudBackdropDrawX, hudBackdropDrawY,
+                hudBackdropDrawWidth, hudBackdropDrawHeight, elapsedNanos);
+        g.setClip(oldClip);
+
+        g.setColor(HUD_BAND_OVERLAY);
+        g.fillRect(0, 0, GamePanel.WIDTH, GamePanel.HUD_TOP_HEIGHT);
+        g.fillRect(0, bottomBandY, GamePanel.WIDTH, GamePanel.HUD_BOTTOM_HEIGHT);
+        g.setColor(HUD_BAND_SEPARATOR);
+        g.drawLine(0, GamePanel.HUD_TOP_HEIGHT, GamePanel.WIDTH, GamePanel.HUD_TOP_HEIGHT);
+        g.drawLine(0, bottomBandY, GamePanel.WIDTH, bottomBandY);
+        g.setColor(oldColor);
     }
 
     /** Рисует зацикленный GIF-фон, подогнанный к размеру игрового поля. */
@@ -123,8 +169,8 @@ public final class GameRenderer {
         int leftPanelX = 84;
         int rightPanelX = GamePanel.WIDTH - 78;
         boolean hardcore = GamePanel.isHardcoreRun();
-        UiTheme.drawPanel(g, leftPanelX, GamePanel.HUD_TOP_HEIGHT / 2, 146, 68);
-        UiTheme.drawPanel(g, rightPanelX, GamePanel.HUD_TOP_HEIGHT / 2, 146, 68);
+        drawHudPanel(g, leftPanelX, GamePanel.HUD_TOP_HEIGHT / 2, 146, 68);
+        drawHudPanel(g, rightPanelX, GamePanel.HUD_TOP_HEIGHT / 2, 146, 68);
 
         UiTheme.drawCenteredText(g, "LIFE", leftPanelX, 18, UiTheme.LABEL_FONT, UiTheme.MUTED);
         int visibleLives = Math.min(GamePanel.player.getLives(), 6);
@@ -162,7 +208,7 @@ public final class GameRenderer {
                     UiTheme.VALUE_FONT, UiTheme.TEXT);
         }
         int bottomCenterY = GamePanel.HUD_TOP_HEIGHT + GamePanel.HEIGHT + GamePanel.HUD_BOTTOM_HEIGHT / 2;
-        UiTheme.drawPanel(g, GamePanel.WIDTH / 2, bottomCenterY, GamePanel.WIDTH - 16, 40);
+        drawHudPanel(g, GamePanel.WIDTH / 2, bottomCenterY, GamePanel.WIDTH - 16, 40);
         if (hardcore) drawArmor(g, bottomCenterY);
 
         boolean slowActive = simulation.isSlowDownActive();
@@ -187,6 +233,23 @@ public final class GameRenderer {
         g.setColor(UiTheme.CYAN);
         g.fillRoundRect(pauseX - 6, pauseY - 7, 4, 14, 3, 3);
         g.fillRoundRect(pauseX + 2, pauseY - 7, 4, 14, 3, 3);
+    }
+
+    /** Рисует затемнённую стеклянную подложку, через которую видны звёзды на фоне. */
+    private static void drawHudPanel(Graphics2D g, int centerX, int centerY, int width, int height) {
+        int x = centerX - width / 2;
+        int y = centerY - height / 2;
+        Color oldColor = g.getColor();
+        Stroke oldStroke = g.getStroke();
+        g.setColor(HUD_PANEL_BACKGROUND);
+        g.fillRoundRect(x, y, width, height, 20, 20);
+        g.setStroke(HUD_PANEL_STROKE);
+        g.setColor(HUD_PANEL_BORDER);
+        g.drawRoundRect(x, y, width - 1, height - 1, 20, 20);
+        g.setColor(HUD_PANEL_HIGHLIGHT);
+        g.drawLine(x + 16, y + 2, x + width - 17, y + 2);
+        g.setStroke(oldStroke);
+        g.setColor(oldColor);
     }
 
     /** Показывает запас брони слева в нижней панели только в хардкорном режиме. */

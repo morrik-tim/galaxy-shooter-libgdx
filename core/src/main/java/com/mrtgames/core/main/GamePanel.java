@@ -183,12 +183,13 @@ public class GamePanel
         long damageEffectElapsed = this.getDamageEffectElapsedNanos();
         boolean damageEffectActive = damageEffectElapsed >= 0L
                 && damageEffectElapsed < DAMAGE_SCREEN_EFFECT_DURATION_NANOS;
+        this.g.setTransform(this.baseTransform);
+        this.g.setColor(DAMAGE_BACKGROUND_COLOR);
+        this.g.fillRect(0, 0, WIDTH, FRAME_HEIGHT);
+        this.renderer.renderHudBackdrop(this.g);
         if (damageEffectActive) {
             this.beginDamageScreenEffect(damageEffectElapsed);
         } else {
-            this.g.setTransform(this.baseTransform);
-            this.g.setColor(DAMAGE_BACKGROUND_COLOR);
-            this.g.fillRect(0, 0, WIDTH, FRAME_HEIGHT);
             this.g.setTransform(this.fieldTransform);
         }
 
@@ -343,12 +344,8 @@ public class GamePanel
         return Math.max(0L, System.nanoTime() - player.getRecoveryStartedAtNanos());
     }
 
-    /** Сдвигает весь кадр и заранее очищает края, чтобы при тряске не оставались следы. */
+    /** Трясёт только игровое поле, оставляя внешний космический фон и HUD неподвижными. */
     private void beginDamageScreenEffect(long elapsedNanos) {
-        // Заливаем область до сдвига, чтобы при тряске по краям не оставались следы прошлого кадра.
-        this.g.setTransform(this.baseTransform);
-        this.g.setColor(DAMAGE_BACKGROUND_COLOR);
-        this.g.fillRect(0, 0, WIDTH, FRAME_HEIGHT);
         this.g.setTransform(this.fieldTransform);
 
         double progress = elapsedNanos / (double) DAMAGE_SCREEN_EFFECT_DURATION_NANOS;

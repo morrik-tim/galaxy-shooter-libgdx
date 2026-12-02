@@ -73,7 +73,7 @@ public final class GameRenderer {
     }
 
     /** Заполняет полосы HUD приглушёнными звёздами и отделяет их тонкой линией от игрового поля. */
-    public void renderHudBackdrop(Graphics2D g) {
+    public void renderHudBackdrop(Graphics2D g, boolean dimForHud) {
         int bottomBandY = GamePanel.HUD_TOP_HEIGHT + GamePanel.HEIGHT;
         Color oldColor = g.getColor();
         Shape oldClip = g.getClip();
@@ -89,12 +89,14 @@ public final class GameRenderer {
                 hudBackdropDrawWidth, hudBackdropDrawHeight, elapsedNanos);
         g.setClip(oldClip);
 
-        g.setColor(HUD_BAND_OVERLAY);
-        g.fillRect(0, 0, GamePanel.WIDTH, GamePanel.HUD_TOP_HEIGHT);
-        g.fillRect(0, bottomBandY, GamePanel.WIDTH, GamePanel.HUD_BOTTOM_HEIGHT);
-        g.setColor(HUD_BAND_SEPARATOR);
-        g.drawLine(0, GamePanel.HUD_TOP_HEIGHT, GamePanel.WIDTH, GamePanel.HUD_TOP_HEIGHT);
-        g.drawLine(0, bottomBandY, GamePanel.WIDTH, bottomBandY);
+        if (dimForHud) {
+            g.setColor(HUD_BAND_OVERLAY);
+            g.fillRect(0, 0, GamePanel.WIDTH, GamePanel.HUD_TOP_HEIGHT);
+            g.fillRect(0, bottomBandY, GamePanel.WIDTH, GamePanel.HUD_BOTTOM_HEIGHT);
+            g.setColor(HUD_BAND_SEPARATOR);
+            g.drawLine(0, GamePanel.HUD_TOP_HEIGHT, GamePanel.WIDTH, GamePanel.HUD_TOP_HEIGHT);
+            g.drawLine(0, bottomBandY, GamePanel.WIDTH, bottomBandY);
+        }
         g.setColor(oldColor);
     }
 

@@ -186,7 +186,7 @@ public class GamePanel
         this.g.setTransform(this.baseTransform);
         this.g.setColor(DAMAGE_BACKGROUND_COLOR);
         this.g.fillRect(0, 0, WIDTH, FRAME_HEIGHT);
-        this.renderer.renderHudBackdrop(this.g);
+        this.renderer.renderHudBackdrop(this.g, states == STATES.PLAY);
         if (damageEffectActive) {
             this.beginDamageScreenEffect(damageEffectElapsed);
         } else {

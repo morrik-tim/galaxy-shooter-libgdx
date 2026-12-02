@@ -76,6 +76,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         frameTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         menuFrameRegion = new TextureRegion(frameTexture, 0, GamePanel.HUD_TOP_HEIGHT,
                 GamePanel.WIDTH, GamePanel.HEIGHT);
+        // Java2D сохраняет кадр сверху вниз, поэтому обрезанный регион нужно перевернуть по Y.
+        menuFrameRegion.flip(false, true);
         argbPixels = new int[bufferWidth * bufferHeight];
         Gdx.input.setInputProcessor(new LegacyInput());
         legacyEngine.initialize();

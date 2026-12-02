@@ -5,10 +5,14 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Paths;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 
-/** Загружает рекорд из rec.txt, кэширует его и сохраняет новый максимум. */
+/** Загружает рекорд из rec.score, кэширует его и сохраняет новый максимум. */
 public class Records {
+    private static final Path RECORD_PATH = Path.of("rec.score");
+    private static final Path LEGACY_RECORD_PATH = Path.of("rec.txt");
     static String content;
     static File record;
     static int i;
@@ -18,15 +22,12 @@ public class Records {
     /** Создаёт файл рекорда при необходимости и один раз загружает его значение. */
     public void rec() {
         if (record == null) {
-            record = new File("rec.txt");
+            record = RECORD_PATH.toFile();
         }
-        if (!record.exists()) {
-            try {
-                Files.write(record.toPath(), "0".getBytes(StandardCharsets.UTF_8));
-            }
-            catch (IOException e) {
-                e.printStackTrace();
-            }
+        try {
+            prepareRecordFile();
+        } catch (IOException exception) {
+            System.err.println("Не удалось подготовить файл рекорда: " + exception.getMessage());
         }
         if (!initialized) {
             content = getBestScore();
@@ -44,13 +45,8 @@ public class Records {
     public static String getBestScore() {
         if (cachedBestScore != null) return cachedBestScore;
         try {
-            java.nio.file.Path path = Paths.get("rec.txt");
-            if (!Files.exists(path)) {
-                Files.write(path, "0".getBytes(StandardCharsets.UTF_8));
-                cachedBestScore = "0";
-                return cachedBestScore;
-            }
-            String value = new String(Files.readAllBytes(path), StandardCharsets.UTF_8).trim();
+            prepareRecordFile();
+            String value = Files.readString(RECORD_PATH, StandardCharsets.UTF_8).trim();
             Integer.parseInt(value);
             cachedBestScore = value;
             return cachedBestScore;
@@ -58,6 +54,26 @@ public class Records {
         catch (IOException | NumberFormatException e) {
             cachedBestScore = "0";
             return cachedBestScore;
+        }
+    }
+
+    /** Переносит старый rec.txt и создаёт rec.score, если рекорда ещё нет. */
+    private static void prepareRecordFile() throws IOException {
+        if (Files.notExists(RECORD_PATH) && Files.isRegularFile(LEGACY_RECORD_PATH)) {
+            try {
+                Files.move(LEGACY_RECORD_PATH, RECORD_PATH);
+            } catch (FileAlreadyExistsException ignored) {
+                // Другой экземпляр игры уже создал новый файл рекорда.
+            }
+        }
+
+        if (Files.notExists(RECORD_PATH)) {
+            try {
+                Files.writeString(RECORD_PATH, "0", StandardCharsets.UTF_8,
+                        StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            } catch (FileAlreadyExistsException ignored) {
+                // Другой экземпляр игры уже создал новый файл рекорда.
+            }
         }
     }
 

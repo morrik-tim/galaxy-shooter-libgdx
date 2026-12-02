@@ -2,6 +2,7 @@
 build/
 **/build/
 rec.txt
+rec.score
 progress.sav
 progress.sav.tmp
 *.log

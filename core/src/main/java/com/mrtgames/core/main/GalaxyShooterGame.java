@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector3;
@@ -30,6 +31,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     };
     private final GamePanel legacyEngine = new GamePanel();
     private FitViewport viewport;
+    private FitViewport menuViewport;
     private OrthographicCamera backdropCamera;
     private SpriteBatch batch;
     private ShapeRenderer backdropStarRenderer;
@@ -37,6 +39,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private float[][] backdropStars;
     private Pixmap framePixmap;
     private Texture frameTexture;
+    private TextureRegion menuFrameRegion;
     private int[] argbPixels;
     private ByteBuffer framePixels;
     private IntBuffer rgbaPixels;
@@ -52,6 +55,10 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         camera.setToOrtho(true, GamePanel.WIDTH, GamePanel.FRAME_HEIGHT);
         viewport = new FitViewport(GamePanel.WIDTH, GamePanel.FRAME_HEIGHT, camera);
         viewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
+        OrthographicCamera menuCamera = new OrthographicCamera();
+        menuCamera.setToOrtho(true, GamePanel.WIDTH, GamePanel.HEIGHT);
+        menuViewport = new FitViewport(GamePanel.WIDTH, GamePanel.HEIGHT, menuCamera);
+        menuViewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
         batch = new SpriteBatch();
         backdropCamera = new OrthographicCamera();
         updateBackdropCamera(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
@@ -67,6 +74,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         rgbaPixels = framePixels.order(ByteOrder.nativeOrder()).asIntBuffer();
         frameTexture = new Texture(framePixmap);
         frameTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        menuFrameRegion = new TextureRegion(frameTexture, 0, GamePanel.HUD_TOP_HEIGHT,
+                GamePanel.WIDTH, GamePanel.HEIGHT);
         argbPixels = new int[bufferWidth * bufferHeight];
         Gdx.input.setInputProcessor(new LegacyInput());
         legacyEngine.initialize();
@@ -97,10 +106,16 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         framePixels.limit(bufferWidth * bufferHeight * 4);
         frameTexture.draw(framePixmap, 0, 0);
 
-        viewport.apply();
-        batch.setProjectionMatrix(viewport.getCamera().combined);
+        boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
+        FitViewport activeViewport = playing ? viewport : menuViewport;
+        activeViewport.apply();
+        batch.setProjectionMatrix(activeViewport.getCamera().combined);
         batch.begin();
-        batch.draw(frameTexture, 0, 0, GamePanel.WIDTH, GamePanel.FRAME_HEIGHT, 0, 0, 1, 1);
+        if (playing) {
+            batch.draw(frameTexture, 0, 0, GamePanel.WIDTH, GamePanel.FRAME_HEIGHT, 0, 0, 1, 1);
+        } else {
+            batch.draw(menuFrameRegion, 0, 0, GamePanel.WIDTH, GamePanel.HEIGHT);
+        }
         batch.end();
     }
 
@@ -109,6 +124,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     public void resize(int width, int height) {
         if (viewport != null && width > 0 && height > 0) {
             viewport.update(width, height, true);
+            menuViewport.update(width, height, true);
             updateBackdropCamera(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         }
     }
@@ -220,10 +236,11 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     /** Переводит координаты указателя из размера окна в логические координаты игры. */
     private void updatePointer() {
         pointerPosition.set(Gdx.input.getX(), Gdx.input.getY(), 0f);
-        viewport.unproject(pointerPosition);
+        boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
+        (playing ? viewport : menuViewport).unproject(pointerPosition);
         GamePanel.mouseX = Math.round(pointerPosition.x);
-        // Верхняя полоса HUD не входит в координаты игрового поля и меню.
-        GamePanel.mouseY = Math.round(pointerPosition.y) - GamePanel.HUD_TOP_HEIGHT;
+        // Координаты игрового экрана учитывают верхнюю полосу HUD; меню начинается от поля.
+        GamePanel.mouseY = Math.round(pointerPosition.y) - (playing ? GamePanel.HUD_TOP_HEIGHT : 0);
         GamePanel.leftMouse = Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT);
     }
 

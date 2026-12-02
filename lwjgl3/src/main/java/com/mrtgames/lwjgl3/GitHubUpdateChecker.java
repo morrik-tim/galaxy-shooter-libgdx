@@ -94,9 +94,7 @@ final class GitHubUpdateChecker {
         try {
             String expectedDigest = readExpectedDigest(release);
             installer = downloadWithProgress(release, expectedDigest);
-            new ProcessBuilder(installer.toString())
-                    .directory(installer.getParent().toFile())
-                    .start();
+            startUpdateInstaller(installer, release.version(), expectedDigest);
             // Игра не должна оставаться запущенной во время замены файлов установщиком.
             return false;
         } catch (Exception exception) {
@@ -110,6 +108,33 @@ final class GitHubUpdateChecker {
             showDownloadError(release, exception);
             return true;
         }
+    }
+
+    /** Запускает независимый от установленной Java процесс и освобождает файлы игры. */
+    private static void startUpdateInstaller(Path installer, String version, String expectedDigest) throws Exception {
+        Path app = Path.of(GitHubUpdateChecker.class.getProtectionDomain().getCodeSource()
+                .getLocation().toURI()).toAbsolutePath().getParent();
+        Path root = app.getParent();
+        Path launcher = root.resolve("Galaxy Shooter.exe");
+        Path source = app.resolve("UpdateInstaller.exe");
+        Path cache = Files.createDirectories(Path.of(System.getProperty("java.io.tmpdir"),
+                "GalaxyShooter-updater", calculateSha256(source)));
+        Path helper = cache.resolve("UpdateInstaller.exe");
+        if (!Files.isRegularFile(helper) || Files.mismatch(source, helper) != -1) {
+            Path staged = Files.createTempFile(cache, "helper-", ".tmp");
+            try {
+                Files.copy(source, staged, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                Files.move(staged, helper, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(staged);
+            }
+        }
+        ProcessHandle game = ProcessHandle.current();
+        long wrapperPid = game.parent().filter(parent -> parent.info().command()
+                .map(Path::of).filter(launcher::equals).isPresent()).map(ProcessHandle::pid).orElse(0L);
+        new ProcessBuilder(helper.toString(), installer.toString(), root.toString(), version,
+                Long.toString(game.pid()), Long.toString(wrapperPid), expectedDigest)
+                .directory(cache.toFile()).start();
     }
 
     /** Читает стабильный релиз и находит установщик текущего формата. */

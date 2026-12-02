@@ -147,6 +147,12 @@ New-Item -ItemType Directory -Path $distributionDirectory -Force | Out-Null
 
 Copy-Item -Path (Join-Path $installLibDirectory '*.jar') -Destination $packageInputDirectory -Force
 
+# Вспомогательное окно установки использует системную .NET Framework и переживает замену Java.
+$compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$helper = Join-Path $packageInputDirectory 'UpdateInstaller.exe'
+& $compiler /nologo /target:winexe /optimize+ /codepage:65001 "/out:$helper" (Join-Path $PSScriptRoot 'windows\UpdateInstaller.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Failed to build the Windows update helper.' }
+
 # В установщик входят только нативные библиотеки Windows x64 и общая desktop-библиотека LibGDX.
 $packageLibDirectory = $packageInputDirectory
 Get-ChildItem -LiteralPath $packageLibDirectory -File -Filter '*-natives-*' |

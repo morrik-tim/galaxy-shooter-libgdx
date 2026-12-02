@@ -163,9 +163,9 @@ if (-not (Get-ChildItem -LiteralPath $packageLibDirectory -File -Filter '*-nativ
     throw 'LibGDX desktop native libraries were not found in the package.'
 }
 
-# JDK 17 обрезается до Java SE и модуля Unsafe, который использует LWJGL.
+# LWJGL использует Unsafe, а HTTPS-соединению с GitHub нужен провайдер jdk.crypto.ec.
 & $jlinkExe `
-    '--add-modules' 'java.se,jdk.unsupported' `
+    '--add-modules' 'java.se,jdk.unsupported,jdk.crypto.ec' `
     '--strip-debug' '--no-header-files' '--no-man-pages' '--compress=2' `
     '--output' $runtimeDirectory
 if ($LASTEXITCODE -ne 0) {

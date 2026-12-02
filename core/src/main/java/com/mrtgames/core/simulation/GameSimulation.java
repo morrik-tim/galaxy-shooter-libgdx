@@ -29,6 +29,8 @@ public final class GameSimulation {
     private static final int TRIPLE_DAMAGE_WEIGHT = 5;
     private static final int SPEED_WEIGHT = 9;
     private static final int AMMO_WEIGHT = 28;
+    private static final int LOW_AMMO_WEIGHT = 44;
+    private static final int CRITICAL_AMMO_WEIGHT = 64;
     private static final int ARMOR_WEIGHT = 12;
 
     // Таймеры волн измеряются через nanoTime; разность переводится в миллисекунды.
@@ -399,6 +401,7 @@ public final class GameSimulation {
         boolean canDropSpeed = GamePanel.player.getSpeed() < 6;
         boolean canDropAmmo = GamePanel.isHardcoreRun()
                 && GamePanel.player.getAmmo() < GamePanel.getGameMode().getMaxAmmo();
+        int ammoWeight = canDropAmmo ? getAmmoDropWeight() : 0;
         boolean canDropArmor = GamePanel.isHardcoreRun()
                 && GamePanel.player.getArmor() < GamePanel.getGameMode().getMaxArmor();
 
@@ -410,7 +413,7 @@ public final class GameSimulation {
                 + (canDropDoubleDamage ? DOUBLE_DAMAGE_WEIGHT : 0)
                 + (canDropTripleDamage ? TRIPLE_DAMAGE_WEIGHT : 0)
                 + (canDropSpeed ? SPEED_WEIGHT : 0)
-                + (canDropAmmo ? AMMO_WEIGHT : 0)
+                + ammoWeight
                 + (canDropArmor ? ARMOR_WEIGHT : 0);
         int selection = random.nextInt(totalWeight);
         int type = 0;
@@ -448,11 +451,20 @@ public final class GameSimulation {
             else selection -= SPEED_WEIGHT;
         }
         if (type == 0 && canDropAmmo) {
-            if (selection < AMMO_WEIGHT) type = PowerUp.TYPE_AMMO;
-            else selection -= AMMO_WEIGHT;
+            if (selection < ammoWeight) type = PowerUp.TYPE_AMMO;
+            else selection -= ammoWeight;
         }
         if (type == 0 && canDropArmor && selection < ARMOR_WEIGHT) type = PowerUp.TYPE_ARMOR;
 
         if (type != 0) GamePanel.powerUps.add(new PowerUp(type, defeatedEnemy.getX(), defeatedEnemy.getY()));
+    }
+
+    /** Чаще выбирает патроны по мере опустошения запаса, сохраняя общую частоту выпадения бонусов. */
+    private static int getAmmoDropWeight() {
+        int ammo = GamePanel.player.getAmmo();
+        int maximumAmmo = GamePanel.getGameMode().getMaxAmmo();
+        if (ammo <= maximumAmmo / 4) return CRITICAL_AMMO_WEIGHT;
+        if (ammo <= maximumAmmo / 2) return LOW_AMMO_WEIGHT;
+        return AMMO_WEIGHT;
     }
 }

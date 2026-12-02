@@ -7,15 +7,23 @@ import java.awt.Graphics2D;
 
 /** Бонус, падающий с уничтоженного врага; его тип определяет эффект и внешний вид. */
 public class PowerUp {
+    private static final BasicStroke OUTLINE_STROKE = new BasicStroke(3.0f);
+    private static final BasicStroke NORMAL_STROKE = new BasicStroke(1.0f);
+
     private double x;
     private double y;
     private int r;
     private int type;
     private Color color;
+    private Color outlineColor;
     /** Флаг влияет на скорость падения: при true бонус опускается на 3 пикселя за шаг вместо 2. */
     private boolean slow;
+    private boolean collected;
 
     public PowerUp(int type, double x, double y) {
+        if (type < 1 || type > 8) {
+            throw new IllegalArgumentException("Неизвестный тип бонуса: " + type);
+        }
         this.type = type;
         this.x = x;
         this.y = y;
@@ -54,6 +62,7 @@ public class PowerUp {
             this.color = Color.GREEN;
             this.r = 4;
         }
+        this.outlineColor = this.color.darker();
     }
 
     public double getX() {
@@ -74,7 +83,16 @@ public class PowerUp {
 
     /** Возвращает цвет квадрата бонуса для подсветки эффектов при его подборе. */
     public Color getColor() {
-        return this.color == null ? Color.WHITE : this.color;
+        return this.color;
+    }
+
+    /** Помечает бонус для пакетного удаления после завершения проверки столкновений. */
+    public void markCollected() {
+        this.collected = true;
+    }
+
+    public boolean isCollected() {
+        return this.collected;
     }
 
     public void setSlow(boolean b) {
@@ -83,16 +101,16 @@ public class PowerUp {
 
     /** Опускает бонус вниз и возвращает true, когда он покидает экран. */
     public boolean update() {
-        this.y = this.slow ? (this.y += 3.0) : (this.y += 2.0);
+        this.y += this.slow ? 3.0 : 2.0;
         return this.y > (double)(GamePanel.HEIGHT + this.r);
     }
 
     public void draw(Graphics2D g) {
         g.setColor(this.color);
         g.fillRect((int)(this.x - (double)this.r), (int)(this.y - (double)this.r), 2 * this.r, 2 * this.r);
-        g.setStroke(new BasicStroke(3.0f));
-        g.setColor(this.color.darker());
+        g.setStroke(OUTLINE_STROKE);
+        g.setColor(this.outlineColor);
         g.drawRect((int)(this.x - (double)this.r), (int)(this.y - (double)this.r), 2 * this.r, 2 * this.r);
-        g.setStroke(new BasicStroke(1.0f));
+        g.setStroke(NORMAL_STROKE);
     }
 }

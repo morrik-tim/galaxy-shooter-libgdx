@@ -14,6 +14,9 @@ public final class GameRenderer {
     private static final Color BACKGROUND_COLOR = new Color(0, 0, 25);
     private static final Color SPACE_DARK_OVERLAY = new Color(0, 0, 25, 60);
     private static final Color SLOW_OVERLAY_COLOR = new Color(255, 255, 255, 30);
+    private static final Color LIFE_GLOW_COLOR = new Color(255, 117, 168, 70);
+    private static final Color LIFE_COLOR = new Color(255, 127, 181);
+    private static final Color[] WAVE_COLORS = createWaveColors();
     private static final int PAUSE_BUTTON_WIDTH = 32;
     private static final int PAUSE_BUTTON_HEIGHT = 32;
     private static final int STARFIELD_IMAGE_WIDTH = 400;
@@ -21,9 +24,20 @@ public final class GameRenderer {
 
     private final AnimatedGifBackground starfieldImage;
     private final long starfieldStartNanos = System.nanoTime();
+    private final int starfieldDrawX;
+    private final int starfieldDrawY;
+    private final int starfieldDrawWidth;
+    private final int starfieldDrawHeight;
     private boolean pauseButtonHovered;
 
     public GameRenderer() {
+        double scale = Math.max(
+                (double) GamePanel.WIDTH / STARFIELD_IMAGE_WIDTH,
+                (double) GamePanel.HEIGHT / STARFIELD_IMAGE_HEIGHT);
+        this.starfieldDrawWidth = (int) Math.ceil(STARFIELD_IMAGE_WIDTH * scale);
+        this.starfieldDrawHeight = (int) Math.ceil(STARFIELD_IMAGE_HEIGHT * scale);
+        this.starfieldDrawX = (GamePanel.WIDTH - this.starfieldDrawWidth) / 2;
+        this.starfieldDrawY = (GamePanel.HEIGHT - this.starfieldDrawHeight) / 2;
         URL starfield = GameRenderer.class.getResource("/com/mrtGames/res/img/space-flythrough-background.gif");
         if (starfield == null) {
             throw new IllegalStateException("Не найден GIF-фон игры: space-flythrough-background.gif");
@@ -39,14 +53,8 @@ public final class GameRenderer {
     public void renderBackground(Graphics2D g) {
         g.setColor(BACKGROUND_COLOR);
         g.fillRect(0, 0, GamePanel.WIDTH, GamePanel.HEIGHT);
-        double scale = Math.max(
-                (double) GamePanel.WIDTH / STARFIELD_IMAGE_WIDTH,
-                (double) GamePanel.HEIGHT / STARFIELD_IMAGE_HEIGHT);
-        int drawWidth = (int) Math.ceil(STARFIELD_IMAGE_WIDTH * scale);
-        int drawHeight = (int) Math.ceil(STARFIELD_IMAGE_HEIGHT * scale);
-        int drawX = (GamePanel.WIDTH - drawWidth) / 2;
-        int drawY = (GamePanel.HEIGHT - drawHeight) / 2;
-        starfieldImage.draw(g, drawX, drawY, drawWidth, drawHeight, System.nanoTime() - starfieldStartNanos);
+        starfieldImage.draw(g, starfieldDrawX, starfieldDrawY, starfieldDrawWidth, starfieldDrawHeight,
+                System.nanoTime() - starfieldStartNanos);
         g.setColor(SPACE_DARK_OVERLAY);
         g.fillRect(0, 0, GamePanel.WIDTH, GamePanel.HEIGHT);
     }
@@ -102,7 +110,7 @@ public final class GameRenderer {
             int alpha = (int) Math.round(220.0 * Math.sin(Math.PI * progressNanos / simulation.getWaveDelay()));
             alpha = Math.max(0, Math.min(255, alpha));
             UiTheme.drawPanel(g, GamePanel.WIDTH / 2, GamePanel.HEIGHT / 2, 230, 64);
-            Color waveColor = new Color(UiTheme.CYAN.getRed(), UiTheme.CYAN.getGreen(), UiTheme.CYAN.getBlue(), alpha);
+            Color waveColor = WAVE_COLORS[alpha];
             UiTheme.drawCenteredText(g, "WAVE  " + simulation.getWaveNumber(), GamePanel.WIDTH / 2,
                     GamePanel.HEIGHT / 2 + 8, UiTheme.VALUE_FONT, waveColor);
         }
@@ -121,9 +129,9 @@ public final class GameRenderer {
         int lifeStartX = leftPanelX - lifeGroupWidth / 2;
         for (int life = 0; life < visibleLives; life++) {
             int lifeX = lifeStartX + life * 16;
-            g.setColor(new Color(255, 117, 168, 70));
+            g.setColor(LIFE_GLOW_COLOR);
             g.fillRoundRect(lifeX - 2, 36, 15, 15, 7, 7);
-            g.setColor(new Color(255, 127, 181));
+            g.setColor(LIFE_COLOR);
             g.fillRoundRect(lifeX, 38, 11, 11, 6, 6);
         }
         if (GamePanel.player.getLives() > visibleLives) {
@@ -166,5 +174,13 @@ public final class GameRenderer {
         UiTheme.drawCenteredText(g, label, x + 23, y + 10, UiTheme.LABEL_FONT, accent);
         double progress = duration <= 0L ? 0.0 : 1.0 - elapsed / (double) duration;
         UiTheme.drawProgressBar(g, x + 48, y, 100, 12, progress, accent);
+    }
+
+    private static Color[] createWaveColors() {
+        Color[] colors = new Color[256];
+        for (int alpha = 0; alpha < colors.length; alpha++) {
+            colors[alpha] = new Color(UiTheme.CYAN.getRed(), UiTheme.CYAN.getGreen(), UiTheme.CYAN.getBlue(), alpha);
+        }
+        return colors;
     }
 }

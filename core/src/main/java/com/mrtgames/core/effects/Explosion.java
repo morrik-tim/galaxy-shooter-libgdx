@@ -6,6 +6,10 @@ import java.awt.Graphics2D;
 
 /** Кольцевая вспышка, которая постепенно расширяется и удаляется по достижении максимального радиуса. */
 public class Explosion {
+    private static final Color EXPLOSION_COLOR = new Color(255, 150, 150, 128);
+    private static final BasicStroke EXPLOSION_STROKE = new BasicStroke(3.0f);
+    private static final BasicStroke NORMAL_STROKE = new BasicStroke(1.0f);
+
     private double x;
     private double y;
     private int r;
@@ -25,9 +29,9 @@ public class Explosion {
     }
 
     public void draw(Graphics2D g) {
-        g.setColor(new Color(255, 150, 150, 128));
-        g.setStroke(new BasicStroke(3.0f));
+        g.setColor(EXPLOSION_COLOR);
+        g.setStroke(EXPLOSION_STROKE);
         g.drawOval((int)(this.x - (double)this.r), (int)(this.y - (double)this.r), 2 * this.r, 2 * this.r);
-        g.setStroke(new BasicStroke(1.0f));
+        g.setStroke(NORMAL_STROKE);
     }
 }

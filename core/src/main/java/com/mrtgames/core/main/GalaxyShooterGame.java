@@ -24,6 +24,11 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private Pixmap framePixmap;
     private Texture frameTexture;
     private int[] argbPixels;
+    private ByteBuffer framePixels;
+    private IntBuffer rgbaPixels;
+    private int bufferWidth;
+    private int bufferHeight;
+    private boolean littleEndian;
     private final Vector3 pointerPosition = new Vector3();
 
     @Override
@@ -34,9 +39,12 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         viewport = new FitViewport(GamePanel.WIDTH, GamePanel.HEIGHT, camera);
         viewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
         batch = new SpriteBatch();
-        int bufferWidth = GamePanel.WIDTH * GamePanel.RENDER_SCALE;
-        int bufferHeight = GamePanel.HEIGHT * GamePanel.RENDER_SCALE;
+        bufferWidth = GamePanel.WIDTH * GamePanel.RENDER_SCALE;
+        bufferHeight = GamePanel.HEIGHT * GamePanel.RENDER_SCALE;
         framePixmap = new Pixmap(bufferWidth, bufferHeight, Pixmap.Format.RGBA8888);
+        framePixels = framePixmap.getPixels();
+        littleEndian = ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN;
+        rgbaPixels = framePixels.order(ByteOrder.nativeOrder()).asIntBuffer();
         frameTexture = new Texture(framePixmap);
         frameTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         argbPixels = new int[bufferWidth * bufferHeight];
@@ -53,23 +61,19 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         BufferedImage frame = legacyEngine.getFrameImage();
         if (frame == null) return;
 
-        int bufferWidth = GamePanel.WIDTH * GamePanel.RENDER_SCALE;
-        int bufferHeight = GamePanel.HEIGHT * GamePanel.RENDER_SCALE;
         frame.getRGB(0, 0, bufferWidth, bufferHeight, argbPixels, 0, bufferWidth);
-        ByteBuffer rgba = framePixmap.getPixels();
-        boolean littleEndian = ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN;
         for (int index = 0; index < argbPixels.length; index++) {
             int argb = argbPixels[index];
             // Переставляем каналы в RGBA одним целым числом для быстрой записи через IntBuffer.
-            argbPixels[index] = littleEndian
+            argbPixels[index] = this.littleEndian
                     ? (argb & 0xFF000000) | ((argb & 0x00FF0000) >>> 16)
                             | (argb & 0x0000FF00) | ((argb & 0x000000FF) << 16)
                     : ((argb & 0x00FFFFFF) << 8) | ((argb >>> 24) & 0x000000FF);
         }
-        IntBuffer rgbaInts = rgba.order(ByteOrder.nativeOrder()).asIntBuffer();
-        rgbaInts.put(argbPixels);
-        rgba.position(0);
-        rgba.limit(bufferWidth * bufferHeight * 4);
+        rgbaPixels.clear();
+        rgbaPixels.put(argbPixels);
+        framePixels.position(0);
+        framePixels.limit(bufferWidth * bufferHeight * 4);
         frameTexture.draw(framePixmap, 0, 0);
 
         viewport.apply();

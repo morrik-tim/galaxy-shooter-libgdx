@@ -9,6 +9,8 @@ import com.mrtgames.core.entities.Enemy;
 import com.mrtgames.core.entities.Player;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.spawning.CreateNewEnemies;
+import java.util.ArrayList;
+import java.util.function.Predicate;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -40,6 +42,16 @@ public final class GameSimulation {
     private long shiftTimer;
     private long shiftDiffTimer;
     private static final int SHIFT_LENGTH = 8000;
+    // Удаления в ArrayList выполняются пакетно, чтобы не сдвигать хвост списка для каждой сущности.
+    private static final Predicate<Bullet> OUT_OF_BOUNDS_BULLET = Bullet::update;
+    private static final Predicate<Bullet> CONSUMED_BULLET = Bullet::isConsumed;
+    private static final Predicate<Enemy> DEAD_ENEMY = Enemy::isDead;
+    private static final Predicate<PowerUp> COLLECTED_POWER_UP = PowerUp::isCollected;
+    private static final Predicate<PowerUp> EXPIRED_POWER_UP = PowerUp::update;
+    private static final Predicate<Explosion> FINISHED_EXPLOSION = Explosion::update;
+    private static final Predicate<PickupEffect> FINISHED_PICKUP_EFFECT = PickupEffect::update;
+    private static final Predicate<Text> FINISHED_TEXT = Text::update;
+    private final ArrayList<Enemy> defeatedEnemies = new ArrayList<>();
 
     /** Сбрасывает номер и таймеры волн, замедления врагов и ускоренного рывка. */
     public void reset() {
@@ -51,6 +63,7 @@ public final class GameSimulation {
         slowDownTimerDiff = 0L;
         shiftTimer = 0L;
         shiftDiffTimer = 0L;
+        defeatedEnemies.clear();
     }
 
     public int getWaveNumber() {
@@ -148,12 +161,7 @@ public final class GameSimulation {
             CreateNewEnemies.createNewEnemies();
         }
         GamePanel.player.update();
-        for (i2 = 0; i2 < GamePanel.bullets.size(); ++i2) {
-            boolean remove = GamePanel.bullets.get(i2).update();
-            if (!remove) continue;
-            GamePanel.bullets.remove(i2);
-            --i2;
-        }
+        GamePanel.bullets.removeIf(OUT_OF_BOUNDS_BULLET);
         for (i2 = 0; i2 < GamePanel.enemies.size(); ++i2) {
             GamePanel.enemies.get(i2).update();
         }
@@ -174,26 +182,30 @@ public final class GameSimulation {
                 double distanceSquared = dx2 * dx2 + dy2 * dy2;
                 if (!(distanceSquared < radii * radii)) continue;
                 e.hit();
-                GamePanel.bullets.remove(i2);
-                --i2;
+                b.consume();
                 GamePanel.a_hit.sound();
                 GamePanel.a_hit.setVolume();
                 continue block2;
             }
         }
+        GamePanel.bullets.removeIf(CONSUMED_BULLET);
         // Удаляем погибших врагов и запускаем их эффекты после столкновений со снарядами.
+        defeatedEnemies.clear();
         for (i2 = 0; i2 < GamePanel.enemies.size(); ++i2) {
-            if (!GamePanel.enemies.get(i2).isDead()) continue;
-            Enemy e = GamePanel.enemies.get(i2);
+            Enemy enemy = GamePanel.enemies.get(i2);
+            if (enemy.isDead()) defeatedEnemies.add(enemy);
+        }
+        GamePanel.enemies.removeIf(DEAD_ENEMY);
+        for (i2 = 0; i2 < defeatedEnemies.size(); ++i2) {
+            Enemy e = defeatedEnemies.get(i2);
             this.tryDropPowerUp(e);
             GamePanel.player.addScore((e.getType() + e.getRank()) / 2);
-            GamePanel.enemies.remove(i2);
-            --i2;
             GamePanel.a_dead.sound();
             GamePanel.a_dead.setVolume();
             e.explode();
             GamePanel.explosions.add(new Explosion(e.getX(), e.getY(), e.getR(), e.getR() + 30));
         }
+        defeatedEnemies.clear();
         // Сначала завершаем проверки столкновений, затем переключаем состояние экрана.
         if (!GamePanel.player.isRecovering()) {
             px = GamePanel.player.getX();
@@ -218,7 +230,7 @@ public final class GameSimulation {
         px = GamePanel.player.getX();
         int py = GamePanel.player.getY();
         int pr = GamePanel.player.getR();
-        // Подбираем бонусы до перемещения оставшихся; обработанный бонус удаляется из списка.
+        // Подбираем бонусы до перемещения оставшихся; собранные удалятся после прохода по списку.
         for (i = 0; i < GamePanel.powerUps.size(); ++i) {
             int j;
             PowerUp p = GamePanel.powerUps.get(i);
@@ -288,39 +300,19 @@ public final class GameSimulation {
                 GamePanel.a_pickup.sound();
                 GamePanel.a_pickup.setVolume();
             }
-            GamePanel.powerUps.remove(i);
-            --i;
+            p.markCollected();
         }
+        GamePanel.powerUps.removeIf(COLLECTED_POWER_UP);
         // Даём игроку подобрать жизнь в тот же шаг, в котором он получил смертельный удар.
         if (GamePanel.player.isDead()) {
             GamePanel.a_dead.sound();
             GamePanel.a_dead.setVolume();
             GamePanel.states = GamePanel.STATES.GAMEOVER;
         }
-        for (i = 0; i < GamePanel.powerUps.size(); ++i) {
-            boolean remove = GamePanel.powerUps.get(i).update();
-            if (!remove) continue;
-            GamePanel.powerUps.remove(i);
-            --i;
-        }
-        for (i = 0; i < GamePanel.explosions.size(); ++i) {
-            boolean remove = GamePanel.explosions.get(i).update();
-            if (!remove) continue;
-            GamePanel.explosions.remove(i);
-            --i;
-        }
-        for (i = 0; i < GamePanel.pickupEffects.size(); ++i) {
-            boolean remove = GamePanel.pickupEffects.get(i).update();
-            if (!remove) continue;
-            GamePanel.pickupEffects.remove(i);
-            --i;
-        }
-        for (i = 0; i < GamePanel.texts.size(); ++i) {
-            boolean remove = GamePanel.texts.get(i).update();
-            if (!remove) continue;
-            GamePanel.texts.remove(i);
-            --i;
-        }
+        GamePanel.powerUps.removeIf(EXPIRED_POWER_UP);
+        GamePanel.explosions.removeIf(FINISHED_EXPLOSION);
+        GamePanel.pickupEffects.removeIf(FINISHED_PICKUP_EFFECT);
+        GamePanel.texts.removeIf(FINISHED_TEXT);
         if (this.slowDownTimer != 0L) {
             int j;
             this.slowDownTimerDiff = (System.nanoTime() - this.slowDownTimer) / 1000000L;

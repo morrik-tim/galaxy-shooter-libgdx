@@ -16,6 +16,7 @@ import com.mrtgames.core.screens.Menu;
 import com.mrtgames.core.screens.MenuDef;
 import com.mrtgames.core.screens.Xxx;
 import com.mrtgames.core.simulation.GameSimulation;
+import com.mrtgames.core.util.ColorPalette;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -43,6 +44,7 @@ public class GamePanel
     public static boolean l;
     private BufferedImage image;
     private Graphics2D g;
+    private AffineTransform baseTransform;
     /** Объекты, разделяющие игровую логику и рисование. */
     private final GameSimulation simulation = new GameSimulation();
     private final GameRenderer renderer = new GameRenderer();
@@ -56,6 +58,8 @@ public class GamePanel
     private static final double DAMAGE_SCREEN_SHAKE_ANGULAR_SPEED = 2.0 * Math.PI / 45_000_000.0;
     private static final double DAMAGE_SCREEN_SHAKE_AMPLITUDE = 2.0;
     private static final int DAMAGE_SCREEN_FLASH_MAX_ALPHA = 75;
+    private static final AffineTransform IDENTITY_TRANSFORM = new AffineTransform();
+    private static final Color DAMAGE_BACKGROUND_COLOR = new Color(0, 0, 25);
     /** Симуляция выполняется с частотой 60 шагов в секунду независимо от частоты кадров окна. */
     public static final float UPDATE_RATE = 60.0f;
     public static final float UPDATE_INTERVAL = 1.6666667E7f;
@@ -90,6 +94,7 @@ public class GamePanel
         this.image = new BufferedImage(WIDTH * RENDER_SCALE, HEIGHT * RENDER_SCALE, BufferedImage.TYPE_INT_RGB);
         this.g = this.image.createGraphics();
         this.g.scale(RENDER_SCALE, RENDER_SCALE);
+        this.baseTransform = this.g.getTransform();
         this.g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         this.g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         // Плавно уменьшает изображения высокого разрешения до игрового размера спрайта.
@@ -161,9 +166,8 @@ public class GamePanel
         long damageEffectElapsed = this.getDamageEffectElapsedNanos();
         boolean damageEffectActive = damageEffectElapsed >= 0L
                 && damageEffectElapsed < DAMAGE_SCREEN_EFFECT_DURATION_NANOS;
-        AffineTransform originalTransform = this.g.getTransform();
         if (damageEffectActive) {
-            this.beginDamageScreenEffect(damageEffectElapsed, originalTransform);
+            this.beginDamageScreenEffect(damageEffectElapsed);
         }
 
         this.renderer.renderBackground(this.g);
@@ -194,7 +198,7 @@ public class GamePanel
         }
 
         if (damageEffectActive) {
-            this.finishDamageScreenEffect(damageEffectElapsed, originalTransform);
+            this.finishDamageScreenEffect(damageEffectElapsed);
         }
 
         this.titleTimer += (long) (clampedDelta * 1_000_000_000L);
@@ -242,12 +246,12 @@ public class GamePanel
     }
 
     /** Сдвигает весь кадр и заранее очищает края, чтобы при тряске не оставались следы. */
-    private void beginDamageScreenEffect(long elapsedNanos, AffineTransform originalTransform) {
+    private void beginDamageScreenEffect(long elapsedNanos) {
         // Заливаем область до сдвига, чтобы при тряске по краям не оставались следы прошлого кадра.
-        this.g.setTransform(new AffineTransform());
-        this.g.setColor(new Color(0, 0, 25));
+        this.g.setTransform(IDENTITY_TRANSFORM);
+        this.g.setColor(DAMAGE_BACKGROUND_COLOR);
         this.g.fillRect(0, 0, WIDTH * RENDER_SCALE, HEIGHT * RENDER_SCALE);
-        this.g.setTransform(originalTransform);
+        this.g.setTransform(this.baseTransform);
 
         double progress = elapsedNanos / (double) DAMAGE_SCREEN_EFFECT_DURATION_NANOS;
         double fade = Math.max(0.0, 1.0 - progress);
@@ -258,15 +262,15 @@ public class GamePanel
     }
 
     /** Возвращает преобразование кадра и накладывает короткую белую вспышку с затуханием. */
-    private void finishDamageScreenEffect(long elapsedNanos, AffineTransform originalTransform) {
-        this.g.setTransform(new AffineTransform());
+    private void finishDamageScreenEffect(long elapsedNanos) {
+        this.g.setTransform(IDENTITY_TRANSFORM);
         double progress = Math.min(1.0, elapsedNanos / (double) DAMAGE_SCREEN_EFFECT_DURATION_NANOS);
         int alpha = (int) Math.round(DAMAGE_SCREEN_FLASH_MAX_ALPHA * (1.0 - progress));
         if (alpha > 0) {
-            this.g.setColor(new Color(255, 255, 255, alpha));
-        this.g.fillRect(0, 0, WIDTH * RENDER_SCALE, HEIGHT * RENDER_SCALE);
+            this.g.setColor(ColorPalette.withAlpha(Color.WHITE, alpha));
+            this.g.fillRect(0, 0, WIDTH * RENDER_SCALE, HEIGHT * RENDER_SCALE);
         }
-        this.g.setTransform(originalTransform);
+        this.g.setTransform(this.baseTransform);
     }
 
     /** Освобождает буфер Java2D и закрывает все аудиоклипы при завершении приложения. */

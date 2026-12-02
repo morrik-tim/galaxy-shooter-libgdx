@@ -14,6 +14,7 @@ public class Bullet {
     private double rad;
     private double speed;
     private Color color;
+    private boolean consumed;
 
     /** Создаёт снаряд в точке выстрела; угол задаётся в градусах. */
     public Bullet(double angle, int x, int y) {
@@ -37,6 +38,15 @@ public class Bullet {
 
     public double getR() {
         return this.r;
+    }
+
+    /** Помечает снаряд, попавший во врага, для удаления после прохода по списку. */
+    public void consume() {
+        this.consumed = true;
+    }
+
+    public boolean isConsumed() {
+        return this.consumed;
     }
 
     /** Перемещает снаряд на один шаг и сообщает, пора ли удалить его с экрана. */

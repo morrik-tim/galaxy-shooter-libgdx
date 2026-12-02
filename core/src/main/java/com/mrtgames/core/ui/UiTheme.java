@@ -1,5 +1,6 @@
 package com.mrtgames.core.ui;
 
+import com.mrtgames.core.util.ColorPalette;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
@@ -20,6 +21,28 @@ public final class UiTheme {
     public static final Color BLUE = new Color(73, 139, 255);
     public static final Color GOLD = new Color(255, 205, 103);
     public static final Color DANGER = new Color(255, 113, 142);
+    private static final Color PANEL_SHADOW = ColorPalette.withAlpha(new Color(0, 5, 18), 110);
+    private static final Color PANEL_GRADIENT_TOP = ColorPalette.withAlpha(new Color(7, 22, 48), 232);
+    private static final Color PANEL_GRADIENT_BOTTOM = ColorPalette.withAlpha(new Color(4, 12, 31), 218);
+    private static final Color PANEL_BORDER = ColorPalette.withAlpha(new Color(100, 191, 255), 105);
+    private static final Color BADGE_BACKGROUND = ColorPalette.withAlpha(new Color(30, 96, 142), 175);
+    private static final Color BADGE_BORDER = ColorPalette.withAlpha(new Color(87, 218, 255), 145);
+    private static final Color STAT_BACKGROUND = ColorPalette.withAlpha(new Color(8, 24, 49), 205);
+    private static final Color BUTTON_SHADOW = ColorPalette.withAlpha(new Color(0, 4, 16), 105);
+    private static final Color BUTTON_PRIMARY_TOP = ColorPalette.withAlpha(new Color(55, 202, 235), 250);
+    private static final Color BUTTON_PRIMARY_TOP_HOVER = new Color(109, 245, 255);
+    private static final Color BUTTON_PRIMARY_BOTTOM = ColorPalette.withAlpha(new Color(38, 121, 218), 250);
+    private static final Color BUTTON_PRIMARY_BOTTOM_HOVER = new Color(65, 155, 248);
+    private static final Color BUTTON_SECONDARY_TOP = ColorPalette.withAlpha(new Color(11, 30, 56), 230);
+    private static final Color BUTTON_SECONDARY_TOP_HOVER = ColorPalette.withAlpha(new Color(30, 76, 117), 245);
+    private static final Color BUTTON_SECONDARY_BOTTOM = ColorPalette.withAlpha(new Color(7, 19, 39), 230);
+    private static final Color BUTTON_SECONDARY_BOTTOM_HOVER = ColorPalette.withAlpha(new Color(18, 50, 84), 245);
+    private static final Color BUTTON_PRIMARY_BORDER = ColorPalette.withAlpha(new Color(136, 239, 255), 230);
+    private static final Color BUTTON_SECONDARY_BORDER = ColorPalette.withAlpha(new Color(101, 193, 255), 150);
+    private static final Color BUTTON_PRIMARY_TEXT = new Color(3, 24, 45);
+    private static final Color PROGRESS_BACKGROUND = ColorPalette.withAlpha(new Color(8, 17, 35), 220);
+    private static final BasicStroke PANEL_STROKE = new BasicStroke(1.3f);
+    private static final BasicStroke BUTTON_STROKE = new BasicStroke(1.4f);
     private static final String FONT_PATH = "/com/mrtGames/res/fonts/";
     private static final Font DISPLAY_FACE = loadBundledFont("Rajdhani-Bold.ttf", Font.BOLD);
     private static final Font UI_FACE = loadBundledFont("Rajdhani-SemiBold.ttf", Font.BOLD);
@@ -59,13 +82,12 @@ public final class UiTheme {
         int y = centerY - height / 2;
         Paint oldPaint = g.getPaint();
         Stroke oldStroke = g.getStroke();
-        g.setColor(new Color(0, 5, 18, 110));
+        g.setColor(PANEL_SHADOW);
         g.fillRoundRect(x, y + 5, width, height, 26, 26);
-        g.setPaint(new GradientPaint(x, y, new Color(7, 22, 48, 232), x, y + height,
-                new Color(4, 12, 31, 218)));
+        g.setPaint(new GradientPaint(x, y, PANEL_GRADIENT_TOP, x, y + height, PANEL_GRADIENT_BOTTOM));
         g.fillRoundRect(x, y, width, height, 26, 26);
-        g.setStroke(new BasicStroke(1.3f));
-        g.setColor(new Color(100, 191, 255, 105));
+        g.setStroke(PANEL_STROKE);
+        g.setColor(PANEL_BORDER);
         g.drawRoundRect(x, y, width - 1, height - 1, 26, 26);
         g.setPaint(oldPaint);
         g.setStroke(oldStroke);
@@ -76,8 +98,7 @@ public final class UiTheme {
         Font oldFont = g.getFont();
         Color oldColor = g.getColor();
         g.setFont(TITLE_FONT);
-        drawCenteredText(g, title, centerX, baselineY + 2, TITLE_FONT,
-                new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 90));
+        drawCenteredText(g, title, centerX, baselineY + 2, TITLE_FONT, ColorPalette.withAlpha(accent, 90));
         drawCenteredText(g, title, centerX, baselineY, TITLE_FONT, TEXT);
         g.setFont(oldFont);
         g.setColor(oldColor);
@@ -103,9 +124,9 @@ public final class UiTheme {
         int height = 24;
         int x = centerX - width / 2;
         int y = centerY - height / 2;
-        g.setColor(new Color(30, 96, 142, 175));
+        g.setColor(BADGE_BACKGROUND);
         g.fillRoundRect(x, y, width, height, height, height);
-        g.setColor(new Color(87, 218, 255, 145));
+        g.setColor(BADGE_BORDER);
         g.drawRoundRect(x, y, width - 1, height - 1, height, height);
         g.setFont(SMALL_FONT);
         g.setColor(CYAN);
@@ -122,9 +143,9 @@ public final class UiTheme {
         Color oldColor = g.getColor();
         int x = centerX - width / 2;
         int y = centerY - height / 2;
-        g.setColor(new Color(8, 24, 49, 205));
+        g.setColor(STAT_BACKGROUND);
         g.fillRoundRect(x, y, width, height, 18, 18);
-        g.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 100));
+        g.setColor(ColorPalette.withAlpha(accent, 100));
         g.drawRoundRect(x, y, width - 1, height - 1, 18, 18);
         g.setFont(LABEL_FONT);
         g.setColor(MUTED);
@@ -148,20 +169,20 @@ public final class UiTheme {
         int x = centerX - width / 2;
         int y = centerY - height / 2;
         Color top = primary
-                ? (hovered ? new Color(109, 245, 255, 255) : new Color(55, 202, 235, 250))
-                : (hovered ? new Color(30, 76, 117, 245) : new Color(11, 30, 56, 230));
+                ? (hovered ? BUTTON_PRIMARY_TOP_HOVER : BUTTON_PRIMARY_TOP)
+                : (hovered ? BUTTON_SECONDARY_TOP_HOVER : BUTTON_SECONDARY_TOP);
         Color bottom = primary
-                ? (hovered ? new Color(65, 155, 248, 255) : new Color(38, 121, 218, 250))
-                : (hovered ? new Color(18, 50, 84, 245) : new Color(7, 19, 39, 230));
-        g.setColor(new Color(0, 4, 16, 105));
+                ? (hovered ? BUTTON_PRIMARY_BOTTOM_HOVER : BUTTON_PRIMARY_BOTTOM)
+                : (hovered ? BUTTON_SECONDARY_BOTTOM_HOVER : BUTTON_SECONDARY_BOTTOM);
+        g.setColor(BUTTON_SHADOW);
         g.fillRoundRect(x, y + 4, width, height, 18, 18);
         g.setPaint(new GradientPaint(x, y, top, x, y + height, bottom));
         g.fillRoundRect(x, y, width, height, 18, 18);
-        g.setStroke(new BasicStroke(1.4f));
-        g.setColor(primary ? new Color(136, 239, 255, 230) : new Color(101, 193, 255, 150));
+        g.setStroke(BUTTON_STROKE);
+        g.setColor(primary ? BUTTON_PRIMARY_BORDER : BUTTON_SECONDARY_BORDER);
         g.drawRoundRect(x, y, width - 1, height - 1, 18, 18);
         g.setFont(BUTTON_FONT);
-        g.setColor(primary ? new Color(3, 24, 45) : TEXT);
+        g.setColor(primary ? BUTTON_PRIMARY_TEXT : TEXT);
         FontMetrics metrics = g.getFontMetrics();
         g.drawString(label, centerX - metrics.stringWidth(label) / 2,
                 centerY + (metrics.getAscent() - metrics.getDescent()) / 2);
@@ -175,11 +196,11 @@ public final class UiTheme {
     public static void drawProgressBar(Graphics2D g, int x, int y, int width, int height,
             double progress, Color accent) {
         double clampedProgress = Math.max(0.0, Math.min(1.0, progress));
-        g.setColor(new Color(8, 17, 35, 220));
+        g.setColor(PROGRESS_BACKGROUND);
         g.fillRoundRect(x, y, width, height, height, height);
         int fillWidth = (int) Math.round((width - 4) * clampedProgress);
         if (fillWidth > 0) {
-            g.setColor(new Color(accent.getRed(), accent.getGreen(), accent.getBlue(), 235));
+            g.setColor(ColorPalette.withAlpha(accent, 235));
             g.fillRoundRect(x + 2, y + 2, fillWidth, height - 4, height, height);
         }
     }

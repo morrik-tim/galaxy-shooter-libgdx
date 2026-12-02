@@ -1,5 +1,6 @@
 package com.mrtgames.core.effects;
 
+import com.mrtgames.core.util.ColorPalette;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -9,16 +10,22 @@ import java.awt.Stroke;
 public final class PickupEffect {
     private static final long DURATION_NANOS = 520_000_000L;
     private static final int PARTICLE_COUNT = 8;
+    private static final BasicStroke INNER_RING_STROKE = new BasicStroke(1.1f);
+    private static final BasicStroke[] OUTER_RING_STROKES = createOuterRingStrokes();
+    private static final double[] PARTICLE_DIRECTIONS_X = createParticleDirectionsX();
+    private static final double[] PARTICLE_DIRECTIONS_Y = createParticleDirectionsY();
 
     private final double x;
     private final double y;
     private final Color color;
+    private final Color brightColor;
     private final long startedAtNanos;
 
     public PickupEffect(double x, double y, Color color) {
         this.x = x;
         this.y = y;
         this.color = color;
+        this.brightColor = color.brighter();
         this.startedAtNanos = System.nanoTime();
     }
 
@@ -32,7 +39,8 @@ public final class PickupEffect {
         double progress = Math.min(1.0, Math.max(0.0,
                 (System.nanoTime() - startedAtNanos) / (double) DURATION_NANOS));
         float fade = (float) (1.0 - progress);
-        double easedProgress = 1.0 - Math.pow(1.0 - progress, 2.0);
+        double remaining = 1.0 - progress;
+        double easedProgress = 1.0 - remaining * remaining;
         int centerX = (int) Math.round(x);
         int centerY = (int) Math.round(y);
         Color oldColor = g.getColor();
@@ -40,31 +48,31 @@ public final class PickupEffect {
 
         int flashAlpha = Math.max(0, (int) Math.round(100.0 * (1.0 - progress / 0.22)));
         if (flashAlpha > 0) {
-            g.setColor(withAlpha(Color.WHITE, flashAlpha));
+            g.setColor(ColorPalette.withAlpha(Color.WHITE, flashAlpha));
             g.fillOval(centerX - 5, centerY - 5, 10, 10);
         }
 
         int ringRadius = 6 + (int) Math.round(24.0 * easedProgress);
-        g.setStroke(new BasicStroke(2.2f - (float) progress * 1.2f,
-                BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.setColor(withAlpha(color, Math.round(210.0f * fade)));
+        int strokeIndex = Math.min(OUTER_RING_STROKES.length - 1,
+                (int) (progress * OUTER_RING_STROKES.length));
+        g.setStroke(OUTER_RING_STROKES[strokeIndex]);
+        g.setColor(ColorPalette.withAlpha(color, Math.round(210.0f * fade)));
         g.drawOval(centerX - ringRadius, centerY - ringRadius, ringRadius * 2, ringRadius * 2);
 
         int innerRadius = 4 + (int) Math.round(12.0 * easedProgress);
-        g.setStroke(new BasicStroke(1.1f));
-        g.setColor(withAlpha(color.brighter(), Math.round(105.0f * fade)));
+        g.setStroke(INNER_RING_STROKE);
+        g.setColor(ColorPalette.withAlpha(brightColor, Math.round(105.0f * fade)));
         g.drawOval(centerX - innerRadius, centerY - innerRadius, innerRadius * 2, innerRadius * 2);
 
         for (int particle = 0; particle < PARTICLE_COUNT; particle++) {
-            double angle = Math.PI * 2.0 * particle / PARTICLE_COUNT + Math.PI / 8.0;
             double distance = 7.0 + 29.0 * easedProgress;
-            int particleX = (int) Math.round(centerX + Math.cos(angle) * distance);
-            int particleY = (int) Math.round(centerY + Math.sin(angle) * distance);
+            int particleX = (int) Math.round(centerX + PARTICLE_DIRECTIONS_X[particle] * distance);
+            int particleY = (int) Math.round(centerY + PARTICLE_DIRECTIONS_Y[particle] * distance);
             int glowAlpha = Math.round(72.0f * fade);
             int coreAlpha = Math.round(220.0f * fade);
-            g.setColor(withAlpha(color.brighter(), glowAlpha));
+            g.setColor(ColorPalette.withAlpha(brightColor, glowAlpha));
             g.fillOval(particleX - 4, particleY - 4, 8, 8);
-            g.setColor(withAlpha(color, coreAlpha));
+            g.setColor(ColorPalette.withAlpha(color, coreAlpha));
             g.fillOval(particleX - 2, particleY - 2, 4, 4);
         }
 
@@ -72,7 +80,31 @@ public final class PickupEffect {
         g.setStroke(oldStroke);
     }
 
-    private static Color withAlpha(Color source, int alpha) {
-        return new Color(source.getRed(), source.getGreen(), source.getBlue(), Math.max(0, Math.min(255, alpha)));
+    private static BasicStroke[] createOuterRingStrokes() {
+        BasicStroke[] strokes = new BasicStroke[16];
+        for (int index = 0; index < strokes.length; index++) {
+            float progress = index / (float) (strokes.length - 1);
+            strokes[index] = new BasicStroke(2.2f - progress * 1.2f,
+                    BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+        }
+        return strokes;
+    }
+
+    private static double[] createParticleDirectionsX() {
+        double[] directions = new double[PARTICLE_COUNT];
+        for (int particle = 0; particle < PARTICLE_COUNT; particle++) {
+            double angle = Math.PI * 2.0 * particle / PARTICLE_COUNT + Math.PI / 8.0;
+            directions[particle] = Math.cos(angle);
+        }
+        return directions;
+    }
+
+    private static double[] createParticleDirectionsY() {
+        double[] directions = new double[PARTICLE_COUNT];
+        for (int particle = 0; particle < PARTICLE_COUNT; particle++) {
+            double angle = Math.PI * 2.0 * particle / PARTICLE_COUNT + Math.PI / 8.0;
+            directions[particle] = Math.sin(angle);
+        }
+        return directions;
     }
 }

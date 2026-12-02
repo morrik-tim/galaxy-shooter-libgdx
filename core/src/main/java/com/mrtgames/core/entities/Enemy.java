@@ -8,6 +8,10 @@ import java.awt.image.BufferedImage;
 
 /** Враг с параметрами, зависящими от типа и ранга; враги движутся и отскакивают от краёв поля. */
 public class Enemy {
+    private static final Color HIT_COLOR = new Color(255, 150, 150, 128);
+    private static final BasicStroke OUTLINE_STROKE = new BasicStroke(3.0f);
+    private static final BasicStroke NORMAL_STROKE = new BasicStroke(1.0f);
+
     /** Координаты, скорость, радиус, запас здоровья, тип и ранг задают поведение врага. */
     private double x;
     private double y;
@@ -20,7 +24,7 @@ public class Enemy {
     private int type;
     private int rank;
     private Color color;
-    private Color color2;
+    private Color outlineColor;
     /** Флаги анимации, смерти, временного замедления и усиленного урона. */
     private boolean ready;
     private boolean dead;
@@ -33,6 +37,9 @@ public class Enemy {
 
     /** Создаёт врага заданного типа и ранга, назначая ему размер, скорость и здоровье. */
     public Enemy(int type, int rank) {
+        if (type < 1 || type > 7 || rank < 1 || rank > 3) {
+            throw new IllegalArgumentException("Неверный тип или ранг врага: " + type + ", " + rank);
+        }
         this.type = type;
         this.rank = rank;
         if (type == 1) {
@@ -173,6 +180,7 @@ public class Enemy {
         this.hitTimer = 0L;
         this.doubDamage = false;
         this.tripleDamage = false;
+        this.outlineColor = this.color.darker();
     }
 
     public double getX() {
@@ -316,21 +324,19 @@ public class Enemy {
 
     public void draw(Graphics2D g) {
         if (this.hit) {
-            this.color2 = new Color(255, 150, 150, 128);
-            g.setColor(this.color2);
+            g.setColor(HIT_COLOR);
             g.fillOval((int)(this.x - (double)this.r), (int)(this.y - (double)this.r), 2 * this.r, 2 * this.r);
-            g.setStroke(new BasicStroke(3.0f));
-            this.color2 = new Color(255, 150, 150, 128);
-            g.setColor(this.color2);
+            g.setStroke(OUTLINE_STROKE);
+            g.setColor(HIT_COLOR);
             g.drawOval((int)(this.x - (double)this.r), (int)(this.y - (double)this.r), 2 * this.r, 2 * this.r);
-            g.setStroke(new BasicStroke(1.0f));
+            g.setStroke(NORMAL_STROKE);
         } else {
             g.setColor(this.color);
             g.fillOval((int)(this.x - (double)this.r), (int)(this.y - (double)this.r), 2 * this.r, 2 * this.r);
-            g.setStroke(new BasicStroke(3.0f));
-            g.setColor(this.color.darker());
+            g.setStroke(OUTLINE_STROKE);
+            g.setColor(this.outlineColor);
             g.drawOval((int)(this.x - (double)this.r), (int)(this.y - (double)this.r), 2 * this.r, 2 * this.r);
-            g.setStroke(new BasicStroke(1.0f));
+            g.setStroke(NORMAL_STROKE);
         }
     }
 }

@@ -2,6 +2,8 @@
 build/
 **/build/
 rec.txt
+progress.sav
+progress.sav.tmp
 *.log
 .idea/
 *.iml

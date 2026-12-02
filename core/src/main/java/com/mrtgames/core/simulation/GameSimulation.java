@@ -66,6 +66,16 @@ public final class GameSimulation {
         defeatedEnemies.clear();
     }
 
+    /** Подготавливает новый забег так, чтобы первый шаг начался с указанной сохранённой волны. */
+    public void resumeAtWave(int wave) {
+        if (wave < 1 || wave > 21) {
+            reset();
+            return;
+        }
+        reset();
+        waveNumber = wave - 1;
+    }
+
     public int getWaveNumber() {
         return waveNumber;
     }
@@ -149,6 +159,8 @@ public final class GameSimulation {
             ++waveNumber;
             waveStart = false;
             waveStartTimer = System.nanoTime();
+            if (waveNumber <= 21) GamePanel.saveProgress();
+            else GamePanel.clearSavedProgress();
         } else {
             waveStartTimerDiff = (System.nanoTime() - waveStartTimer) / 1000000L;
             if (waveStartTimerDiff > WAVE_DELAY) {
@@ -305,6 +317,7 @@ public final class GameSimulation {
         GamePanel.powerUps.removeIf(COLLECTED_POWER_UP);
         // Даём игроку подобрать жизнь в тот же шаг, в котором он получил смертельный удар.
         if (GamePanel.player.isDead()) {
+            GamePanel.clearSavedProgress();
             GamePanel.a_dead.sound();
             GamePanel.a_dead.setVolume();
             GamePanel.states = GamePanel.STATES.GAMEOVER;
@@ -338,6 +351,7 @@ public final class GameSimulation {
         GamePanel.records.update();
         // После двадцать первой волны создаётся пустой состав, и игра показывает финальный экран.
         if (waveNumber == 22 && !GamePanel.player.isDead()) {
+            GamePanel.clearSavedProgress();
             GamePanel.states = GamePanel.STATES.GAMEEND;
         }
     }

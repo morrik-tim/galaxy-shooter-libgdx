@@ -259,6 +259,19 @@ public class Player {
         System.arraycopy(DEFAULT_REQUIRED_POWER, 0, this.requiredPower, 0, DEFAULT_REQUIRED_POWER.length);
     }
 
+    /** Восстанавливает постоянные характеристики корабля из контрольного пункта волны. */
+    public void restoreFromCheckpoint(int lives, int score, int powerLevel, int power, int speed) {
+        this.resetForNewRun();
+        this.lives = Math.max(1, Math.min(10, lives));
+        this.score = Math.max(0, score);
+        this.powerLevel = Math.max(0, Math.min(MAX_POWER_LEVEL, powerLevel));
+        this.speed = Math.max(3, Math.min(MAX_SPEED, speed));
+        int maxStoredPower = this.powerLevel == MAX_POWER_LEVEL
+                ? 0
+                : this.requiredPower[this.powerLevel] - 1;
+        this.power = Math.max(0, Math.min(maxStoredPower, power));
+    }
+
     /** Сообщает, достигнута ли максимальная мощность оружия. */
     public boolean isPowerMaxed() {
         return this.powerLevel >= MAX_POWER_LEVEL;
@@ -323,9 +336,7 @@ public class Player {
                 GamePanel.bullets.add(new Bullet(260.0, this.x - 7, this.y));
                 this.firingDelay = 150L;
             }
-            GamePanel.a_fire.play();
-            GamePanel.a_fire.setVolume();
-            GamePanel.a_fire.timer_play();
+            GamePanel.a_fire.playPolyphonic();
         }
         if (this.recovering && System.nanoTime() - this.recoveryTimer >= DAMAGE_FEEDBACK_DURATION_NANOS) {
             this.recovering = false;

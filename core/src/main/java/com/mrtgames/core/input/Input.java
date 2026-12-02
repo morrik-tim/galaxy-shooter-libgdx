@@ -87,7 +87,11 @@ MouseMotionListener {
             GamePanel.player.setShifting(false);
             GamePanel.setShiftTimer(0L);
         }
-        if (KeyCode == 10 && GamePanel.states != GamePanel.STATES.GAMEOVER && GamePanel.states != GamePanel.STATES.GAMEEND) {
+        if (KeyCode == KeyEvent.VK_ENTER && GamePanel.states == GamePanel.STATES.MENUDEF) {
+            GamePanel.enter = false;
+            GamePanel.startFromMenu();
+        } else if (KeyCode == 10 && GamePanel.states != GamePanel.STATES.GAMEOVER
+                && GamePanel.states != GamePanel.STATES.GAMEEND) {
             if (GamePanel.player.isDead()) {
                 // Этот блок намеренно ничего не делает; состояние экрана задаётся ниже.
             }

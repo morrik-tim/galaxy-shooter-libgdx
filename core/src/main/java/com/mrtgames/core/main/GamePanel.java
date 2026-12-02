@@ -13,8 +13,9 @@ import com.mrtgames.core.score.Records;
 import com.mrtgames.core.screens.GameEnd;
 import com.mrtgames.core.screens.GameOver;
 import com.mrtgames.core.screens.Menu;
-import com.mrtgames.core.screens.MenuDef;
+import com.mrtgames.core.screens.MainMenu;
 import com.mrtgames.core.screens.Xxx;
+import com.mrtgames.core.save.ProgressSave;
 import com.mrtgames.core.simulation.GameSimulation;
 import com.mrtgames.core.util.ColorPalette;
 import java.awt.Color;
@@ -49,6 +50,7 @@ public class GamePanel
     private final GameSimulation simulation = new GameSimulation();
     private final GameRenderer renderer = new GameRenderer();
     private static GameSimulation activeSimulation;
+    private static ProgressSave.Checkpoint savedProgress;
     private float updateAccumulator;
     private long titleTimer;
     private int fps;
@@ -74,7 +76,7 @@ public class GamePanel
     public static ArrayList<PickupEffect> pickupEffects;
     public static ArrayList<Text> texts;
     public static STATES states;
-    public static MenuDef menuDef;
+    public static MainMenu mainMenu;
     public static Menu menu;
     public static GameOver gameOver;
     public static GameEnd gameEnd;
@@ -101,13 +103,14 @@ public class GamePanel
         this.g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         player = new Player();
         records = new Records();
+        savedProgress = ProgressSave.load();
         bullets = new ArrayList<>();
         enemies = new ArrayList<>();
         powerUps = new ArrayList<>();
         explosions = new ArrayList<>();
         pickupEffects = new ArrayList<>();
         texts = new ArrayList<>();
-        menuDef = new MenuDef();
+        mainMenu = new MainMenu();
         menu = new Menu();
         xxx = new Xxx();
         gameOver = new GameOver();
@@ -132,6 +135,7 @@ public class GamePanel
         a_powerup = new Audio("/com/mrtGames/res/snd/powerup.wav", 0.55);
         a_msc = new Audio("/com/mrtGames/res/snd/msc.wav", 0.55);
         a_fire.prepare();
+        a_fire.prepareOverlapVoice();
         a_dead.prepare();
         a_hit.prepare();
         a_pickup.prepare();
@@ -173,8 +177,8 @@ public class GamePanel
         this.renderer.renderBackground(this.g);
 
         if (states == STATES.MENUDEF) {
-            menuDef.update();
-            menuDef.draw(this.g);
+            mainMenu.update();
+            mainMenu.draw(this.g);
             this.startMenuMusic();
         } else if (states == STATES.MENU) {
             menu.update();
@@ -219,16 +223,70 @@ public class GamePanel
 
     /** Очищает текущий забег и возвращает игрока к первой волне. */
     public static void restartRun() {
+        clearSavedProgress();
         if (player == null || bullets == null || enemies == null || powerUps == null
                 || explosions == null || pickupEffects == null || texts == null) return;
+        clearRunObjects();
+        player.resetForNewRun();
+        if (activeSimulation != null) activeSimulation.reset();
+        clearRunInput();
+        states = STATES.PLAY;
+    }
+
+    /** Загружает сохранённые характеристики и продолжает с начала последней сохранённой волны. */
+    public static boolean continueSavedRun() {
+        ProgressSave.Checkpoint checkpoint = savedProgress;
+        if (checkpoint == null || player == null || bullets == null || enemies == null || powerUps == null
+                || explosions == null || pickupEffects == null || texts == null || activeSimulation == null) {
+            return false;
+        }
+        clearRunObjects();
+        player.restoreFromCheckpoint(checkpoint.lives(), checkpoint.score(), checkpoint.powerLevel(),
+                checkpoint.power(), checkpoint.speed());
+        activeSimulation.resumeAtWave(checkpoint.waveNumber());
+        clearRunInput();
+        states = STATES.PLAY;
+        return true;
+    }
+
+    /** Записывает постоянные характеристики игрока при запуске каждой волны. */
+    public static void saveProgress() {
+        if (player == null || activeSimulation == null) return;
+        int wave = activeSimulation.getWaveNumber();
+        if (wave < 1 || wave > 21) {
+            clearSavedProgress();
+            return;
+        }
+        ProgressSave.Checkpoint checkpoint = new ProgressSave.Checkpoint(wave, player.getScore(), player.getLives(),
+                player.getPowerLevel(), player.getPower(), player.getSpeed());
+        if (ProgressSave.save(checkpoint)) savedProgress = checkpoint;
+    }
+
+    /** Удаляет сохранение после поражения, победы или выбора нового забега. */
+    public static void clearSavedProgress() {
+        ProgressSave.clear();
+        savedProgress = null;
+    }
+
+    public static ProgressSave.Checkpoint getSavedProgress() {
+        return savedProgress;
+    }
+
+    /** Enter в главном меню продолжает сохранение или запускает первую волну. */
+    public static void startFromMenu() {
+        if (!continueSavedRun()) restartRun();
+    }
+
+    private static void clearRunObjects() {
         bullets.clear();
         explosions.clear();
         pickupEffects.clear();
         texts.clear();
         powerUps.clear();
         enemies.clear();
-        player.resetForNewRun();
-        if (activeSimulation != null) activeSimulation.reset();
+    }
+
+    private static void clearRunInput() {
         enter = false;
         res = false;
         bksp = false;
@@ -236,7 +294,6 @@ public class GamePanel
         i = false;
         l = false;
         y = false;
-        states = STATES.PLAY;
     }
 
     /** Возвращает время с момента получения урона, пока корабль ещё находится в защите. */

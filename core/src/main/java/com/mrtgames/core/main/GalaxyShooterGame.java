@@ -199,7 +199,10 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     return true;
                 case com.badlogic.gdx.Input.Keys.ENTER:
                     GamePanel.enter = false;
-                    if (GamePanel.states != GamePanel.STATES.GAMEOVER && GamePanel.states != GamePanel.STATES.GAMEEND) {
+                    if (GamePanel.states == GamePanel.STATES.MENUDEF) {
+                        GamePanel.startFromMenu();
+                    } else if (GamePanel.states != GamePanel.STATES.GAMEOVER
+                            && GamePanel.states != GamePanel.STATES.GAMEEND) {
                         GamePanel.states = GamePanel.STATES.PLAY;
                     }
                     return true;

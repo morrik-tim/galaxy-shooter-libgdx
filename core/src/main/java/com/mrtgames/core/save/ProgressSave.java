@@ -1,5 +1,6 @@
 package com.mrtgames.core.save;
 
+import com.mrtgames.core.main.GameDataDirectory;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -8,12 +9,12 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 
-/** Хранит один контрольный пункт забега в папке, из которой запущена игра. */
+/** Хранит один контрольный пункт забега в корневой папке игры. */
 public final class ProgressSave {
     private static final int FORMAT_VERSION = 1;
     private static final int LAST_WAVE = 21;
-    private static final Path SAVE_FILE = Path.of("progress.sav");
-    private static final Path TEMP_FILE = Path.of("progress.sav.tmp");
+    private static final Path SAVE_FILE = GameDataDirectory.resolve("progress.sav");
+    private static final Path TEMP_FILE = GameDataDirectory.resolve("progress.sav.tmp");
 
     private ProgressSave() {
     }

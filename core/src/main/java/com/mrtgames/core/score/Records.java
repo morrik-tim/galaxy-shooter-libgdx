@@ -1,6 +1,7 @@
 package com.mrtgames.core.score;
 
 import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.main.GameDataDirectory;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -11,8 +12,8 @@ import java.nio.file.StandardOpenOption;
 
 /** Загружает рекорд из rec.score, кэширует его и сохраняет новый максимум. */
 public class Records {
-    private static final Path RECORD_PATH = Path.of("rec.score");
-    private static final Path LEGACY_RECORD_PATH = Path.of("rec.txt");
+    private static final Path RECORD_PATH = GameDataDirectory.resolve("rec.score");
+    private static final Path LEGACY_RECORD_PATH = GameDataDirectory.resolve("rec.txt");
     static String content;
     static File record;
     static int i;

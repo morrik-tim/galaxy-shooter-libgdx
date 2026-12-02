@@ -1,10 +1,13 @@
 param(
-    [string]$JdkHome = $env:JAVA_HOME
+    [string]$JdkHome = $env:JAVA_HOME,
+    [string]$WixHome = $env:WIX
 )
 
 $ErrorActionPreference = 'Stop'
 
 $projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$buildDirectory = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'build'))
+$buildPrefix = $buildDirectory.TrimEnd('\') + '\'
 $versionFile = Join-Path $projectRoot 'assets\com\mrtGames\res\version.txt'
 $version = (Get-Content -LiteralPath $versionFile -Raw).Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+$') {
@@ -20,11 +23,12 @@ if ([string]::IsNullOrWhiteSpace($JdkHome)) {
 }
 
 $JdkHome = [System.IO.Path]::GetFullPath($JdkHome)
-$javaExe = Join-Path $JdkHome 'bin\java.exe'
+$jpackageExe = Join-Path $JdkHome 'bin\jpackage.exe'
 $jlinkExe = Join-Path $JdkHome 'bin\jlink.exe'
-foreach ($requiredTool in @($javaExe, $jlinkExe)) {
+$jarExe = Join-Path $JdkHome 'bin\jar.exe'
+foreach ($requiredTool in @($jpackageExe, $jlinkExe, $jarExe)) {
     if (-not (Test-Path -LiteralPath $requiredTool -PathType Leaf)) {
-        throw "Required JDK tool was not found: $requiredTool"
+        throw "Required JDK 17 tool was not found: $requiredTool"
     }
 }
 
@@ -38,40 +42,108 @@ if ($jdkRelease -notmatch 'JAVA_VERSION="17\.') {
     throw "JDK 17 is required to package the game: $JdkHome"
 }
 
+function Remove-BuildArtifact {
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    $fullPath = [System.IO.Path]::GetFullPath($Path)
+    if (-not $fullPath.StartsWith($buildPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Refusing to remove a path outside the build directory: $fullPath"
+    }
+    if (Test-Path -LiteralPath $fullPath) {
+        Remove-Item -LiteralPath $fullPath -Recurse -Force
+    }
+}
+
+function Get-WixBinDirectory {
+    param([string]$ConfiguredHome)
+
+    if (-not [string]::IsNullOrWhiteSpace($ConfiguredHome)) {
+        foreach ($candidateBin in @($ConfiguredHome, (Join-Path $ConfiguredHome 'bin'))) {
+            if ((Test-Path -LiteralPath (Join-Path $candidateBin 'candle.exe') -PathType Leaf) -and
+                    (Test-Path -LiteralPath (Join-Path $candidateBin 'light.exe') -PathType Leaf)) {
+                return $candidateBin
+            }
+        }
+        throw "WiX Toolset was not found under WIX/WixHome: $ConfiguredHome"
+    }
+
+    $knownHomes = @(
+        'C:\Program Files (x86)\WiX Toolset v3.14',
+        'C:\Program Files\WiX Toolset v3.14',
+        'C:\Program Files (x86)\WiX Toolset v3.11',
+        'C:\Program Files\WiX Toolset v3.11'
+    )
+    foreach ($knownHome in $knownHomes) {
+        if ((Test-Path -LiteralPath (Join-Path $knownHome 'bin\candle.exe') -PathType Leaf) -and
+                (Test-Path -LiteralPath (Join-Path $knownHome 'bin\light.exe') -PathType Leaf)) {
+            return Join-Path $knownHome 'bin'
+        }
+    }
+
+    $toolDirectory = Join-Path $buildDirectory 'tools\wix3141'
+    $candle = Get-ChildItem -LiteralPath $toolDirectory -Filter 'candle.exe' -File -Recurse -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($candle) {
+        return Split-Path -Parent $candle.FullName
+    }
+
+    New-Item -ItemType Directory -Path $toolDirectory -Force | Out-Null
+    $archivePath = Join-Path $toolDirectory 'wix314-binaries.zip'
+    $downloadUrl = 'https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip'
+    Write-Output 'Downloading the official portable WiX Toolset 3.14.1 binaries for jpackage...'
+    Invoke-WebRequest -Uri $downloadUrl -OutFile $archivePath
+    Expand-Archive -LiteralPath $archivePath -DestinationPath $toolDirectory -Force
+
+    $candle = Get-ChildItem -LiteralPath $toolDirectory -Filter 'candle.exe' -File -Recurse |
+        Select-Object -First 1
+    if (-not $candle) {
+        throw "The downloaded WiX archive did not contain candle.exe: $toolDirectory"
+    }
+    $wixBinDirectory = Split-Path -Parent $candle.FullName
+    if (-not (Test-Path -LiteralPath (Join-Path $wixBinDirectory 'light.exe') -PathType Leaf)) {
+        throw "The downloaded WiX directory did not contain light.exe: $wixBinDirectory"
+    }
+    return $wixBinDirectory
+}
+
 $gradleWrapper = Join-Path $projectRoot 'gradlew.bat'
 & $gradleWrapper -p $projectRoot ':lwjgl3:installDist' '--no-daemon'
 if ($LASTEXITCODE -ne 0) {
     throw 'Gradle failed to build the desktop distribution.'
 }
 
-$installDirectory = Join-Path $projectRoot 'lwjgl3\build\install\lwjgl3'
-$installLibDirectory = Join-Path $installDirectory 'lib'
+$installLibDirectory = Join-Path $PSScriptRoot 'build\install\lwjgl3\lib'
 if (-not (Test-Path -LiteralPath $installLibDirectory -PathType Container)) {
     throw "The built game dependencies were not found: $installLibDirectory"
 }
 
-$buildDirectory = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'build'))
-$stagingDirectory = [System.IO.Path]::GetFullPath((Join-Path $buildDirectory 'release-staging'))
-$stagingPrefix = $buildDirectory.TrimEnd('\') + '\'
-if (-not $stagingDirectory.StartsWith($stagingPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-    throw "Unsafe package staging path: $stagingDirectory"
+$mainJarName = "lwjgl3-$version.jar"
+$mainJarPath = Join-Path $installLibDirectory $mainJarName
+if (-not (Test-Path -LiteralPath $mainJarPath -PathType Leaf)) {
+    throw "The desktop launcher JAR was not found: $mainJarPath"
+}
+$jarEntries = & $jarExe 'tf' $mainJarPath
+if ($LASTEXITCODE -ne 0 -or $jarEntries -notcontains 'com/mrtgames/lwjgl3/Lwjgl3Launcher.class') {
+    throw "The launcher class was not found in $mainJarPath"
 }
 
-$packageName = "Galaxy-Shooter-$version-Windows-x64"
-$packageDirectory = Join-Path $stagingDirectory $packageName
-$distributionDirectory = Join-Path $PSScriptRoot 'build\distributions'
-$archivePath = Join-Path $distributionDirectory "$packageName.zip"
+$packageInputDirectory = Join-Path $buildDirectory 'installer-input'
+$runtimeDirectory = Join-Path $buildDirectory 'bundled-runtime'
+$distributionDirectory = Join-Path $buildDirectory 'distributions'
+$iconPath = Join-Path $buildDirectory 'galaxy-shooter.ico'
+$jpackageOutputPath = Join-Path $distributionDirectory "Galaxy Shooter-$version.exe"
+$setupPath = Join-Path $distributionDirectory "Galaxy-Shooter-$version-Setup.exe"
 
-if (Test-Path -LiteralPath $stagingDirectory) {
-    Remove-Item -LiteralPath $stagingDirectory -Recurse -Force
+foreach ($artifact in @($packageInputDirectory, $runtimeDirectory, $iconPath, $jpackageOutputPath, $setupPath)) {
+    Remove-BuildArtifact -Path $artifact
 }
-New-Item -ItemType Directory -Path $packageDirectory -Force | Out-Null
+New-Item -ItemType Directory -Path $packageInputDirectory -Force | Out-Null
 New-Item -ItemType Directory -Path $distributionDirectory -Force | Out-Null
 
-Copy-Item -Path (Join-Path $installDirectory '*') -Destination $packageDirectory -Recurse -Force
+Copy-Item -Path (Join-Path $installLibDirectory '*.jar') -Destination $packageInputDirectory -Force
 
-# Keep only native libraries required by Windows x64.
-$packageLibDirectory = Join-Path $packageDirectory 'lib'
+# В установщик входят только нативные библиотеки Windows x64 и общая desktop-библиотека LibGDX.
+$packageLibDirectory = $packageInputDirectory
 Get-ChildItem -LiteralPath $packageLibDirectory -File -Filter '*-natives-*' |
     Where-Object {
         $_.Name -notmatch '-natives-windows\.jar$' -and
@@ -82,46 +154,90 @@ Get-ChildItem -LiteralPath $packageLibDirectory -File -Filter '*-natives-*' |
 if (-not (Get-ChildItem -LiteralPath $packageLibDirectory -File -Filter '*-natives-windows.jar')) {
     throw 'LWJGL native libraries for Windows x64 were not found in the package.'
 }
+if (-not (Get-ChildItem -LiteralPath $packageLibDirectory -File -Filter '*-natives-desktop.jar')) {
+    throw 'LibGDX desktop native libraries were not found in the package.'
+}
 
-$runtimeDirectory = Join-Path $packageDirectory 'runtime'
-& (Join-Path $JdkHome 'bin\jlink.exe') `
-    '--add-modules' 'java.desktop,jdk.unsupported' `
+# JDK 17 обрезается до Java SE и модуля Unsafe, который использует LWJGL.
+& $jlinkExe `
+    '--add-modules' 'java.se,jdk.unsupported' `
     '--strip-debug' '--no-header-files' '--no-man-pages' '--compress=2' `
     '--output' $runtimeDirectory
 if ($LASTEXITCODE -ne 0) {
     throw 'jlink failed to create the bundled Java runtime.'
 }
 
-$memoSource = Get-ChildItem -LiteralPath $projectRoot -File -Filter '*JRE.txt' |
-    Select-Object -First 1 -ExpandProperty FullName
-if (-not $memoSource) {
-    throw 'The Russian JRE memo was not found in the project root.'
+# Упаковываем логотип игры в формат ICO, который ожидает Windows-установщик.
+$logoPath = Join-Path $projectRoot 'assets\com\mrtGames\res\img\logo.png'
+if (-not (Test-Path -LiteralPath $logoPath -PathType Leaf)) {
+    throw "The game icon source was not found: $logoPath"
 }
-Copy-Item -LiteralPath $memoSource -Destination $packageDirectory
+$pngBytes = [System.IO.File]::ReadAllBytes($logoPath)
+if ($pngBytes.Length -lt 24 -or $pngBytes[0] -ne 137 -or $pngBytes[1] -ne 80) {
+    throw "The game icon source is not a valid PNG: $logoPath"
+}
+$iconWidth = ([int]$pngBytes[16] -shl 24) -bor ([int]$pngBytes[17] -shl 16) -bor
+    ([int]$pngBytes[18] -shl 8) -bor [int]$pngBytes[19]
+$iconHeight = ([int]$pngBytes[20] -shl 24) -bor ([int]$pngBytes[21] -shl 16) -bor
+    ([int]$pngBytes[22] -shl 8) -bor [int]$pngBytes[23]
+if ($iconWidth -gt 256 -or $iconHeight -gt 256 -or $iconWidth -lt 1 -or $iconHeight -lt 1) {
+    throw "The game icon must be between 1 and 256 pixels per side: ${iconWidth}x${iconHeight}"
+}
+$iconStream = [System.IO.File]::Create($iconPath)
+$iconWriter = [System.IO.BinaryWriter]::new($iconStream)
+try {
+    $iconWriter.Write([UInt16]0)
+    $iconWriter.Write([UInt16]1)
+    $iconWriter.Write([UInt16]1)
+    $iconWriter.Write([byte]$(if ($iconWidth -eq 256) { 0 } else { $iconWidth }))
+    $iconWriter.Write([byte]$(if ($iconHeight -eq 256) { 0 } else { $iconHeight }))
+    $iconWriter.Write([byte]0)
+    $iconWriter.Write([byte]0)
+    $iconWriter.Write([UInt16]1)
+    $iconWriter.Write([UInt16]32)
+    $iconWriter.Write([UInt32]$pngBytes.Length)
+    $iconWriter.Write([UInt32]22)
+    $iconWriter.Write($pngBytes)
+} finally {
+    $iconWriter.Dispose()
+}
 
-$launcher = @'
-@echo off
-setlocal
-cd /d "%~dp0"
-set "JAVA_EXE=%~dp0runtime\bin\java.exe"
-if not exist "%JAVA_EXE%" (
-  echo Bundled Java was not found. Make sure the archive was fully extracted.
-  pause
-  exit /b 1
+$wixBinDirectory = Get-WixBinDirectory -ConfiguredHome $WixHome
+$env:PATH = $wixBinDirectory + [System.IO.Path]::PathSeparator + $env:PATH
+
+$jpackageArguments = @(
+    '--type', 'exe',
+    '--name', 'Galaxy Shooter',
+    '--input', $packageInputDirectory,
+    '--main-jar', $mainJarName,
+    '--main-class', 'com.mrtgames.lwjgl3.Lwjgl3Launcher',
+    '--dest', $distributionDirectory,
+    '--app-version', $version,
+    '--vendor', 'MRT Games',
+    '--description', 'Arcade space shooter Galaxy Shooter',
+    '--icon', $iconPath,
+    '--runtime-image', $runtimeDirectory,
+    '--java-options', '-Dfile.encoding=UTF-8',
+    '--win-dir-chooser',
+    '--win-shortcut',
+    '--win-menu',
+    '--win-menu-group', 'Galaxy Shooter',
+    '--win-per-user-install',
+    '--win-upgrade-uuid', '08E87823-9E2E-48E1-AF53-6A2F9231C2A1'
 )
-"%JAVA_EXE%" -Dfile.encoding=UTF-8 -cp "%~dp0lib\*" com.mrtgames.lwjgl3.Lwjgl3Launcher
-if errorlevel 1 pause
-endlocal
-'@
-Set-Content -LiteralPath (Join-Path $packageDirectory 'Start-Galaxy-Shooter.bat') -Value $launcher -Encoding ASCII
 
-if (Test-Path -LiteralPath $archivePath) {
-    Remove-Item -LiteralPath $archivePath -Force
+& $jpackageExe @jpackageArguments
+if ($LASTEXITCODE -ne 0) {
+    throw 'jpackage failed to create the Windows installer.'
 }
-Compress-Archive -Path $packageDirectory -DestinationPath $archivePath -CompressionLevel Optimal
+if (-not (Test-Path -LiteralPath $jpackageOutputPath -PathType Leaf)) {
+    throw "jpackage did not produce the expected installer: $jpackageOutputPath"
+}
+Move-Item -LiteralPath $jpackageOutputPath -Destination $setupPath
 
-$archiveHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash
-$archiveSize = [Math]::Round((Get-Item -LiteralPath $archivePath).Length / 1MB, 1)
-Write-Output "Package created: $archivePath"
-Write-Output "Size: $archiveSize MB"
-Write-Output "SHA-256: $archiveHash"
+$setupHash = (Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash
+$setupSize = [Math]::Round((Get-Item -LiteralPath $setupPath).Length / 1MB, 1)
+Write-Output "Windows installer created: $setupPath"
+Write-Output "Size: $setupSize MB"
+Write-Output "SHA-256: $setupHash"
+Write-Output 'The installer includes Java 17, creates a desktop shortcut, and does not open a console window.'

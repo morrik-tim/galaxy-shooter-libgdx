@@ -12,6 +12,13 @@ public class Player {
     /** Размер спрайта на игровом поле; сами PNG-файлы имеют повышенное разрешение. */
     private static final int SPRITE_WIDTH = 23;
     private static final int SPRITE_HEIGHT = 22;
+    private static final int SPRITE_OFFSET_X = SPRITE_WIDTH / 2;
+    private static final int SPRITE_OFFSET_Y = 8;
+    private static final int SPRITE_RIGHT_EXTENT = SPRITE_WIDTH - SPRITE_OFFSET_X;
+    private static final int SPRITE_BOTTOM_EXTENT = SPRITE_HEIGHT - SPRITE_OFFSET_Y;
+    public static final int MAX_POWER_LEVEL = 5;
+    private static final int MAX_SPEED = 6;
+    private static final int[] DEFAULT_REQUIRED_POWER = {1, 2, 3, 4, 5, 6};
     /** Красный спрайт и тряска длятся столько же, сколько защита после попадания: 1,3 секунды. */
     private static final long DAMAGE_FEEDBACK_DURATION_NANOS = 1_300_000_000L;
     private static final double DAMAGE_SHAKE_ANGULAR_SPEED = 2.0 * Math.PI / 40_000_000.0;
@@ -21,8 +28,6 @@ public class Player {
     /** Координаты и размеры корабля; dx/dy хранят направление на текущий шаг обновления. */
     private int x;
     private int y;
-    private int w = 8;
-    private int h = 16;
     private int r = 4;
     private int dx = 0;
     private int dy = 0;
@@ -46,7 +51,7 @@ public class Player {
     private int powerLevel;
     private int power;
     /** Порог энергии, необходимый для перехода на каждый уровень оружия. */
-    private int[] requiredPower = new int[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+    private final int[] requiredPower = DEFAULT_REQUIRED_POWER.clone();
     public BufferedImage img;
     public BufferedImage imgI;
 
@@ -131,7 +136,10 @@ public class Player {
     }
 
     public int gainSpeed() {
-        return ++this.speed;
+        if (this.speed < MAX_SPEED) {
+            ++this.speed;
+        }
+        return this.speed;
     }
 
     public int getSpeed() {
@@ -186,16 +194,17 @@ public class Player {
 
     /** Накапливает энергию оружия и повышает его уровень при достижении порога. */
     public void increasePower(int i) {
-        this.power += i;
-        if (this.powerLevel > 4) {
-            if (this.power > this.requiredPower[this.powerLevel]) {
-                this.power = this.requiredPower[this.powerLevel];
-            }
+        if (i <= 0 || this.powerLevel >= MAX_POWER_LEVEL) {
             return;
         }
-        if (this.power >= this.requiredPower[this.powerLevel]) {
+        this.power += i;
+        while (this.powerLevel < MAX_POWER_LEVEL
+                && this.power >= this.requiredPower[this.powerLevel]) {
             this.power -= this.requiredPower[this.powerLevel];
             ++this.powerLevel;
+        }
+        if (this.powerLevel >= MAX_POWER_LEVEL) {
+            this.power = 0;
         }
     }
 
@@ -222,8 +231,37 @@ public class Player {
     }
 
     public int setRequiredPower() {
-        this.requiredPower[this.powerLevel] = 1;
-        return 1;
+        System.arraycopy(DEFAULT_REQUIRED_POWER, 0, this.requiredPower, 0, DEFAULT_REQUIRED_POWER.length);
+        return this.requiredPower[this.powerLevel];
+    }
+
+    /** Полностью возвращает корабль к начальному состоянию нового забега. */
+    public void resetForNewRun() {
+        this.x = GamePanel.WIDTH / 2;
+        this.y = GamePanel.HEIGHT / 2 + 200;
+        this.dx = 0;
+        this.dy = 0;
+        this.speed = 3;
+        this.left = false;
+        this.right = false;
+        this.up = false;
+        this.down = false;
+        this.firing = false;
+        this.firingTimer = System.nanoTime();
+        this.firingDelay = 200L;
+        this.shifting = false;
+        this.recovering = false;
+        this.recoveryTimer = 0L;
+        this.lives = 3;
+        this.score = 0;
+        this.powerLevel = 0;
+        this.power = 0;
+        System.arraycopy(DEFAULT_REQUIRED_POWER, 0, this.requiredPower, 0, DEFAULT_REQUIRED_POWER.length);
+    }
+
+    /** Сообщает, достигнута ли максимальная мощность оружия. */
+    public boolean isPowerMaxed() {
+        return this.powerLevel >= MAX_POWER_LEVEL;
     }
 
     /** Применяет нажатые направления, ограничивает корабль полем и выполняет выстрел по таймеру. */
@@ -248,17 +286,17 @@ public class Player {
             this.x += this.dx;
             this.y += this.dy;
         }
-        if (this.x < this.w) {
-            this.x = this.w;
+        if (this.x < SPRITE_OFFSET_X) {
+            this.x = SPRITE_OFFSET_X;
         }
-        if (this.y < this.h) {
-            this.y = this.h;
+        if (this.y < SPRITE_OFFSET_Y) {
+            this.y = SPRITE_OFFSET_Y;
         }
-        if (this.x > GamePanel.WIDTH - this.w) {
-            this.x = GamePanel.WIDTH - this.w;
+        if (this.x > GamePanel.WIDTH - SPRITE_RIGHT_EXTENT) {
+            this.x = GamePanel.WIDTH - SPRITE_RIGHT_EXTENT;
         }
-        if (this.y > GamePanel.HEIGHT - this.h) {
-            this.y = GamePanel.HEIGHT - this.h;
+        if (this.y > GamePanel.HEIGHT - SPRITE_BOTTOM_EXTENT) {
+            this.y = GamePanel.HEIGHT - SPRITE_BOTTOM_EXTENT;
         }
         this.dx = 0;
         this.dy = 0;
@@ -306,8 +344,10 @@ public class Player {
             shakeY = (int) Math.round(Math.cos(phase * 1.3) * DAMAGE_SHAKE_Y_AMPLITUDE);
         }
 
-        int drawX = this.x - 11 + shakeX;
-        int drawY = this.y - this.r * 2 + shakeY;
+        int drawX = Math.max(0, Math.min(GamePanel.WIDTH - SPRITE_WIDTH,
+                this.x - SPRITE_OFFSET_X + shakeX));
+        int drawY = Math.max(0, Math.min(GamePanel.HEIGHT - SPRITE_HEIGHT,
+                this.y - SPRITE_OFFSET_Y + shakeY));
         if (this.recovering) {
             if (this.imgI != null) {
                 // Масштаб сохраняет игровой размер 23×22, несмотря на более крупный исходный PNG.

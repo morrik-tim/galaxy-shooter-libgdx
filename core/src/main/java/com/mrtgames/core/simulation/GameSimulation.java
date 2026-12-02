@@ -6,6 +6,7 @@ import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.Enemy;
+import com.mrtgames.core.entities.Player;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.spawning.CreateNewEnemies;
 import java.util.concurrent.ThreadLocalRandom;
@@ -83,6 +84,7 @@ public final class GameSimulation {
     /** Запускает таймер рывка или сбрасывает его, если передано 0. */
     public long setShiftTimer(long value) {
         shiftTimer = value;
+        if (value == 0L) shiftDiffTimer = 0L;
         return shiftTimer;
     }
 
@@ -193,11 +195,6 @@ public final class GameSimulation {
             GamePanel.explosions.add(new Explosion(e.getX(), e.getY(), e.getR(), e.getR() + 30));
         }
         // Сначала завершаем проверки столкновений, затем переключаем состояние экрана.
-        if (GamePanel.player.isDead()) {
-            GamePanel.a_dead.sound();
-            GamePanel.a_dead.setVolume();
-            GamePanel.states = GamePanel.STATES.GAMEOVER;
-        }
         if (!GamePanel.player.isRecovering()) {
             px = GamePanel.player.getX();
             int py = GamePanel.player.getY();
@@ -215,6 +212,7 @@ public final class GameSimulation {
                 GamePanel.player.loseLife();
                 GamePanel.a_hit.sound();
                 GamePanel.a_hit.setVolume();
+                break;
             }
         }
         px = GamePanel.player.getX();
@@ -293,6 +291,12 @@ public final class GameSimulation {
             GamePanel.powerUps.remove(i);
             --i;
         }
+        // Даём игроку подобрать жизнь в тот же шаг, в котором он получил смертельный удар.
+        if (GamePanel.player.isDead()) {
+            GamePanel.a_dead.sound();
+            GamePanel.a_dead.setVolume();
+            GamePanel.states = GamePanel.STATES.GAMEOVER;
+        }
         for (i = 0; i < GamePanel.powerUps.size(); ++i) {
             boolean remove = GamePanel.powerUps.get(i).update();
             if (!remove) continue;
@@ -335,12 +339,13 @@ public final class GameSimulation {
             this.shiftDiffTimer = (System.nanoTime() - shiftTimer) / 1000000L;
             if (this.shiftDiffTimer > SHIFT_LENGTH || !GamePanel.player.getShifting()) {
                 shiftTimer = 0L;
+                shiftDiffTimer = 0L;
                 GamePanel.player.setShifting(false);
             }
         }
         GamePanel.records.update();
         // После двадцать первой волны создаётся пустой состав, и игра показывает финальный экран.
-        if (waveNumber == 22) {
+        if (waveNumber == 22 && !GamePanel.player.isDead()) {
             GamePanel.states = GamePanel.STATES.GAMEEND;
         }
     }
@@ -358,10 +363,10 @@ public final class GameSimulation {
         if (random.nextDouble() >= ENEMY_POWER_UP_DROP_CHANCE) return;
 
         boolean canDropLife = GamePanel.player.getLives() < 10;
-        boolean canDropPower = GamePanel.player.getPowerLevel() < 4
-                && GamePanel.player.getPower() <= 4
-                && GamePanel.player.getRequiredPower() < 4;
-        boolean canDropDoubleDamage = !defeatedEnemy.getDoubDamage();
+        boolean canDropPower = GamePanel.player.getPowerLevel() < Player.MAX_POWER_LEVEL
+                && GamePanel.player.getPower() < GamePanel.player.getRequiredPower();
+        boolean canDropDoubleDamage = !defeatedEnemy.getDoubDamage()
+                && !defeatedEnemy.getTripleDamage();
         boolean canDropTripleDamage = !defeatedEnemy.getTripleDamage();
         boolean canDropSpeed = GamePanel.player.getSpeed() < 6;
 

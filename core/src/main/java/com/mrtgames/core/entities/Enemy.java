@@ -196,11 +196,12 @@ public class Enemy {
     }
 
     public void setDoubDamage() {
-        this.doubDamage = true;
+        if (!this.tripleDamage) this.doubDamage = true;
     }
 
     public void setTripleDamage() {
         this.tripleDamage = true;
+        this.doubDamage = false;
     }
 
     public void setDoubFDamage() {
@@ -229,7 +230,8 @@ public class Enemy {
 
     /** Наносит 3 урона при двойном усилении, 6 при тройном, иначе 1; запускает вспышку попадания. */
     public void hit() {
-        this.health = this.doubDamage ? (this.health -= 3) : (this.tripleDamage ? (this.health -= 6) : --this.health);
+        int damage = this.tripleDamage ? 6 : this.doubDamage ? 3 : 1;
+        this.health -= damage;
         if (this.health <= 0) {
             this.dead = true;
         }
@@ -265,11 +267,17 @@ public class Enemy {
             for (int i = 0; i < amount; ++i) {
                 Enemy e = new Enemy(this.getType(), this.getRank() - 1);
                 e.setSlow(this.slow);
+                if (this.tripleDamage) {
+                    e.setTripleDamage();
+                } else if (this.doubDamage) {
+                    e.setDoubDamage();
+                }
                 e.x = this.x;
                 e.y = this.y;
-                double angle = 0.0;
-                angle = !this.ready ? Math.random() * 140.0 + 20.0 : Math.random() * 306.0;
+                double angle = !this.ready ? Math.random() * 140.0 + 20.0 : Math.random() * 306.0;
                 e.rad = Math.toRadians(angle);
+                e.dx = Math.cos(e.rad) * e.speed;
+                e.dy = Math.sin(e.rad) * e.speed;
                 GamePanel.enemies.add(e);
             }
         }

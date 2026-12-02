@@ -21,16 +21,23 @@ MouseMotionListener {
     /** Запоминает нажатые направления, огонь, рывок и команды меню. */
     public void keyPressed(KeyEvent key) {
         int KeyCode = key.getKeyCode();
-        if (KeyCode == 65) {
+        if (GamePanel.player == null) return;
+        if (KeyCode == 65 || KeyCode == KeyEvent.VK_LEFT) {
             GamePanel.player.setLeft(true);
         }
-        if (KeyCode == 68) {
+        if (KeyCode == 68 || KeyCode == KeyEvent.VK_RIGHT) {
             GamePanel.player.setRight(true);
         }
-        if (KeyCode == 32 && GamePanel.states != GamePanel.STATES.MENUDEF && GamePanel.states != GamePanel.STATES.MENU && GamePanel.states != GamePanel.STATES.GAMEEND && GamePanel.states != GamePanel.STATES.GAMEOVER) {
+        if (KeyCode == 87 || KeyCode == KeyEvent.VK_UP) {
+            GamePanel.player.setUp(true);
+        }
+        if (KeyCode == 83 || KeyCode == KeyEvent.VK_DOWN) {
+            GamePanel.player.setDown(true);
+        }
+        if (KeyCode == KeyEvent.VK_SPACE && GamePanel.states == GamePanel.STATES.PLAY) {
             GamePanel.player.setFiring(true);
         }
-        if (KeyCode == 16) {
+        if (KeyCode == KeyEvent.VK_SHIFT && GamePanel.states == GamePanel.STATES.PLAY) {
             GamePanel.setShiftTimer(System.nanoTime());
             GamePanel.player.setShifting(true);
         }
@@ -57,23 +64,28 @@ MouseMotionListener {
     public void keyReleased(KeyEvent key) {
         int j;
         int KeyCode = key.getKeyCode();
+        if (GamePanel.player == null) return;
         if (KeyCode == 96) {
             GamePanel.enemies.clear();
         }
-        if (KeyCode == 65) {
+        if (KeyCode == 65 || KeyCode == KeyEvent.VK_LEFT) {
             GamePanel.player.setLeft(false);
         }
-        if (KeyCode == 68) {
+        if (KeyCode == 68 || KeyCode == KeyEvent.VK_RIGHT) {
             GamePanel.player.setRight(false);
         }
-        if (KeyCode == 32) {
-            if (GamePanel.states != GamePanel.STATES.MENUDEF && GamePanel.states != GamePanel.STATES.MENU && GamePanel.states != GamePanel.STATES.GAMEEND && GamePanel.states != GamePanel.STATES.GAMEOVER) {
-                GamePanel.player.setFiring(false);
-            }
-            GamePanel.setShiftTimer(0L);
+        if (KeyCode == 87 || KeyCode == KeyEvent.VK_UP) {
+            GamePanel.player.setUp(false);
         }
-        if (KeyCode == 16) {
+        if (KeyCode == 83 || KeyCode == KeyEvent.VK_DOWN) {
+            GamePanel.player.setDown(false);
+        }
+        if (KeyCode == KeyEvent.VK_SPACE) {
+            GamePanel.player.setFiring(false);
+        }
+        if (KeyCode == KeyEvent.VK_SHIFT) {
             GamePanel.player.setShifting(false);
+            GamePanel.setShiftTimer(0L);
         }
         if (KeyCode == 10 && GamePanel.states != GamePanel.STATES.GAMEOVER && GamePanel.states != GamePanel.STATES.GAMEEND) {
             if (GamePanel.player.isDead()) {
@@ -83,35 +95,7 @@ MouseMotionListener {
             GamePanel.states = GamePanel.STATES.PLAY;
         }
         if (KeyCode == 82 && GamePanel.states != GamePanel.STATES.MENUDEF) {
-            GamePanel.res = false;
-            GamePanel.bullets.clear();
-            GamePanel.explosions.clear();
-            GamePanel.pickupEffects.clear();
-            GamePanel.texts.clear();
-            GamePanel.powerUps.clear();
-            GamePanel.enemies.clear();
-            GamePanel.player.setPowerLevel();
-            GamePanel.player.setPower();
-            GamePanel.player.setRequiredPower();
-            GamePanel.player.setSpeed();
-            for (j = 0; j < GamePanel.enemies.size(); ++j) {
-                GamePanel.enemies.get(j).setDoubFDamage();
-            }
-            for (j = 0; j < GamePanel.enemies.size(); ++j) {
-                GamePanel.enemies.get(j).setTripleFDamage();
-            }
-            GamePanel.setWaveStartTimer();
-            GamePanel.setWaveStartTimerDiff();
-            GamePanel.setWaveStart();
-            GamePanel.setWaveNumber();
-            GamePanel.player.setScore();
-            GamePanel.player.setX();
-            GamePanel.player.setY();
-            GamePanel.player.setLives();
-            GamePanel.enter = false;
-            GamePanel.res = false;
-            GamePanel.bksp = false;
-            GamePanel.states = GamePanel.STATES.PLAY;
+            GamePanel.restartRun();
         }
         if (KeyCode == 97) {
             GamePanel.player.increasePower(1);

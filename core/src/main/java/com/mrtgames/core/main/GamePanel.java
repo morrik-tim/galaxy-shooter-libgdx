@@ -215,27 +215,23 @@ public class GamePanel
 
     /** Очищает текущий забег и возвращает игрока к первой волне. */
     public static void restartRun() {
-        if (player == null || bullets == null || enemies == null) return;
+        if (player == null || bullets == null || enemies == null || powerUps == null
+                || explosions == null || pickupEffects == null || texts == null) return;
         bullets.clear();
         explosions.clear();
         pickupEffects.clear();
         texts.clear();
         powerUps.clear();
         enemies.clear();
-        player.setPowerLevel();
-        player.setPower();
-        player.setRequiredPower();
-        setWaveStartTimer();
-        setWaveStartTimerDiff();
-        setWaveStart();
-        setWaveNumber();
-        player.setScore();
-        player.setX();
-        player.setY();
-        player.setLives();
+        player.resetForNewRun();
+        if (activeSimulation != null) activeSimulation.reset();
         enter = false;
         res = false;
         bksp = false;
+        leftMouse = false;
+        i = false;
+        l = false;
+        y = false;
         states = STATES.PLAY;
     }
 

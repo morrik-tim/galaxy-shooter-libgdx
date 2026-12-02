@@ -133,8 +133,9 @@ public final class GameRenderer {
         }
 
         UiTheme.drawCenteredText(g, "POWERUPS", leftPanelX, 62, UiTheme.LABEL_FONT, UiTheme.MUTED);
-        double powerupProgress = GamePanel.player.getRequiredPower() <= 0 ? 0.0
-                : GamePanel.player.getPower() / (double) GamePanel.player.getRequiredPower();
+        double powerupProgress = GamePanel.player.isPowerMaxed() ? 1.0
+                : GamePanel.player.getRequiredPower() <= 0 ? 0.0
+                        : GamePanel.player.getPower() / (double) GamePanel.player.getRequiredPower();
         UiTheme.drawProgressBar(g, 20, 68, 128, 12, powerupProgress, UiTheme.CYAN);
 
         UiTheme.drawCenteredText(g, "SCORE", rightPanelX, 34, UiTheme.LABEL_FONT, UiTheme.MUTED);

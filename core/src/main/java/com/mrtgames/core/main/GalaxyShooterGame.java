@@ -133,8 +133,10 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     return true;
                 case com.badlogic.gdx.Input.Keys.SHIFT_LEFT:
                 case com.badlogic.gdx.Input.Keys.SHIFT_RIGHT:
-                    GamePanel.setShiftTimer(System.nanoTime());
-                    GamePanel.player.setShifting(true);
+                    if (isGameState()) {
+                        GamePanel.setShiftTimer(System.nanoTime());
+                        GamePanel.player.setShifting(true);
+                    }
                     return true;
                 case com.badlogic.gdx.Input.Keys.ESCAPE:
                     if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.states = GamePanel.STATES.MENU;
@@ -185,11 +187,11 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     return true;
                 case com.badlogic.gdx.Input.Keys.SPACE:
                     GamePanel.player.setFiring(false);
-                    GamePanel.setShiftTimer(0L);
                     return true;
                 case com.badlogic.gdx.Input.Keys.SHIFT_LEFT:
                 case com.badlogic.gdx.Input.Keys.SHIFT_RIGHT:
                     GamePanel.player.setShifting(false);
+                    GamePanel.setShiftTimer(0L);
                     return true;
                 case com.badlogic.gdx.Input.Keys.ENTER:
                     GamePanel.enter = false;
@@ -198,7 +200,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     }
                     return true;
                 case com.badlogic.gdx.Input.Keys.R:
-                    resetGame();
+                    if (GamePanel.states != GamePanel.STATES.MENUDEF) GamePanel.restartRun();
                     return true;
                 case com.badlogic.gdx.Input.Keys.NUM_1:
                     GamePanel.player.increasePower(1);
@@ -245,37 +247,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
 
         /** Возвращает true для игровых экранов, где разрешена стрельба. */
         private static boolean isGameState() {
-            return GamePanel.states != GamePanel.STATES.MENUDEF
-                    && GamePanel.states != GamePanel.STATES.MENU
-                    && GamePanel.states != GamePanel.STATES.GAMEEND
-                    && GamePanel.states != GamePanel.STATES.GAMEOVER;
+            return GamePanel.states == GamePanel.STATES.PLAY;
         }
 
-        /** Очищает сущности и возвращает игрока и волны к начальному состоянию. */
-        private static void resetGame() {
-            if (GamePanel.states == GamePanel.STATES.MENUDEF || GamePanel.bullets == null) return;
-            GamePanel.bullets.clear();
-            GamePanel.explosions.clear();
-            GamePanel.pickupEffects.clear();
-            GamePanel.texts.clear();
-            GamePanel.powerUps.clear();
-            GamePanel.enemies.clear();
-            GamePanel.player.setPowerLevel();
-            GamePanel.player.setPower();
-            GamePanel.player.setRequiredPower();
-            GamePanel.player.setSpeed();
-            GamePanel.setWaveStartTimer();
-            GamePanel.setWaveStartTimerDiff();
-            GamePanel.setWaveStart();
-            GamePanel.setWaveNumber();
-            GamePanel.player.setScore();
-            GamePanel.player.setX();
-            GamePanel.player.setY();
-            GamePanel.player.setLives();
-            GamePanel.enter = false;
-            GamePanel.res = false;
-            GamePanel.bksp = false;
-            GamePanel.states = GamePanel.STATES.PLAY;
-        }
     }
 }

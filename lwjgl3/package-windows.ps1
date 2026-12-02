@@ -246,6 +246,11 @@ if (-not $mainWix.Contains($upgradeBoundary) -or -not $mainWix.Contains($downgra
 }
 $mainWix = $mainWix.Replace($upgradeBoundary, 'IncludeMaximum="yes" />')
 $mainWix = $mainWix.Replace($downgradeBoundary, 'IncludeMinimum="no" />')
+$featureAnchor = '<ComponentGroupRef Id="Shortcuts"/>'
+if (-not $mainWix.Contains($featureAnchor)) { throw 'Windows shortcut feature was not found.' }
+$links = [xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'windows\uninstall-shortcuts.wxi') -Raw)
+$mainWix = $mainWix.Replace($featureAnchor, $featureAnchor + '<ComponentRef Id="UninstallLinks"/>')
+$mainWix = $mainWix.Replace('</Product>', $links.DocumentElement.InnerXml + '</Product>')
 Set-Content -LiteralPath (Join-Path $jpackageResourceDirectory 'main.wxs') -Value $mainWix -Encoding UTF8
 
 $jpackageArguments = @(

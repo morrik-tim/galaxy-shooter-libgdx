@@ -2,6 +2,7 @@ package com.mrtgames.core.rendering;
 
 import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.main.GameMode;
 import com.mrtgames.core.simulation.GameSimulation;
 import com.mrtgames.core.ui.UiTheme;
 import java.awt.Color;
@@ -16,7 +17,9 @@ public final class GameRenderer {
     private static final Color SLOW_OVERLAY_COLOR = new Color(255, 255, 255, 30);
     private static final Color LIFE_GLOW_COLOR = new Color(255, 117, 168, 70);
     private static final Color LIFE_COLOR = new Color(255, 127, 181);
+    private static final Color EMPTY_ARMOR_COLOR = new Color(62, 82, 107);
     private static final Color[] WAVE_COLORS = createWaveColors();
+    private static final java.awt.Font AMMO_FONT = UiTheme.VALUE_FONT.deriveFont(18f);
     private static final int PAUSE_BUTTON_WIDTH = 32;
     private static final int PAUSE_BUTTON_HEIGHT = 32;
     private static final int STARFIELD_IMAGE_WIDTH = 400;
@@ -62,17 +65,16 @@ public final class GameRenderer {
     /** Подсвечивает кнопку паузы и переводит игру в меню при нажатии на неё. */
     public void updatePauseButton(int mouseX, int mouseY, boolean leftMouse) {
         int centerX = GamePanel.WIDTH - 24;
-        int centerY = GamePanel.HEIGHT - 24;
+        int centerY = GamePanel.HEIGHT + GamePanel.HUD_BOTTOM_HEIGHT / 2;
         pauseButtonHovered = UiTheme.contains(mouseX, mouseY, centerX, centerY,
                 PAUSE_BUTTON_WIDTH, PAUSE_BUTTON_HEIGHT);
         if (pauseButtonHovered && leftMouse) GamePanel.states = GamePanel.STATES.MENU;
     }
 
-    /** Рисует кадр в порядке слоёв: объекты, эффекты и затем верхнюю панель интерфейса. */
+    /** Рисует только игровое поле: интерфейс выводится отдельно за его границами. */
     public void render(Graphics2D g, GameSimulation simulation) {
         renderWorld(g);
         renderEffectsAndPower(g, simulation);
-        renderHud(g, simulation);
     }
 
     private void renderWorld(Graphics2D g) {
@@ -116,50 +118,70 @@ public final class GameRenderer {
         }
     }
 
-    /** Отображает счётчики таймеров и кнопку паузы поверх игрового поля. */
-    private void renderHud(Graphics2D g, GameSimulation simulation) {
+    /** Отображает счётчики в полосах над и под игровым полем. */
+    public void renderHud(Graphics2D g, GameSimulation simulation) {
         int leftPanelX = 84;
         int rightPanelX = GamePanel.WIDTH - 78;
-        UiTheme.drawPanel(g, leftPanelX, 51, 146, 78);
-        UiTheme.drawPanel(g, rightPanelX, 51, 146, 78);
+        boolean hardcore = GamePanel.isHardcoreRun();
+        UiTheme.drawPanel(g, leftPanelX, GamePanel.HUD_TOP_HEIGHT / 2, 146, 68);
+        UiTheme.drawPanel(g, rightPanelX, GamePanel.HUD_TOP_HEIGHT / 2, 146, 68);
 
-        UiTheme.drawCenteredText(g, "LIFE", leftPanelX, 30, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, "LIFE", leftPanelX, 18, UiTheme.LABEL_FONT, UiTheme.MUTED);
         int visibleLives = Math.min(GamePanel.player.getLives(), 6);
         int lifeGroupWidth = visibleLives == 0 ? 0 : (visibleLives - 1) * 16 + 11;
         int lifeStartX = leftPanelX - lifeGroupWidth / 2;
         for (int life = 0; life < visibleLives; life++) {
             int lifeX = lifeStartX + life * 16;
             g.setColor(LIFE_GLOW_COLOR);
-            g.fillRoundRect(lifeX - 2, 36, 15, 15, 7, 7);
+            g.fillRoundRect(lifeX - 2, 22, 15, 15, 7, 7);
             g.setColor(LIFE_COLOR);
-            g.fillRoundRect(lifeX, 38, 11, 11, 6, 6);
+            g.fillRoundRect(lifeX, 24, 11, 11, 6, 6);
         }
         if (GamePanel.player.getLives() > visibleLives) {
             int extraLivesX = lifeStartX + lifeGroupWidth + 13;
-            UiTheme.drawCenteredText(g, "+" + (GamePanel.player.getLives() - visibleLives), extraLivesX, 47,
+            UiTheme.drawCenteredText(g, "+" + (GamePanel.player.getLives() - visibleLives), extraLivesX, 34,
                     UiTheme.SMALL_FONT, UiTheme.TEXT);
         }
 
-        UiTheme.drawCenteredText(g, "POWERUPS", leftPanelX, 62, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, "POWERUPS", leftPanelX, 51, UiTheme.LABEL_FONT, UiTheme.MUTED);
         double powerupProgress = GamePanel.player.isPowerMaxed() ? 1.0
                 : GamePanel.player.getRequiredPower() <= 0 ? 0.0
                         : GamePanel.player.getPower() / (double) GamePanel.player.getRequiredPower();
-        UiTheme.drawProgressBar(g, 20, 68, 128, 12, powerupProgress, UiTheme.CYAN);
+        UiTheme.drawProgressBar(g, 20, 57, 128, 9, powerupProgress, UiTheme.CYAN);
 
-        UiTheme.drawCenteredText(g, "SCORE", rightPanelX, 34, UiTheme.LABEL_FONT, UiTheme.MUTED);
-        UiTheme.drawCenteredText(g, Integer.toString(GamePanel.player.getScore()), rightPanelX, 67,
-                UiTheme.VALUE_FONT, UiTheme.TEXT);
+        if (hardcore) {
+            UiTheme.drawCenteredText(g, "SCORE", rightPanelX, 16, UiTheme.LABEL_FONT, UiTheme.MUTED);
+            UiTheme.drawCenteredText(g, Integer.toString(GamePanel.player.getScore()), rightPanelX, 39,
+                    UiTheme.VALUE_FONT, UiTheme.TEXT);
+            UiTheme.drawCenteredText(g, "AMMO", rightPanelX - 28, 57, UiTheme.LABEL_FONT, UiTheme.MUTED);
+            UiTheme.drawCenteredText(g, Integer.toString(GamePanel.player.getAmmo()), rightPanelX + 28, 66,
+                    AMMO_FONT, UiTheme.CYAN);
+        } else {
+            UiTheme.drawCenteredText(g, "SCORE", rightPanelX, 25, UiTheme.LABEL_FONT, UiTheme.MUTED);
+            UiTheme.drawCenteredText(g, Integer.toString(GamePanel.player.getScore()), rightPanelX, 56,
+                    UiTheme.VALUE_FONT, UiTheme.TEXT);
+        }
+        int bottomCenterY = GamePanel.HUD_TOP_HEIGHT + GamePanel.HEIGHT + GamePanel.HUD_BOTTOM_HEIGHT / 2;
+        UiTheme.drawPanel(g, GamePanel.WIDTH / 2, bottomCenterY, GamePanel.WIDTH - 16, 40);
+        if (hardcore) drawArmor(g, bottomCenterY);
 
-        if (simulation.isSlowDownActive()) {
+        boolean slowActive = simulation.isSlowDownActive();
+        boolean dashActive = simulation.isShiftActive();
+        if (slowActive && dashActive) {
             drawStatusBar(g, "SLOW", simulation.getSlowDownTimerDiff(),
-                    simulation.getSlowDownLength(), 103, UiTheme.BLUE);
-        }
-        if (simulation.isShiftActive()) {
+                    simulation.getSlowDownLength(), 112, bottomCenterY, UiTheme.BLUE);
             drawStatusBar(g, "DASH", simulation.getShiftDiffTimer(),
-                    simulation.getShiftLength(), 124, UiTheme.GOLD);
+                    simulation.getShiftLength(), 224, bottomCenterY, UiTheme.GOLD);
+        } else if (slowActive) {
+            drawStatusBar(g, "SLOW", simulation.getSlowDownTimerDiff(),
+                    simulation.getSlowDownLength(), 148, bottomCenterY, UiTheme.BLUE);
+        } else if (dashActive) {
+            drawStatusBar(g, "DASH", simulation.getShiftDiffTimer(),
+                    simulation.getShiftLength(), 148, bottomCenterY, UiTheme.GOLD);
         }
+
         int pauseX = GamePanel.WIDTH - 24;
-        int pauseY = GamePanel.HEIGHT - 24;
+        int pauseY = bottomCenterY;
         UiTheme.drawButton(g, "", pauseX, pauseY, PAUSE_BUTTON_WIDTH, PAUSE_BUTTON_HEIGHT,
                 pauseButtonHovered, false);
         g.setColor(UiTheme.CYAN);
@@ -167,13 +189,21 @@ public final class GameRenderer {
         g.fillRoundRect(pauseX + 2, pauseY - 7, 4, 14, 3, 3);
     }
 
-    /** Рисует короткий индикатор активного замедления времени или рывка. */
+    /** Показывает запас брони слева в нижней панели только в хардкорном режиме. */
+    private static void drawArmor(Graphics2D g, int bottomCenterY) {
+        UiTheme.drawCenteredText(g, "ARMOR", 31, bottomCenterY + 5, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        for (int armor = 0; armor < GameMode.HARDCORE.getMaxArmor(); armor++) {
+            g.setColor(armor < GamePanel.player.getArmor() ? UiTheme.GOLD : EMPTY_ARMOR_COLOR);
+            g.fillRoundRect(57 + armor * 13, bottomCenterY - 6, 9, 12, 3, 3);
+        }
+    }
+
+    /** Рисует короткий индикатор активного эффекта с компактной подписью. */
     private static void drawStatusBar(Graphics2D g, String label, long elapsed, long duration,
-            int y, Color accent) {
-        int x = 20;
-        UiTheme.drawCenteredText(g, label, x + 23, y + 10, UiTheme.LABEL_FONT, accent);
+            int x, int bottomCenterY, Color accent) {
+        UiTheme.drawCenteredText(g, label, x + 16, bottomCenterY + 5, UiTheme.LABEL_FONT, accent);
         double progress = duration <= 0L ? 0.0 : 1.0 - elapsed / (double) duration;
-        UiTheme.drawProgressBar(g, x + 48, y, 100, 12, progress, accent);
+        UiTheme.drawProgressBar(g, x + 34, bottomCenterY - 5, 68, 10, progress, accent);
     }
 
     private static Color[] createWaveColors() {

@@ -28,6 +28,8 @@ public final class GameSimulation {
     private static final int DOUBLE_DAMAGE_WEIGHT = 6;
     private static final int TRIPLE_DAMAGE_WEIGHT = 5;
     private static final int SPEED_WEIGHT = 9;
+    private static final int AMMO_WEIGHT = 28;
+    private static final int ARMOR_WEIGHT = 12;
 
     // Таймеры волн измеряются через nanoTime; разность переводится в миллисекунды.
     private long waveStartTimer;
@@ -233,7 +235,7 @@ public final class GameSimulation {
                 double radii = (double) pr + er;
                 double distanceSquared = dx * dx + dy * dy;
                 if (!(distanceSquared < radii * radii)) continue;
-                GamePanel.player.loseLife();
+                GamePanel.player.takeDamage();
                 GamePanel.a_hit.sound();
                 GamePanel.a_hit.setVolume();
                 break;
@@ -312,6 +314,18 @@ public final class GameSimulation {
                 GamePanel.a_pickup.sound();
                 GamePanel.a_pickup.setVolume();
             }
+            if (type == PowerUp.TYPE_AMMO) {
+                int gainedAmmo = GamePanel.player.gainAmmo(GamePanel.getGameMode().getAmmoPickupAmount());
+                showPickupFeedback(p, "AMMO +" + gainedAmmo);
+                GamePanel.a_pickup.sound();
+                GamePanel.a_pickup.setVolume();
+            }
+            if (type == PowerUp.TYPE_ARMOR) {
+                int gainedArmor = GamePanel.player.gainArmor(1);
+                showPickupFeedback(p, "ARMOR +" + gainedArmor);
+                GamePanel.a_powerup.sound();
+                GamePanel.a_powerup.setVolume();
+            }
             p.markCollected();
         }
         GamePanel.powerUps.removeIf(COLLECTED_POWER_UP);
@@ -366,6 +380,12 @@ public final class GameSimulation {
     /** С вероятностью 22% выбирает бонус по весам, исключая уже достигнутые пределы игрока. */
     private void tryDropPowerUp(Enemy defeatedEnemy) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
+        // Последнее попадание может потратить весь запас; гарантируем патроны, чтобы забег не застрял.
+        if (GamePanel.isHardcoreRun() && GamePanel.player.getAmmo() == 0) {
+            GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_AMMO,
+                    defeatedEnemy.getX(), defeatedEnemy.getY()));
+            return;
+        }
         if (random.nextDouble() >= ENEMY_POWER_UP_DROP_CHANCE) return;
 
         boolean canDropLife = GamePanel.player.getLives() < 10;
@@ -375,6 +395,10 @@ public final class GameSimulation {
                 && !defeatedEnemy.getTripleDamage();
         boolean canDropTripleDamage = !defeatedEnemy.getTripleDamage();
         boolean canDropSpeed = GamePanel.player.getSpeed() < 6;
+        boolean canDropAmmo = GamePanel.isHardcoreRun()
+                && GamePanel.player.getAmmo() < GamePanel.getGameMode().getMaxAmmo();
+        boolean canDropArmor = GamePanel.isHardcoreRun()
+                && GamePanel.player.getArmor() < GamePanel.getGameMode().getMaxArmor();
 
         // Суммируем только доступные категории, чтобы выбранный интервал всегда соответствовал бонусу.
         int totalWeight = (canDropLife ? EXTRA_LIFE_WEIGHT : 0)
@@ -383,7 +407,9 @@ public final class GameSimulation {
                 + SCORE_WEIGHT
                 + (canDropDoubleDamage ? DOUBLE_DAMAGE_WEIGHT : 0)
                 + (canDropTripleDamage ? TRIPLE_DAMAGE_WEIGHT : 0)
-                + (canDropSpeed ? SPEED_WEIGHT : 0);
+                + (canDropSpeed ? SPEED_WEIGHT : 0)
+                + (canDropAmmo ? AMMO_WEIGHT : 0)
+                + (canDropArmor ? ARMOR_WEIGHT : 0);
         int selection = random.nextInt(totalWeight);
         int type = 0;
 
@@ -415,7 +441,15 @@ public final class GameSimulation {
             if (selection < TRIPLE_DAMAGE_WEIGHT) type = 8;
             else selection -= TRIPLE_DAMAGE_WEIGHT;
         }
-        if (type == 0 && canDropSpeed) type = 7;
+        if (type == 0 && canDropSpeed) {
+            if (selection < SPEED_WEIGHT) type = 7;
+            else selection -= SPEED_WEIGHT;
+        }
+        if (type == 0 && canDropAmmo) {
+            if (selection < AMMO_WEIGHT) type = PowerUp.TYPE_AMMO;
+            else selection -= AMMO_WEIGHT;
+        }
+        if (type == 0 && canDropArmor && selection < ARMOR_WEIGHT) type = PowerUp.TYPE_ARMOR;
 
         if (type != 0) GamePanel.powerUps.add(new PowerUp(type, defeatedEnemy.getX(), defeatedEnemy.getY()));
     }

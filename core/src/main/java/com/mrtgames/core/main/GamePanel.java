@@ -31,6 +31,10 @@ public class GamePanel
     /** Логический размер игрового поля; окно может иметь другой физический размер. */
     public static int WIDTH = 400;
     public static int HEIGHT = 600;
+    /** Отдельные полосы интерфейса над и под игровым полем. */
+    public static final int HUD_TOP_HEIGHT = 72;
+    public static final int HUD_BOTTOM_HEIGHT = 48;
+    public static final int FRAME_HEIGHT = HEIGHT + HUD_TOP_HEIGHT + HUD_BOTTOM_HEIGHT;
     /** Масштаб буфера Java2D; виртуальный игровой размер задаётся полями WIDTH и HEIGHT. */
     public static final int RENDER_SCALE = 1;
     /** Последние координаты указателя и состояния одноразовых команд ввода. */
@@ -46,11 +50,14 @@ public class GamePanel
     private BufferedImage image;
     private Graphics2D g;
     private AffineTransform baseTransform;
+    private AffineTransform fieldTransform;
     /** Объекты, разделяющие игровую логику и рисование. */
     private final GameSimulation simulation = new GameSimulation();
     private final GameRenderer renderer = new GameRenderer();
     private static GameSimulation activeSimulation;
     private static ProgressSave.Checkpoint savedProgress;
+    private static GameMode selectedMode = GameMode.NORMAL;
+    private static GameMode gameMode = GameMode.NORMAL;
     private float updateAccumulator;
     private long titleTimer;
     private int fps;
@@ -93,10 +100,14 @@ public class GamePanel
 
     /** Создаёт буфер кадра, игрока, списки объектов, экраны и заранее загружает звуки. */
     public void initialize() {
-        this.image = new BufferedImage(WIDTH * RENDER_SCALE, HEIGHT * RENDER_SCALE, BufferedImage.TYPE_INT_RGB);
+        this.image = new BufferedImage(WIDTH * RENDER_SCALE, FRAME_HEIGHT * RENDER_SCALE,
+                BufferedImage.TYPE_INT_RGB);
         this.g = this.image.createGraphics();
         this.g.scale(RENDER_SCALE, RENDER_SCALE);
         this.baseTransform = this.g.getTransform();
+        this.fieldTransform = new AffineTransform(this.baseTransform);
+        this.fieldTransform.translate(0, HUD_TOP_HEIGHT);
+        this.g.setTransform(this.fieldTransform);
         this.g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         this.g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         // Плавно уменьшает изображения высокого разрешения до игрового размера спрайта.
@@ -104,6 +115,8 @@ public class GamePanel
         player = new Player();
         records = new Records();
         savedProgress = ProgressSave.load();
+        selectedMode = GameMode.NORMAL;
+        gameMode = GameMode.NORMAL;
         bullets = new ArrayList<>();
         enemies = new ArrayList<>();
         powerUps = new ArrayList<>();
@@ -172,6 +185,11 @@ public class GamePanel
                 && damageEffectElapsed < DAMAGE_SCREEN_EFFECT_DURATION_NANOS;
         if (damageEffectActive) {
             this.beginDamageScreenEffect(damageEffectElapsed);
+        } else {
+            this.g.setTransform(this.baseTransform);
+            this.g.setColor(DAMAGE_BACKGROUND_COLOR);
+            this.g.fillRect(0, 0, WIDTH, FRAME_HEIGHT);
+            this.g.setTransform(this.fieldTransform);
         }
 
         this.renderer.renderBackground(this.g);
@@ -204,6 +222,8 @@ public class GamePanel
         if (damageEffectActive) {
             this.finishDamageScreenEffect(damageEffectElapsed);
         }
+        this.g.setTransform(this.baseTransform);
+        if (states == STATES.PLAY) this.renderer.renderHud(this.g, this.simulation);
 
         this.titleTimer += (long) (clampedDelta * 1_000_000_000L);
         ++this.fps;
@@ -224,10 +244,11 @@ public class GamePanel
     /** Очищает текущий забег и возвращает игрока к первой волне. */
     public static void restartRun() {
         clearSavedProgress();
+        gameMode = selectedMode;
         if (player == null || bullets == null || enemies == null || powerUps == null
                 || explosions == null || pickupEffects == null || texts == null) return;
         clearRunObjects();
-        player.resetForNewRun();
+        player.resetForNewRun(gameMode);
         if (activeSimulation != null) activeSimulation.reset();
         clearRunInput();
         states = STATES.PLAY;
@@ -241,8 +262,11 @@ public class GamePanel
             return false;
         }
         clearRunObjects();
+        gameMode = checkpoint.gameMode();
+        selectedMode = gameMode;
         player.restoreFromCheckpoint(checkpoint.lives(), checkpoint.score(), checkpoint.powerLevel(),
-                checkpoint.power(), checkpoint.speed());
+                checkpoint.power(), checkpoint.speed(), checkpoint.gameMode(), checkpoint.ammo(),
+                checkpoint.armor());
         activeSimulation.resumeAtWave(checkpoint.waveNumber());
         clearRunInput();
         states = STATES.PLAY;
@@ -258,7 +282,8 @@ public class GamePanel
             return;
         }
         ProgressSave.Checkpoint checkpoint = new ProgressSave.Checkpoint(wave, player.getScore(), player.getLives(),
-                player.getPowerLevel(), player.getPower(), player.getSpeed());
+                player.getPowerLevel(), player.getPower(), player.getSpeed(), gameMode,
+                player.getAmmo(), player.getArmor());
         if (ProgressSave.save(checkpoint)) savedProgress = checkpoint;
     }
 
@@ -270,6 +295,22 @@ public class GamePanel
 
     public static ProgressSave.Checkpoint getSavedProgress() {
         return savedProgress;
+    }
+
+    public static GameMode getSelectedMode() {
+        return selectedMode;
+    }
+
+    public static GameMode getGameMode() {
+        return gameMode;
+    }
+
+    public static boolean isHardcoreRun() {
+        return gameMode == GameMode.HARDCORE;
+    }
+
+    public static void toggleSelectedMode() {
+        selectedMode = selectedMode.next();
     }
 
     /** Enter в главном меню продолжает сохранение или запускает первую волну. */
@@ -305,10 +346,10 @@ public class GamePanel
     /** Сдвигает весь кадр и заранее очищает края, чтобы при тряске не оставались следы. */
     private void beginDamageScreenEffect(long elapsedNanos) {
         // Заливаем область до сдвига, чтобы при тряске по краям не оставались следы прошлого кадра.
-        this.g.setTransform(IDENTITY_TRANSFORM);
-        this.g.setColor(DAMAGE_BACKGROUND_COLOR);
-        this.g.fillRect(0, 0, WIDTH * RENDER_SCALE, HEIGHT * RENDER_SCALE);
         this.g.setTransform(this.baseTransform);
+        this.g.setColor(DAMAGE_BACKGROUND_COLOR);
+        this.g.fillRect(0, 0, WIDTH, FRAME_HEIGHT);
+        this.g.setTransform(this.fieldTransform);
 
         double progress = elapsedNanos / (double) DAMAGE_SCREEN_EFFECT_DURATION_NANOS;
         double fade = Math.max(0.0, 1.0 - progress);
@@ -325,7 +366,8 @@ public class GamePanel
         int alpha = (int) Math.round(DAMAGE_SCREEN_FLASH_MAX_ALPHA * (1.0 - progress));
         if (alpha > 0) {
             this.g.setColor(ColorPalette.withAlpha(Color.WHITE, alpha));
-            this.g.fillRect(0, 0, WIDTH * RENDER_SCALE, HEIGHT * RENDER_SCALE);
+            this.g.fillRect(0, HUD_TOP_HEIGHT * RENDER_SCALE,
+                    WIDTH * RENDER_SCALE, HEIGHT * RENDER_SCALE);
         }
         this.g.setTransform(this.baseTransform);
     }

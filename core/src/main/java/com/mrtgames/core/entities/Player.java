@@ -1,6 +1,7 @@
 package com.mrtgames.core.entities;
 
 import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.main.GameMode;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
@@ -24,6 +25,14 @@ public class Player {
     private static final double DAMAGE_SHAKE_ANGULAR_SPEED = 2.0 * Math.PI / 40_000_000.0;
     private static final int DAMAGE_SHAKE_X_AMPLITUDE = 3;
     private static final int DAMAGE_SHAKE_Y_AMPLITUDE = 2;
+    /** Рисунок очереди для каждого уровня оружия; в хардкоре каждый снаряд расходует патрон. */
+    private static final int[][] SHOT_OFFSETS = {
+            {0}, {0}, {5, -5}, {5, -5}, {0, 5, -5}, {0, 7, 5, -5, -7}
+    };
+    private static final double[][] SHOT_ANGLES = {
+            {270.0}, {270.0}, {270.0, 270.0}, {270.0, 270.0},
+            {270.0, 275.0, 265.0}, {270.0, 280.0, 275.0, 265.0, 260.0}
+    };
 
     /** Координаты и размеры корабля; dx/dy хранят направление на текущий шаг обновления. */
     private int x;
@@ -50,6 +59,10 @@ public class Player {
     private int score = 0;
     private int powerLevel;
     private int power;
+    private GameMode gameMode = GameMode.NORMAL;
+    /** В обычном режиме значение -1 означает бесконечный боезапас. */
+    private int ammo = GameMode.NORMAL.getStartingAmmo();
+    private int armor;
     /** Порог энергии, необходимый для перехода на каждый уровень оружия. */
     private final int[] requiredPower = DEFAULT_REQUIRED_POWER.clone();
     public BufferedImage img;
@@ -114,6 +127,18 @@ public class Player {
         return this.lives;
     }
 
+    public GameMode getGameMode() {
+        return this.gameMode;
+    }
+
+    public int getAmmo() {
+        return this.ammo;
+    }
+
+    public int getArmor() {
+        return this.armor;
+    }
+
     public int setLives() {
         this.lives = 3;
         return 3;
@@ -131,8 +156,38 @@ public class Player {
         if (this.score >= 3) {
             this.score -= 3;
         }
+        this.startDamageRecovery();
+    }
+
+    /** В хардкоре сначала расходует пластину брони и сохраняет обычную неуязвимость после удара. */
+    public void takeDamage() {
+        if (this.gameMode == GameMode.HARDCORE && this.armor > 0) {
+            --this.armor;
+            this.startDamageRecovery();
+            return;
+        }
+        this.loseLife();
+    }
+
+    private void startDamageRecovery() {
         this.recovering = true;
         this.recoveryTimer = System.nanoTime();
+    }
+
+    /** Пополняет запас патронов, не превышая вместимость хардкорного режима. */
+    public int gainAmmo(int amount) {
+        if (!this.gameMode.hasLimitedAmmo() || amount <= 0) return 0;
+        int previousAmmo = this.ammo;
+        this.ammo = Math.min(this.gameMode.getMaxAmmo(), this.ammo + amount);
+        return this.ammo - previousAmmo;
+    }
+
+    /** Восстанавливает броню до предела, заданного хардкорным режимом. */
+    public int gainArmor(int amount) {
+        if (this.gameMode != GameMode.HARDCORE || amount <= 0) return 0;
+        int previousArmor = this.armor;
+        this.armor = Math.min(this.gameMode.getMaxArmor(), this.armor + amount);
+        return this.armor - previousArmor;
     }
 
     public int gainSpeed() {
@@ -237,6 +292,11 @@ public class Player {
 
     /** Полностью возвращает корабль к начальному состоянию нового забега. */
     public void resetForNewRun() {
+        this.resetForNewRun(GameMode.NORMAL);
+    }
+
+    /** Сбрасывает забег и выдаёт стартовые ресурсы выбранного режима. */
+    public void resetForNewRun(GameMode mode) {
         this.x = GamePanel.WIDTH / 2;
         this.y = GamePanel.HEIGHT / 2 + 200;
         this.dx = 0;
@@ -256,16 +316,26 @@ public class Player {
         this.score = 0;
         this.powerLevel = 0;
         this.power = 0;
+        this.gameMode = mode == null ? GameMode.NORMAL : mode;
+        this.ammo = this.gameMode.getStartingAmmo();
+        this.armor = this.gameMode.getStartingArmor();
         System.arraycopy(DEFAULT_REQUIRED_POWER, 0, this.requiredPower, 0, DEFAULT_REQUIRED_POWER.length);
     }
 
     /** Восстанавливает постоянные характеристики корабля из контрольного пункта волны. */
-    public void restoreFromCheckpoint(int lives, int score, int powerLevel, int power, int speed) {
-        this.resetForNewRun();
+    public void restoreFromCheckpoint(int lives, int score, int powerLevel, int power, int speed,
+            GameMode mode, int ammo, int armor) {
+        this.resetForNewRun(mode);
         this.lives = Math.max(1, Math.min(10, lives));
         this.score = Math.max(0, score);
         this.powerLevel = Math.max(0, Math.min(MAX_POWER_LEVEL, powerLevel));
         this.speed = Math.max(3, Math.min(MAX_SPEED, speed));
+        this.ammo = this.gameMode.hasLimitedAmmo()
+                ? Math.max(0, Math.min(this.gameMode.getMaxAmmo(), ammo))
+                : GameMode.NORMAL.getStartingAmmo();
+        this.armor = this.gameMode == GameMode.HARDCORE
+                ? Math.max(0, Math.min(this.gameMode.getMaxArmor(), armor))
+                : 0;
         int maxStoredPower = this.powerLevel == MAX_POWER_LEVEL
                 ? 0
                 : this.requiredPower[this.powerLevel] - 1;
@@ -313,30 +383,22 @@ public class Player {
         }
         this.dx = 0;
         this.dy = 0;
-        if (this.firing && (elapsed = (System.nanoTime() - this.firingTimer) / 1000000L) > this.firingDelay) {
+        if (this.firing && (elapsed = (System.nanoTime() - this.firingTimer) / 1000000L) > this.firingDelay
+                && (!this.gameMode.hasLimitedAmmo() || this.ammo > 0)) {
             this.firingTimer = System.nanoTime();
-            if (this.powerLevel < 2) {
-                GamePanel.bullets.add(new Bullet(270.0, this.x, this.y));
-            } else if (this.powerLevel == 2) {
-                GamePanel.bullets.add(new Bullet(270.0, this.x + 5, this.y));
-                GamePanel.bullets.add(new Bullet(270.0, this.x - 5, this.y));
-            } else if (this.powerLevel == 3) {
-                GamePanel.bullets.add(new Bullet(270.0, this.x + 5, this.y));
-                GamePanel.bullets.add(new Bullet(270.0, this.x - 5, this.y));
-                this.firingDelay = 180L;
-            } else if (this.powerLevel == 4) {
-                GamePanel.bullets.add(new Bullet(270.0, this.x, this.y));
-                GamePanel.bullets.add(new Bullet(275.0, this.x + 5, this.y));
-                GamePanel.bullets.add(new Bullet(265.0, this.x - 5, this.y));
-            } else if (this.powerLevel == 5) {
-                GamePanel.bullets.add(new Bullet(270.0, this.x, this.y));
-                GamePanel.bullets.add(new Bullet(280.0, this.x + 7, this.y));
-                GamePanel.bullets.add(new Bullet(275.0, this.x + 5, this.y));
-                GamePanel.bullets.add(new Bullet(265.0, this.x - 5, this.y));
-                GamePanel.bullets.add(new Bullet(260.0, this.x - 7, this.y));
-                this.firingDelay = 150L;
+            int patternIndex = Math.min(this.powerLevel, SHOT_OFFSETS.length - 1);
+            int projectileCount = SHOT_OFFSETS[patternIndex].length;
+            if (this.gameMode.hasLimitedAmmo()) {
+                projectileCount = Math.min(projectileCount, this.ammo);
             }
-            GamePanel.a_fire.playPolyphonic();
+            for (int projectile = 0; projectile < projectileCount; projectile++) {
+                GamePanel.bullets.add(new Bullet(SHOT_ANGLES[patternIndex][projectile],
+                        this.x + SHOT_OFFSETS[patternIndex][projectile], this.y));
+            }
+            if (this.gameMode.hasLimitedAmmo()) this.ammo -= projectileCount;
+            if (this.powerLevel == 3) this.firingDelay = 180L;
+            if (this.powerLevel == 5) this.firingDelay = 150L;
+            if (projectileCount > 0) GamePanel.a_fire.playPolyphonic();
         }
         if (this.recovering && System.nanoTime() - this.recoveryTimer >= DAMAGE_FEEDBACK_DURATION_NANOS) {
             this.recovering = false;

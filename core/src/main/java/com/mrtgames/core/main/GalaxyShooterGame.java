@@ -35,12 +35,12 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     /** Создаёт графические ресурсы, подключает ввод и инициализирует игровой цикл. */
     public void create() {
         OrthographicCamera camera = new OrthographicCamera();
-        camera.setToOrtho(true, GamePanel.WIDTH, GamePanel.HEIGHT);
-        viewport = new FitViewport(GamePanel.WIDTH, GamePanel.HEIGHT, camera);
+        camera.setToOrtho(true, GamePanel.WIDTH, GamePanel.FRAME_HEIGHT);
+        viewport = new FitViewport(GamePanel.WIDTH, GamePanel.FRAME_HEIGHT, camera);
         viewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
         batch = new SpriteBatch();
         bufferWidth = GamePanel.WIDTH * GamePanel.RENDER_SCALE;
-        bufferHeight = GamePanel.HEIGHT * GamePanel.RENDER_SCALE;
+        bufferHeight = GamePanel.FRAME_HEIGHT * GamePanel.RENDER_SCALE;
         framePixmap = new Pixmap(bufferWidth, bufferHeight, Pixmap.Format.RGBA8888);
         framePixels = framePixmap.getPixels();
         littleEndian = ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN;
@@ -79,7 +79,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         viewport.apply();
         batch.setProjectionMatrix(viewport.getCamera().combined);
         batch.begin();
-        batch.draw(frameTexture, 0, 0, GamePanel.WIDTH, GamePanel.HEIGHT, 0, 0, 1, 1);
+        batch.draw(frameTexture, 0, 0, GamePanel.WIDTH, GamePanel.FRAME_HEIGHT, 0, 0, 1, 1);
         batch.end();
     }
 
@@ -105,7 +105,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         pointerPosition.set(Gdx.input.getX(), Gdx.input.getY(), 0f);
         viewport.unproject(pointerPosition);
         GamePanel.mouseX = Math.round(pointerPosition.x);
-        GamePanel.mouseY = Math.round(pointerPosition.y);
+        // Верхняя полоса HUD не входит в координаты игрового поля и меню.
+        GamePanel.mouseY = Math.round(pointerPosition.y) - GamePanel.HUD_TOP_HEIGHT;
         GamePanel.leftMouse = Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT);
     }
 

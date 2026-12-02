@@ -1,6 +1,7 @@
 package com.mrtgames.core.save;
 
 import com.mrtgames.core.main.GameDataDirectory;
+import com.mrtgames.core.main.GameMode;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -11,7 +12,7 @@ import java.nio.file.StandardOpenOption;
 
 /** Хранит один контрольный пункт забега в корневой папке игры. */
 public final class ProgressSave {
-    private static final int FORMAT_VERSION = 1;
+    private static final int FORMAT_VERSION = 2;
     private static final int LAST_WAVE = 21;
     private static final Path SAVE_FILE = GameDataDirectory.resolve("progress.sav");
     private static final Path TEMP_FILE = GameDataDirectory.resolve("progress.sav.tmp");
@@ -20,7 +21,8 @@ public final class ProgressSave {
     }
 
     /** Снимок состояния игрока на старте сохранённой волны. */
-    public record Checkpoint(int waveNumber, int score, int lives, int powerLevel, int power, int speed) {
+    public record Checkpoint(int waveNumber, int score, int lives, int powerLevel, int power, int speed,
+            GameMode gameMode, int ammo, int armor) {
     }
 
     /** Загружает и проверяет единственный сохранённый контрольный пункт. */
@@ -29,18 +31,34 @@ public final class ProgressSave {
 
         try {
             String[] values = Files.readString(SAVE_FILE, StandardCharsets.UTF_8).trim().split("\\|");
-            if (values.length != 7 || Integer.parseInt(values[0]) != FORMAT_VERSION) {
+            int formatVersion = Integer.parseInt(values[0]);
+            Checkpoint checkpoint;
+            if (formatVersion == 1 && values.length == 7) {
+                checkpoint = new Checkpoint(
+                        Integer.parseInt(values[1]),
+                        Integer.parseInt(values[2]),
+                        Integer.parseInt(values[3]),
+                        Integer.parseInt(values[4]),
+                        Integer.parseInt(values[5]),
+                        Integer.parseInt(values[6]),
+                        GameMode.NORMAL,
+                        GameMode.NORMAL.getStartingAmmo(),
+                        0);
+            } else if (formatVersion == FORMAT_VERSION && values.length == 10) {
+                checkpoint = new Checkpoint(
+                        Integer.parseInt(values[1]),
+                        Integer.parseInt(values[2]),
+                        Integer.parseInt(values[3]),
+                        Integer.parseInt(values[4]),
+                        Integer.parseInt(values[5]),
+                        Integer.parseInt(values[6]),
+                        GameMode.valueOf(values[7]),
+                        Integer.parseInt(values[8]),
+                        Integer.parseInt(values[9]));
+            } else {
                 removeInvalidSave();
                 return null;
             }
-
-            Checkpoint checkpoint = new Checkpoint(
-                    Integer.parseInt(values[1]),
-                    Integer.parseInt(values[2]),
-                    Integer.parseInt(values[3]),
-                    Integer.parseInt(values[4]),
-                    Integer.parseInt(values[5]),
-                    Integer.parseInt(values[6]));
             if (!isValid(checkpoint)) {
                 removeInvalidSave();
                 return null;
@@ -49,7 +67,7 @@ public final class ProgressSave {
         } catch (IOException exception) {
             System.err.println("Не удалось прочитать сохранение: " + exception.getMessage());
             return null;
-        } catch (NumberFormatException exception) {
+        } catch (IllegalArgumentException exception) {
             removeInvalidSave();
             return null;
         }
@@ -60,7 +78,8 @@ public final class ProgressSave {
         if (checkpoint == null || !isValid(checkpoint)) return false;
         String contents = FORMAT_VERSION + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
                 + "|" + checkpoint.lives() + "|" + checkpoint.powerLevel() + "|" + checkpoint.power()
-                + "|" + checkpoint.speed();
+                + "|" + checkpoint.speed() + "|" + checkpoint.gameMode().name() + "|" + checkpoint.ammo()
+                + "|" + checkpoint.armor();
 
         try {
             Files.writeString(TEMP_FILE, contents, StandardCharsets.UTF_8,
@@ -94,7 +113,13 @@ public final class ProgressSave {
                 && checkpoint.lives() >= 1 && checkpoint.lives() <= 10
                 && checkpoint.powerLevel() >= 0 && checkpoint.powerLevel() <= 5
                 && checkpoint.power() >= 0 && checkpoint.power() <= 5
-                && checkpoint.speed() >= 3 && checkpoint.speed() <= 6;
+                && checkpoint.speed() >= 3 && checkpoint.speed() <= 6
+                && checkpoint.gameMode() != null
+                && (checkpoint.gameMode() == GameMode.NORMAL
+                        ? checkpoint.ammo() == GameMode.NORMAL.getStartingAmmo() && checkpoint.armor() == 0
+                        : checkpoint.ammo() >= 0 && checkpoint.ammo() <= checkpoint.gameMode().getMaxAmmo()
+                                && checkpoint.armor() >= 0
+                                && checkpoint.armor() <= checkpoint.gameMode().getMaxArmor());
     }
 
     private static void removeInvalidSave() {

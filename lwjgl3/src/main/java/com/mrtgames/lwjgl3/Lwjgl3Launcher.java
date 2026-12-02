@@ -11,6 +11,8 @@ public final class Lwjgl3Launcher {
 
     /** Настраивает размер и частоту кадров окна, затем передаёт управление LibGDX. */
     public static void main(String[] args) {
+        if (!GitHubUpdateChecker.checkAndUpdate(com.mrtgames.core.main.GameVersion.VERSION)) return;
+
         Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
         configuration.setTitle("Galaxy Shooter");
         configuration.setWindowedMode(430, 932);

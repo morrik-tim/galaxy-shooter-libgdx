@@ -26,7 +26,8 @@ $JdkHome = [System.IO.Path]::GetFullPath($JdkHome)
 $jpackageExe = Join-Path $JdkHome 'bin\jpackage.exe'
 $jlinkExe = Join-Path $JdkHome 'bin\jlink.exe'
 $jarExe = Join-Path $JdkHome 'bin\jar.exe'
-foreach ($requiredTool in @($jpackageExe, $jlinkExe, $jarExe)) {
+$jmodExe = Join-Path $JdkHome 'bin\jmod.exe'
+foreach ($requiredTool in @($jpackageExe, $jlinkExe, $jarExe, $jmodExe)) {
     if (-not (Test-Path -LiteralPath $requiredTool -PathType Leaf)) {
         throw "Required JDK 17 tool was not found: $requiredTool"
     }
@@ -130,11 +131,15 @@ if ($LASTEXITCODE -ne 0 -or $jarEntries -notcontains 'com/mrtgames/lwjgl3/Lwjgl3
 $packageInputDirectory = Join-Path $buildDirectory 'installer-input'
 $runtimeDirectory = Join-Path $buildDirectory 'bundled-runtime'
 $distributionDirectory = Join-Path $buildDirectory 'distributions'
+$jpackageSourceDirectory = Join-Path $buildDirectory 'jpackage-jmod-source'
+$jpackageResourceDirectory = Join-Path $buildDirectory 'jpackage-resource'
 $iconPath = Join-Path $buildDirectory 'galaxy-shooter.ico'
 $jpackageOutputPath = Join-Path $distributionDirectory "Galaxy Shooter-$version.exe"
 $setupPath = Join-Path $distributionDirectory "Galaxy-Shooter-$version-Setup.exe"
 
-foreach ($artifact in @($packageInputDirectory, $runtimeDirectory, $iconPath, $jpackageOutputPath, $setupPath)) {
+foreach ($artifact in @(
+        $packageInputDirectory, $runtimeDirectory, $jpackageSourceDirectory, $jpackageResourceDirectory,
+        $iconPath, $jpackageOutputPath, $setupPath)) {
     Remove-BuildArtifact -Path $artifact
 }
 New-Item -ItemType Directory -Path $packageInputDirectory -Force | Out-Null
@@ -205,6 +210,38 @@ try {
 $wixBinDirectory = Get-WixBinDirectory -ConfiguredHome $WixHome
 $env:PATH = $wixBinDirectory + [System.IO.Path]::PathSeparator + $env:PATH
 
+# В WiX-шаблоне jpackage равные версии попадают в ветку запрета понижения.
+# Настраиваем диапазоны: тот же номер считается переустановкой, версия ниже — апгрейдом,
+# а более новая установленная версия по-прежнему защищена от замены старой.
+$jpackageModule = Join-Path $JdkHome 'jmods\jdk.jpackage.jmod'
+if (-not (Test-Path -LiteralPath $jpackageModule -PathType Leaf)) {
+    throw "The jpackage module was not found: $jpackageModule"
+}
+& $jmodExe 'extract' '--dir' $jpackageSourceDirectory $jpackageModule
+if ($LASTEXITCODE -ne 0) {
+    throw 'Failed to read the Windows installer template from the JDK.'
+}
+
+$sourceResourceDirectory = Join-Path $jpackageSourceDirectory 'classes\jdk\jpackage\internal\resources'
+$mainWixTemplate = Join-Path $sourceResourceDirectory 'main.wxs'
+$overridesTemplate = Join-Path $sourceResourceDirectory 'overrides.wxi'
+foreach ($templatePath in @($mainWixTemplate, $overridesTemplate)) {
+    if (-not (Test-Path -LiteralPath $templatePath -PathType Leaf)) {
+        throw "The jpackage WiX template was not found: $templatePath"
+    }
+}
+New-Item -ItemType Directory -Path $jpackageResourceDirectory -Force | Out-Null
+Copy-Item -LiteralPath $overridesTemplate -Destination $jpackageResourceDirectory -Force
+$mainWix = Get-Content -LiteralPath $mainWixTemplate -Raw
+$upgradeBoundary = 'IncludeMaximum="$(var.JpUpgradeVersionOnlyDetectUpgrade)" />'
+$downgradeBoundary = 'IncludeMinimum="$(var.JpUpgradeVersionOnlyDetectDowngrade)" />'
+if (-not $mainWix.Contains($upgradeBoundary) -or -not $mainWix.Contains($downgradeBoundary)) {
+    throw 'The jpackage WiX template has an unexpected upgrade rule format.'
+}
+$mainWix = $mainWix.Replace($upgradeBoundary, 'IncludeMaximum="yes" />')
+$mainWix = $mainWix.Replace($downgradeBoundary, 'IncludeMinimum="no" />')
+Set-Content -LiteralPath (Join-Path $jpackageResourceDirectory 'main.wxs') -Value $mainWix -Encoding UTF8
+
 $jpackageArguments = @(
     '--type', 'exe',
     '--name', 'Galaxy Shooter',
@@ -212,6 +249,7 @@ $jpackageArguments = @(
     '--main-jar', $mainJarName,
     '--main-class', 'com.mrtgames.lwjgl3.Lwjgl3Launcher',
     '--dest', $distributionDirectory,
+    '--resource-dir', $jpackageResourceDirectory,
     '--app-version', $version,
     '--vendor', 'MRT Games',
     '--description', 'Arcade space shooter Galaxy Shooter',

@@ -235,6 +235,8 @@ public final class GameSimulation {
                 double radii = (double) pr + er;
                 double distanceSquared = dx * dx + dy * dy;
                 if (!(distanceSquared < radii * radii)) continue;
+                // Без патронов таран позволяет нанести врагу обычный урон; броня/жизнь игрока тратятся обычно.
+                if (GamePanel.isHardcoreRun() && GamePanel.player.getAmmo() == 0) e.hit();
                 GamePanel.player.takeDamage();
                 GamePanel.a_hit.sound();
                 GamePanel.a_hit.setVolume();

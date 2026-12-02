@@ -5,13 +5,18 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Stroke;
+import java.util.concurrent.ThreadLocalRandom;
 
-/** Бонус, падающий с уничтоженного врага; его тип определяет эффект и внешний вид. */
+/** Плавающий бонус; его тип определяет эффект и внешний вид, а три попадания уничтожают его. */
 public class PowerUp {
     public static final int TYPE_AMMO = 9;
     public static final int TYPE_ARMOR = 10;
     private static final int TOKEN_RADIUS = 9;
     private static final int GLOW_RADIUS = 13;
+    private static final double FLOAT_MARGIN = GLOW_RADIUS + 3.0;
+    private static final double FLOAT_AMPLITUDE_X = 2.2;
+    private static final double FLOAT_AMPLITUDE_Y = 3.0;
+    private static final double FLOAT_PHASE_STEP = 0.045;
     private static final int[] TOKEN_OFFSET_X = {0, 6, 9, 6, 0, -6, -9, -6};
     private static final int[] TOKEN_OFFSET_Y = {-9, -6, 0, 6, 9, 6, 0, -6};
     private static final int[] HEART_OFFSET_X = {0, -5, -5, -3, 0, 3, 5, 5};
@@ -26,14 +31,23 @@ public class PowerUp {
             BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     private static final BasicStroke ICON_STROKE = new BasicStroke(1.5f,
             BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+    private static final BasicStroke HIT_FLASH_STROKE = new BasicStroke(1.7f);
     private static final Color TOKEN_FILL = new Color(4, 17, 38, 238);
     private static final Color ICON_COLOR = new Color(236, 248, 255);
     private static final Color ICON_GLOW = new Color(176, 230, 255, 115);
+    private static final Color HIT_FLASH_COLOR = new Color(255, 255, 255, 220);
+    private static final Color ACTIVE_HIT_PIP = new Color(232, 247, 255, 245);
+    private static final Color SPENT_HIT_PIP = new Color(61, 79, 101, 225);
 
     private double x;
     private double y;
+    private final double anchorX;
+    private final double anchorY;
+    private double floatPhase;
     private int r;
     private int type;
+    private int hitsTaken;
+    private int hitFlashSteps;
     private Color color;
     private Color outerGlowColor;
     private Color innerGlowColor;
@@ -42,17 +56,20 @@ public class PowerUp {
     private final int[] tokenY = new int[TOKEN_OFFSET_Y.length];
     private final int[] iconX = new int[8];
     private final int[] iconY = new int[8];
-    /** Флаг влияет на скорость падения: при true бонус опускается на 3 пикселя за шаг вместо 2. */
-    private boolean slow;
     private boolean collected;
+    private boolean destroyed;
 
     public PowerUp(int type, double x, double y) {
         if (type < 1 || type > TYPE_ARMOR) {
             throw new IllegalArgumentException("Неизвестный тип бонуса: " + type);
         }
         this.type = type;
-        this.x = x;
-        this.y = y;
+        // Даже если враг был уничтожен у края, бонус остаётся видимым и доступным на поле.
+        this.anchorX = clamp(x, FLOAT_MARGIN, GamePanel.WIDTH - FLOAT_MARGIN);
+        this.anchorY = clamp(y, FLOAT_MARGIN, GamePanel.HEIGHT - FLOAT_MARGIN);
+        this.x = this.anchorX;
+        this.y = this.anchorY;
+        this.floatPhase = ThreadLocalRandom.current().nextDouble(Math.PI * 2.0);
         // Коды типов используются в GameSimulation при подборе бонуса.
         // 1 — жизнь, 2 — сила оружия, 3 — двойная сила, 4 — замедление,
         // 5 — очки, 6 — двойной урон, 7 — скорость, 8 — тройной урон,
@@ -117,6 +134,11 @@ public class PowerUp {
         return this.r;
     }
 
+    /** Радиус видимого жетона, по которому должна попадать пуля. */
+    public double getBulletHitRadius() {
+        return TOKEN_RADIUS;
+    }
+
     public int getType() {
         return this.type;
     }
@@ -135,14 +157,34 @@ public class PowerUp {
         return this.collected;
     }
 
-    public void setSlow(boolean b) {
-        this.slow = b;
+    /** Учитывает попадание одной пули и возвращает true, если это был третий удар. */
+    public boolean hitByBullet() {
+        if (this.collected || this.destroyed) return false;
+        this.hitsTaken++;
+        this.hitFlashSteps = 7;
+        if (this.hitsTaken >= 3) {
+            this.destroyed = true;
+            return true;
+        }
+        return false;
     }
 
-    /** Опускает бонус вниз и возвращает true, когда он покидает экран. */
-    public boolean update() {
-        this.y += this.slow ? 3.0 : 2.0;
-        return this.y > (double)(GamePanel.HEIGHT + this.r);
+    public boolean isDestroyed() {
+        return this.destroyed;
+    }
+
+    /** Сообщает симуляции, что бонус собран или уничтожен и его можно удалить. */
+    public boolean shouldRemove() {
+        return this.collected || this.destroyed;
+    }
+
+    /** Покачивает бонус вокруг точки появления, не унося его через игровое поле. */
+    public void update() {
+        if (this.collected || this.destroyed) return;
+        this.floatPhase += FLOAT_PHASE_STEP;
+        this.x = this.anchorX + Math.cos(this.floatPhase * 0.72) * FLOAT_AMPLITUDE_X;
+        this.y = this.anchorY + Math.sin(this.floatPhase) * FLOAT_AMPLITUDE_Y;
+        if (this.hitFlashSteps > 0) this.hitFlashSteps--;
     }
 
     /** Рисует бонус как светящийся модуль с отдельным символом его эффекта. */
@@ -157,6 +199,12 @@ public class PowerUp {
         g.setColor(this.innerGlowColor);
         g.fillOval(centerX - TOKEN_RADIUS - 2, centerY - TOKEN_RADIUS - 2,
                 (TOKEN_RADIUS + 2) * 2, (TOKEN_RADIUS + 2) * 2);
+        if (this.hitFlashSteps > 0) {
+            g.setStroke(HIT_FLASH_STROKE);
+            g.setColor(HIT_FLASH_COLOR);
+            g.drawOval(centerX - GLOW_RADIUS - 1, centerY - GLOW_RADIUS - 1,
+                    (GLOW_RADIUS + 1) * 2, (GLOW_RADIUS + 1) * 2);
+        }
 
         for (int point = 0; point < TOKEN_OFFSET_X.length; point++) {
             this.tokenX[point] = centerX + TOKEN_OFFSET_X[point];
@@ -172,8 +220,17 @@ public class PowerUp {
 
         g.setStroke(ICON_STROKE);
         drawIcon(g, centerX, centerY);
+        if (this.hitsTaken > 0) drawHitPips(g, centerX, centerY);
         g.setColor(oldColor);
         g.setStroke(oldStroke);
+    }
+
+    /** После первого попадания показывает три метки прочности, гаснущие от каждого выстрела. */
+    private void drawHitPips(Graphics2D g, int centerX, int centerY) {
+        for (int pip = 0; pip < 3; pip++) {
+            g.setColor(pip < 3 - this.hitsTaken ? ACTIVE_HIT_PIP : SPENT_HIT_PIP);
+            g.fillRoundRect(centerX - 4 + pip * 4, centerY + 10, 3, 2, 1, 1);
+        }
     }
 
     /** Рисует легко различимый символ: сердце, оружие, скорость, броню и другие эффекты. */
@@ -250,5 +307,9 @@ public class PowerUp {
     /** Создаёт альфа-цвет для ореола, сохраняя исходный цвет бонуса для текста и эффектов. */
     private static Color withAlpha(Color source, int alpha) {
         return new Color(source.getRed(), source.getGreen(), source.getBlue(), alpha);
+    }
+
+    private static double clamp(double value, double minimum, double maximum) {
+        return Math.max(minimum, Math.min(maximum, value));
     }
 }

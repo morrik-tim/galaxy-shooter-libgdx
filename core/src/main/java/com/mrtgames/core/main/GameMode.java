@@ -1,7 +1,8 @@
 package com.mrtgames.core.main;
 
-/** Режим забега и его ограничения на боезапас и броню. */
+/** Сложность забега, схема управления и ограничения на боезапас и броню. */
 public enum GameMode {
+    EASY("EASY", -1, 0, 0, 0, 0),
     NORMAL("NORMAL", -1, 0, 0, 0, 0),
     HARDCORE("HARDCORE", 160, 1, 240, 40, 3);
 
@@ -50,8 +51,12 @@ public enum GameMode {
         return this == HARDCORE;
     }
 
-    /** Переключает выбор между обычным и хардкорным режимами. */
+    /** Переключает сложность по кругу: обычный режим, хардкор, лёгкий режим. */
     public GameMode next() {
-        return this == NORMAL ? HARDCORE : NORMAL;
+        return switch (this) {
+            case NORMAL -> HARDCORE;
+            case HARDCORE -> EASY;
+            case EASY -> NORMAL;
+        };
     }
 }

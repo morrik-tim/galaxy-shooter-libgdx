@@ -80,11 +80,20 @@ public class MainMenu {
         GameMode selectedMode = GamePanel.getSelectedMode();
         UiTheme.drawButton(g, "MODE: " + selectedMode.getDisplayName(), centerX, MODE_CENTER_Y,
                 MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT, modeHovered, false);
-        String modeDescription = selectedMode == GameMode.HARDCORE
-                ? "160 AMMO  ·  1 ARMOR"
-                : "UNLIMITED AMMO";
+        String modeDescription;
+        Color modeDescriptionColor;
+        if (selectedMode == GameMode.EASY) {
+            modeDescription = "CLASSIC WASD  ·  INERTIA";
+            modeDescriptionColor = UiTheme.CYAN;
+        } else if (selectedMode == GameMode.HARDCORE) {
+            modeDescription = "160 AMMO  ·  1 ARMOR";
+            modeDescriptionColor = UiTheme.GOLD;
+        } else {
+            modeDescription = "ROTATE  ·  THRUST  ·  BRAKE  ·  UNLIMITED AMMO";
+            modeDescriptionColor = UiTheme.MUTED;
+        }
         UiTheme.drawCenteredText(g, modeDescription, centerX, MODE_DESCRIPTION_Y, UiTheme.SMALL_FONT,
-                selectedMode == GameMode.HARDCORE ? UiTheme.GOLD : UiTheme.MUTED);
+                modeDescriptionColor);
         ProgressSave.Checkpoint checkpoint = GamePanel.getSavedProgress();
         if (checkpoint == null) {
             UiTheme.drawButton(g, "START GAME", centerX, 342, BUTTON_WIDTH, BUTTON_HEIGHT,
@@ -102,7 +111,10 @@ public class MainMenu {
             UiTheme.drawButton(g, "EXIT", centerX, SAVED_EXIT_BUTTON_Y,
                     BUTTON_WIDTH, SAVED_BUTTON_HEIGHT, exitHovered, false);
         }
-        UiTheme.drawCenteredText(g, "WASD / ARROWS   ·   SPACE TO FIRE", centerX, 512,
+        String controls = selectedMode == GameMode.EASY
+                ? "WASD MOVE   ·   SHIFT BOOST   ·   SPACE FIRE"
+                : "W THRUST   ·   A/D TURN   ·   S BRAKE   ·   SPACE FIRE";
+        UiTheme.drawCenteredText(g, controls, centerX, 512,
                 UiTheme.SMALL_FONT, UiTheme.MUTED);
         UiTheme.drawCenteredText(g, "DEVELOPED BY MARAT", centerX, GamePanel.HEIGHT - 43,
                 UiTheme.SMALL_FONT, new Color(205, 220, 237));

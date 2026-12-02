@@ -28,7 +28,7 @@ public final class GameRenderer {
     private static final Color HUD_BAND_SEPARATOR = new Color(92, 175, 215, 72);
     private static final BasicStroke HUD_PANEL_STROKE = new BasicStroke(1.0f);
     private static final Color[] WAVE_COLORS = createWaveColors();
-    private static final java.awt.Font AMMO_FONT = UiTheme.VALUE_FONT.deriveFont(18f);
+    private static final java.awt.Font AMMO_FONT = UiTheme.VALUE_FONT.deriveFont(16f);
     private static final int PAUSE_BUTTON_WIDTH = 32;
     private static final int PAUSE_BUTTON_HEIGHT = 32;
     private static final int STARFIELD_IMAGE_WIDTH = 400;
@@ -197,21 +197,12 @@ public final class GameRenderer {
                         : GamePanel.player.getPower() / (double) GamePanel.player.getRequiredPower();
         UiTheme.drawProgressBar(g, 20, 57, 128, 9, powerupProgress, UiTheme.CYAN);
 
-        if (hardcore) {
-            UiTheme.drawCenteredText(g, "SCORE", rightPanelX, 16, UiTheme.LABEL_FONT, UiTheme.MUTED);
-            UiTheme.drawCenteredText(g, Integer.toString(GamePanel.player.getScore()), rightPanelX, 39,
-                    UiTheme.VALUE_FONT, UiTheme.TEXT);
-            UiTheme.drawCenteredText(g, "AMMO", rightPanelX - 28, 57, UiTheme.LABEL_FONT, UiTheme.MUTED);
-            UiTheme.drawCenteredText(g, Integer.toString(GamePanel.player.getAmmo()), rightPanelX + 28, 66,
-                    AMMO_FONT, UiTheme.CYAN);
-        } else {
-            UiTheme.drawCenteredText(g, "SCORE", rightPanelX, 25, UiTheme.LABEL_FONT, UiTheme.MUTED);
-            UiTheme.drawCenteredText(g, Integer.toString(GamePanel.player.getScore()), rightPanelX, 56,
-                    UiTheme.VALUE_FONT, UiTheme.TEXT);
-        }
+        UiTheme.drawCenteredText(g, "SCORE", rightPanelX, 25, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, Integer.toString(GamePanel.player.getScore()), rightPanelX, 56,
+                UiTheme.VALUE_FONT, UiTheme.TEXT);
         int bottomCenterY = GamePanel.HUD_TOP_HEIGHT + GamePanel.HEIGHT + GamePanel.HUD_BOTTOM_HEIGHT / 2;
         drawHudPanel(g, GamePanel.WIDTH / 2, bottomCenterY, GamePanel.WIDTH - 16, 40);
-        if (hardcore) drawArmor(g, bottomCenterY);
+        if (hardcore) drawBottomResources(g, bottomCenterY);
 
         boolean slowActive = simulation.isSlowDownActive();
         boolean dashActive = simulation.isShiftActive();
@@ -254,12 +245,25 @@ public final class GameRenderer {
         g.setColor(oldColor);
     }
 
-    /** Показывает запас брони слева в нижней панели только в хардкорном режиме. */
-    private static void drawArmor(Graphics2D g, int bottomCenterY) {
-        UiTheme.drawCenteredText(g, "ARMOR", 31, bottomCenterY + 5, UiTheme.LABEL_FONT, UiTheme.MUTED);
+    /** Симметрично размещает запас патронов слева и броню справа в нижней панели. */
+    private static void drawBottomResources(Graphics2D g, int centerY) {
+        int leftCenterX = 80;
+        int rightCenterX = GamePanel.WIDTH - leftCenterX;
+        UiTheme.drawCenteredText(g, "AMMO", leftCenterX, centerY - 6,
+                UiTheme.LABEL_FONT, UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, Integer.toString(GamePanel.player.getAmmo()), leftCenterX,
+                centerY + 13, AMMO_FONT, UiTheme.CYAN);
+        UiTheme.drawCenteredText(g, "ARMOR", rightCenterX, centerY - 6,
+                UiTheme.LABEL_FONT, UiTheme.MUTED);
+        int segmentWidth = 8;
+        int segmentGap = 4;
+        int totalWidth = GameMode.HARDCORE.getMaxArmor() * segmentWidth
+                + (GameMode.HARDCORE.getMaxArmor() - 1) * segmentGap;
+        int startX = rightCenterX - totalWidth / 2;
         for (int armor = 0; armor < GameMode.HARDCORE.getMaxArmor(); armor++) {
             g.setColor(armor < GamePanel.player.getArmor() ? UiTheme.GOLD : EMPTY_ARMOR_COLOR);
-            g.fillRoundRect(57 + armor * 13, bottomCenterY - 6, 9, 12, 3, 3);
+            g.fillRoundRect(startX + armor * (segmentWidth + segmentGap), centerY + 7,
+                    segmentWidth, 8, 3, 3);
         }
     }
 

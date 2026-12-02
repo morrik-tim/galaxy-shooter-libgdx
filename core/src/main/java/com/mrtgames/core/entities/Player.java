@@ -2,8 +2,10 @@ package com.mrtgames.core.entities;
 
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.main.GameMode;
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Image;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import javax.imageio.ImageIO;
@@ -13,12 +15,24 @@ public class Player {
     /** Размер спрайта на игровом поле; сами PNG-файлы имеют повышенное разрешение. */
     private static final int SPRITE_WIDTH = 23;
     private static final int SPRITE_HEIGHT = 22;
-    private static final int SPRITE_OFFSET_X = SPRITE_WIDTH / 2;
-    private static final int SPRITE_OFFSET_Y = 8;
-    private static final int SPRITE_RIGHT_EXTENT = SPRITE_WIDTH - SPRITE_OFFSET_X;
-    private static final int SPRITE_BOTTOM_EXTENT = SPRITE_HEIGHT - SPRITE_OFFSET_Y;
+    /** Сохраняет прежнее положение изображения относительно координаты столкновения. */
+    private static final double SPRITE_CENTER_OFFSET_Y = 3.0;
+    /** Запас по краям учитывает разворот спрайта и его небольшую тряску при попадании. */
+    private static final int MOVEMENT_MARGIN = 20;
     public static final int MAX_POWER_LEVEL = 5;
     private static final int MAX_SPEED = 6;
+    /** Скорость задаётся в пикселях в секунду; симуляция делает 60 шагов в секунду. */
+    private static final double FIXED_STEP_SECONDS = 1.0 / GamePanel.UPDATE_RATE;
+    private static final double BASE_MAX_VELOCITY = 220.0;
+    private static final double SPEED_UPGRADE_BONUS = 20.0;
+    private static final double THRUST_ACCELERATION = 260.0;
+    /** Мягкое торможение гасит скорость 220 px/s примерно за 1,2 секунды. */
+    private static final double BRAKE_ACCELERATION = 180.0;
+    private static final double BOOST_MULTIPLIER = 1.6;
+    private static final double TURN_ACCELERATION = 420.0;
+    private static final double MAX_TURN_RATE = 120.0;
+    /** После отпускания A/D вращение затухает достаточно быстро для точного прицеливания. */
+    private static final double TURN_DAMPING_PER_STEP = Math.pow(0.001, FIXED_STEP_SECONDS);
     private static final int[] DEFAULT_REQUIRED_POWER = {1, 2, 3, 4, 5, 6};
     /** Красный спрайт и тряска длятся столько же, сколько защита после попадания: 1,3 секунды. */
     private static final long DAMAGE_FEEDBACK_DURATION_NANOS = 1_300_000_000L;
@@ -34,14 +48,17 @@ public class Player {
             {270.0, 275.0, 265.0}, {270.0, 280.0, 275.0, 265.0, 260.0}
     };
 
-    /** Координаты и размеры корабля; dx/dy хранят направление на текущий шаг обновления. */
-    private int x;
-    private int y;
+    /** Положение, скорость и курс корабля; без тяги скорость сохраняется как в космосе. */
+    private double x;
+    private double y;
+    private double velocityX;
+    private double velocityY;
+    private double headingDegrees;
+    private double turnVelocity;
+    private double flamePhase;
     private int r = 4;
-    private int dx = 0;
-    private int dy = 0;
     private int speed = 3;
-    /** Флаги удержания клавиш, которые читаются и сбрасываются в update(). */
+    /** A/D поворачивают, W включает основной двигатель, S тормозит текущий дрейф. */
     private boolean left;
     private boolean right;
     private boolean up;
@@ -77,11 +94,11 @@ public class Player {
     }
 
     public int getX() {
-        return this.x;
+        return (int) Math.round(this.x);
     }
 
     public int getY() {
-        return this.y;
+        return (int) Math.round(this.y);
     }
 
     public int getR() {
@@ -98,12 +115,14 @@ public class Player {
 
     public int setX() {
         this.x = GamePanel.WIDTH / 2;
-        return this.x;
+        this.velocityX = 0.0;
+        return (int) Math.round(this.x);
     }
 
     public int setY() {
         this.y = GamePanel.HEIGHT / 2 + 200;
-        return this.y;
+        this.velocityY = 0.0;
+        return (int) Math.round(this.y);
     }
 
     public int getScore() {
@@ -219,18 +238,22 @@ public class Player {
         return this.recoveryTimer;
     }
 
+    /** A поворачивает корабль в NORMAL/HARDCORE и задаёт левую тягу в EASY. */
     public void setLeft(boolean b) {
         this.left = b;
     }
 
+    /** D поворачивает корабль в NORMAL/HARDCORE и задаёт правую тягу в EASY. */
     public void setRight(boolean b) {
         this.right = b;
     }
 
+    /** Включает тягу вперёд вдоль текущего курса (клавиша W). */
     public void setUp(boolean b) {
         this.up = b;
     }
 
+    /** S тормозит дрейф в NORMAL/HARDCORE и задаёт движение вниз в EASY. */
     public void setDown(boolean b) {
         this.down = b;
     }
@@ -299,8 +322,11 @@ public class Player {
     public void resetForNewRun(GameMode mode) {
         this.x = GamePanel.WIDTH / 2;
         this.y = GamePanel.HEIGHT / 2 + 200;
-        this.dx = 0;
-        this.dy = 0;
+        this.velocityX = 0.0;
+        this.velocityY = 0.0;
+        this.headingDegrees = 0.0;
+        this.turnVelocity = 0.0;
+        this.flamePhase = 0.0;
         this.speed = 3;
         this.left = false;
         this.right = false;
@@ -347,42 +373,14 @@ public class Player {
         return this.powerLevel >= MAX_POWER_LEVEL;
     }
 
-    /** Применяет нажатые направления, ограничивает корабль полем и выполняет выстрел по таймеру. */
+    /** Обновляет движение и стрельбу; этот метод вызывается фиксированным шагом симуляции. */
     public void update() {
         long elapsed;
-        if (this.left) {
-            this.dx = -this.speed;
-        }
-        if (this.right) {
-            this.dx = this.speed;
-        }
-        if (this.up) {
-            this.dy = -this.speed;
-        }
-        if (this.down) {
-            this.dy = this.speed;
-        }
-        if (this.shifting) {
-            this.x += this.dx * 2;
-            this.y += this.dy * 2;
-        } else {
-            this.x += this.dx;
-            this.y += this.dy;
-        }
-        if (this.x < SPRITE_OFFSET_X) {
-            this.x = SPRITE_OFFSET_X;
-        }
-        if (this.y < SPRITE_OFFSET_Y) {
-            this.y = SPRITE_OFFSET_Y;
-        }
-        if (this.x > GamePanel.WIDTH - SPRITE_RIGHT_EXTENT) {
-            this.x = GamePanel.WIDTH - SPRITE_RIGHT_EXTENT;
-        }
-        if (this.y > GamePanel.HEIGHT - SPRITE_BOTTOM_EXTENT) {
-            this.y = GamePanel.HEIGHT - SPRITE_BOTTOM_EXTENT;
-        }
-        this.dx = 0;
-        this.dy = 0;
+        this.updateRotation();
+        this.updateVelocity();
+        this.updatePosition();
+        this.flamePhase += 0.47;
+
         if (this.firing && (elapsed = (System.nanoTime() - this.firingTimer) / 1000000L) > this.firingDelay
                 && (!this.gameMode.hasLimitedAmmo() || this.ammo > 0)) {
             this.firingTimer = System.nanoTime();
@@ -391,9 +389,19 @@ public class Player {
             if (this.gameMode.hasLimitedAmmo()) {
                 projectileCount = Math.min(projectileCount, this.ammo);
             }
+            double headingRadians = Math.toRadians(this.headingDegrees);
+            double spreadX = Math.cos(headingRadians);
+            double spreadY = Math.sin(headingRadians);
+            double forwardX = Math.sin(headingRadians);
+            double forwardY = -Math.cos(headingRadians);
             for (int projectile = 0; projectile < projectileCount; projectile++) {
-                GamePanel.bullets.add(new Bullet(SHOT_ANGLES[patternIndex][projectile],
-                        this.x + SHOT_OFFSETS[patternIndex][projectile], this.y));
+                double sideOffset = SHOT_OFFSETS[patternIndex][projectile];
+                int spawnX = (int) Math.round(this.x + forwardX * (SPRITE_HEIGHT / 2.0)
+                        + spreadX * sideOffset);
+                int spawnY = (int) Math.round(this.y + SPRITE_CENTER_OFFSET_Y
+                        + forwardY * (SPRITE_HEIGHT / 2.0) + spreadY * sideOffset);
+                GamePanel.bullets.add(new Bullet(SHOT_ANGLES[patternIndex][projectile] + this.headingDegrees,
+                        spawnX, spawnY));
             }
             if (this.gameMode.hasLimitedAmmo()) this.ammo -= projectileCount;
             if (this.powerLevel == 3) this.firingDelay = 180L;
@@ -406,7 +414,97 @@ public class Player {
         }
     }
 
-    /** Рисует корабль; во время временной защиты показывает мигающее изображение. */
+    /** Применяет выбранную схему управления, сохраняя инерцию во всех режимах. */
+    private void updateVelocity() {
+        double boost = this.shifting ? BOOST_MULTIPLIER : 1.0;
+        if (this.gameMode == GameMode.EASY) {
+            this.updateEasyVelocity(boost);
+            return;
+        }
+        if (this.down) {
+            double currentSpeed = Math.hypot(this.velocityX, this.velocityY);
+            if (currentSpeed > 0.0) {
+                double reducedSpeed = Math.max(0.0, currentSpeed - BRAKE_ACCELERATION * FIXED_STEP_SECONDS);
+                double scale = reducedSpeed / currentSpeed;
+                this.velocityX *= scale;
+                this.velocityY *= scale;
+            }
+            return;
+        }
+        if (!this.up) return;
+
+        double headingRadians = Math.toRadians(this.headingDegrees);
+        this.velocityX += Math.sin(headingRadians) * THRUST_ACCELERATION * boost * FIXED_STEP_SECONDS;
+        this.velocityY -= Math.cos(headingRadians) * THRUST_ACCELERATION * boost * FIXED_STEP_SECONDS;
+        double maxVelocity = (BASE_MAX_VELOCITY + (this.speed - 3) * SPEED_UPGRADE_BONUS) * boost;
+        double currentSpeed = Math.hypot(this.velocityX, this.velocityY);
+        if (currentSpeed > maxVelocity) {
+            double scale = maxVelocity / currentSpeed;
+            this.velocityX *= scale;
+            this.velocityY *= scale;
+        }
+    }
+
+    /** В лёгком режиме WASD создают тягу по экранным осям, а диагональ нормализуется. */
+    private void updateEasyVelocity(double boost) {
+        int horizontalInput = (this.right ? 1 : 0) - (this.left ? 1 : 0);
+        int verticalInput = (this.down ? 1 : 0) - (this.up ? 1 : 0);
+        if (horizontalInput == 0 && verticalInput == 0) return;
+
+        double inputLength = Math.hypot(horizontalInput, verticalInput);
+        double acceleration = THRUST_ACCELERATION * boost * FIXED_STEP_SECONDS / inputLength;
+        this.velocityX += horizontalInput * acceleration;
+        this.velocityY += verticalInput * acceleration;
+
+        double maxVelocity = (BASE_MAX_VELOCITY + (this.speed - 3) * SPEED_UPGRADE_BONUS) * boost;
+        double currentSpeed = Math.hypot(this.velocityX, this.velocityY);
+        if (currentSpeed > maxVelocity) {
+            double scale = maxVelocity / currentSpeed;
+            this.velocityX *= scale;
+            this.velocityY *= scale;
+        }
+    }
+
+    /** Разгоняет вращение на A/D и сохраняет короткую инерцию поворота после отпускания. */
+    private void updateRotation() {
+        if (this.gameMode == GameMode.EASY) {
+            this.headingDegrees = 0.0;
+            this.turnVelocity = 0.0;
+            return;
+        }
+        int turnDirection = (this.right ? 1 : 0) - (this.left ? 1 : 0);
+        if (turnDirection == 0) {
+            this.turnVelocity *= TURN_DAMPING_PER_STEP;
+            if (Math.abs(this.turnVelocity) < 0.5) this.turnVelocity = 0.0;
+        } else {
+            this.turnVelocity += turnDirection * TURN_ACCELERATION * FIXED_STEP_SECONDS;
+            this.turnVelocity = Math.max(-MAX_TURN_RATE, Math.min(MAX_TURN_RATE, this.turnVelocity));
+        }
+        this.headingDegrees = (this.headingDegrees + this.turnVelocity * FIXED_STEP_SECONDS) % 360.0;
+        if (this.headingDegrees < 0.0) this.headingDegrees += 360.0;
+    }
+
+    /** Перемещает корабль по накопленной скорости и останавливает его у границы поля. */
+    private void updatePosition() {
+        this.x += this.velocityX * FIXED_STEP_SECONDS;
+        this.y += this.velocityY * FIXED_STEP_SECONDS;
+        if (this.x < MOVEMENT_MARGIN) {
+            this.x = MOVEMENT_MARGIN;
+            if (this.velocityX < 0.0) this.velocityX = 0.0;
+        } else if (this.x > GamePanel.WIDTH - MOVEMENT_MARGIN) {
+            this.x = GamePanel.WIDTH - MOVEMENT_MARGIN;
+            if (this.velocityX > 0.0) this.velocityX = 0.0;
+        }
+        if (this.y < MOVEMENT_MARGIN) {
+            this.y = MOVEMENT_MARGIN;
+            if (this.velocityY < 0.0) this.velocityY = 0.0;
+        } else if (this.y > GamePanel.HEIGHT - MOVEMENT_MARGIN) {
+            this.y = GamePanel.HEIGHT - MOVEMENT_MARGIN;
+            if (this.velocityY > 0.0) this.velocityY = 0.0;
+        }
+    }
+
+    /** Рисует двигатели позади повёрнутого корабля и мигающий спрайт защиты при попадании. */
     public void draw(Graphics2D g) {
         int shakeX = 0;
         int shakeY = 0;
@@ -417,20 +515,107 @@ public class Player {
             shakeY = (int) Math.round(Math.cos(phase * 1.3) * DAMAGE_SHAKE_Y_AMPLITUDE);
         }
 
-        int drawX = Math.max(0, Math.min(GamePanel.WIDTH - SPRITE_WIDTH,
-                this.x - SPRITE_OFFSET_X + shakeX));
-        int drawY = Math.max(0, Math.min(GamePanel.HEIGHT - SPRITE_HEIGHT,
-                this.y - SPRITE_OFFSET_Y + shakeY));
+        double drawCenterX = this.x + shakeX;
+        double drawCenterY = this.y + SPRITE_CENTER_OFFSET_Y + shakeY;
+        if (this.up && !this.down) this.drawMainEngineFlame(g, drawCenterX, drawCenterY);
+        if (this.gameMode == GameMode.EASY && this.down && !this.up) {
+            this.drawReversePuffs(g, drawCenterX, drawCenterY);
+        }
+        if (this.left != this.right) {
+            // При A/D включается боковое корректирующее сопло на противоположной стороне.
+            this.drawRotationPuffs(g, drawCenterX, drawCenterY, this.left ? 1 : -1);
+        }
+
+        Graphics2D shipGraphics = (Graphics2D) g.create();
+        shipGraphics.translate(drawCenterX, drawCenterY);
+        shipGraphics.rotate(Math.toRadians(this.headingDegrees));
+        int spriteX = -SPRITE_WIDTH / 2;
+        int spriteY = -SPRITE_HEIGHT / 2;
         if (this.recovering) {
             if (this.imgI != null) {
                 // Масштаб сохраняет игровой размер 23×22, несмотря на более крупный исходный PNG.
-                g.drawImage((Image)this.imgI, drawX, drawY, SPRITE_WIDTH, SPRITE_HEIGHT, null);
+                shipGraphics.drawImage((Image) this.imgI, spriteX, spriteY,
+                        SPRITE_WIDTH, SPRITE_HEIGHT, null);
             }
         } else {
             if (this.img != null) {
-                g.drawImage((Image)this.img, drawX, drawY, SPRITE_WIDTH, SPRITE_HEIGHT, null);
+                shipGraphics.drawImage((Image) this.img, spriteX, spriteY,
+                        SPRITE_WIDTH, SPRITE_HEIGHT, null);
             }
         }
+        shipGraphics.dispose();
+    }
+
+    /** Рисует короткое красно-оранжевое пламя основного двигателя при нажатом W. */
+    private void drawMainEngineFlame(Graphics2D g, double centerX, double centerY) {
+        double pulse = 0.5 + 0.5 * Math.sin(this.flamePhase);
+        float outerLength = (float) (7.0 + pulse * 4.0);
+        Graphics2D flameGraphics = (Graphics2D) g.create();
+        flameGraphics.translate(centerX, centerY);
+        flameGraphics.rotate(Math.toRadians(this.headingDegrees));
+        drawFlameShape(flameGraphics, 10.0f, outerLength, 4.2f,
+                new Color(235, 43, 30, 210));
+        drawFlameShape(flameGraphics, 10.0f, outerLength * 0.72f, 2.8f,
+                new Color(255, 112, 23, 235));
+        drawFlameShape(flameGraphics, 10.0f, outerLength * 0.43f, 1.3f,
+                new Color(255, 220, 110, 245));
+        flameGraphics.dispose();
+    }
+
+    /** Строит узкое пламя локально за соплом, чтобы оно поворачивалось вместе с корпусом. */
+    private static void drawFlameShape(Graphics2D g, float startY, float length,
+            float width, Color color) {
+        Path2D.Float flame = new Path2D.Float();
+        flame.moveTo(-width * 0.5f, startY);
+        flame.curveTo(-width * 0.7f, startY + length * 0.35f,
+                -width * 0.35f, startY + length * 0.8f, 0.0f, startY + length);
+        flame.curveTo(width * 0.35f, startY + length * 0.8f,
+                width * 0.7f, startY + length * 0.35f, width * 0.5f, startY);
+        flame.closePath();
+        g.setColor(color);
+        g.fill(flame);
+    }
+
+    /** Показывает мягкие бело-голубые пшики маневрового сопла при повороте A/D. */
+    private void drawRotationPuffs(Graphics2D g, double centerX, double centerY, int side) {
+        double pulse = 0.5 + 0.5 * Math.sin(this.flamePhase * 1.7 + 0.8);
+        Graphics2D puffGraphics = (Graphics2D) g.create();
+        puffGraphics.translate(centerX, centerY);
+        puffGraphics.rotate(Math.toRadians(this.headingDegrees));
+        for (int puff = 0; puff < 4; puff++) {
+            double distance = 1.5 + puff * (1.7 + pulse * 0.5);
+            int size = 4 - puff / 2;
+            int alpha = 205 - puff * 38;
+            int puffX = (int) Math.round(side * (9.0 + distance));
+            int puffY = (int) Math.round(1.0 + distance * 0.45);
+            puffGraphics.setColor(new Color(136, 215, 255, Math.max(45, alpha / 2)));
+            puffGraphics.fillOval(puffX - size / 2 - 1, puffY - size / 2 - 1, size + 2, size + 2);
+            puffGraphics.setColor(new Color(239, 249, 255, alpha));
+            puffGraphics.fillOval(puffX - size / 2, puffY - size / 2, size, size);
+        }
+        puffGraphics.dispose();
+    }
+
+    /** Показывает короткие холодные струи у носа при движении назад в лёгком режиме. */
+    private void drawReversePuffs(Graphics2D g, double centerX, double centerY) {
+        double pulse = 0.5 + 0.5 * Math.sin(this.flamePhase * 1.4);
+        Graphics2D puffGraphics = (Graphics2D) g.create();
+        puffGraphics.translate(centerX, centerY);
+        for (int engineSide : new int[] {-1, 1}) {
+            for (int puff = 0; puff < 3; puff++) {
+                double distance = 1.5 + puff * (1.8 + pulse * 0.4);
+                int size = 4 - puff / 2;
+                int alpha = 205 - puff * 48;
+                int puffX = (int) Math.round(engineSide * (3.0 + distance * 0.35));
+                int puffY = (int) Math.round(-9.0 - distance);
+                puffGraphics.setColor(new Color(136, 215, 255, Math.max(45, alpha / 2)));
+                puffGraphics.fillOval(puffX - size / 2 - 1, puffY - size / 2 - 1,
+                        size + 2, size + 2);
+                puffGraphics.setColor(new Color(239, 249, 255, alpha));
+                puffGraphics.fillOval(puffX - size / 2, puffY - size / 2, size, size);
+            }
+        }
+        puffGraphics.dispose();
     }
 
     private static BufferedImage loadImage(String resourcePath) {

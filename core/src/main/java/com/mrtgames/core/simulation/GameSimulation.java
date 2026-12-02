@@ -50,8 +50,7 @@ public final class GameSimulation {
     private static final Predicate<Bullet> OUT_OF_BOUNDS_BULLET = Bullet::update;
     private static final Predicate<Bullet> CONSUMED_BULLET = Bullet::isConsumed;
     private static final Predicate<Enemy> DEAD_ENEMY = Enemy::isDead;
-    private static final Predicate<PowerUp> COLLECTED_POWER_UP = PowerUp::isCollected;
-    private static final Predicate<PowerUp> EXPIRED_POWER_UP = PowerUp::update;
+    private static final Predicate<PowerUp> REMOVED_POWER_UP = PowerUp::shouldRemove;
     private static final Predicate<Explosion> FINISHED_EXPLOSION = Explosion::update;
     private static final Predicate<PickupEffect> FINISHED_PICKUP_EFFECT = PickupEffect::update;
     private static final Predicate<Text> FINISHED_TEXT = Text::update;
@@ -181,6 +180,9 @@ public final class GameSimulation {
         for (i2 = 0; i2 < GamePanel.enemies.size(); ++i2) {
             GamePanel.enemies.get(i2).update();
         }
+        for (int powerUpIndex = 0; powerUpIndex < GamePanel.powerUps.size(); powerUpIndex++) {
+            GamePanel.powerUps.get(powerUpIndex).update();
+        }
         // Проверяем попадание каждого снаряда во врагов; квадрат расстояния избавляет от корня.
         block2: for (i2 = 0; i2 < GamePanel.bullets.size(); ++i2) {
             Bullet b = GamePanel.bullets.get(i2);
@@ -201,6 +203,23 @@ public final class GameSimulation {
                 b.consume();
                 GamePanel.a_hit.sound();
                 GamePanel.a_hit.setVolume();
+                continue block2;
+            }
+            for (int powerUpIndex = 0; powerUpIndex < GamePanel.powerUps.size(); powerUpIndex++) {
+                PowerUp powerUp = GamePanel.powerUps.get(powerUpIndex);
+                if (powerUp.isDestroyed() || powerUp.isCollected()) continue;
+                double dx2 = bx - powerUp.getX();
+                double dy2 = by - powerUp.getY();
+                double radii = br + powerUp.getBulletHitRadius();
+                if (dx2 * dx2 + dy2 * dy2 >= radii * radii) continue;
+                boolean destroyed = powerUp.hitByBullet();
+                b.consume();
+                GamePanel.a_hit.sound();
+                GamePanel.a_hit.setVolume();
+                if (destroyed) {
+                    GamePanel.pickupEffects.add(new PickupEffect(
+                            powerUp.getX(), powerUp.getY(), powerUp.getColor()));
+                }
                 continue block2;
             }
         }
@@ -248,10 +267,11 @@ public final class GameSimulation {
         px = GamePanel.player.getX();
         int py = GamePanel.player.getY();
         int pr = GamePanel.player.getR();
-        // Подбираем бонусы до перемещения оставшихся; собранные удалятся после прохода по списку.
+        // Проверяем подбор плавающих бонусов; собранные и уничтоженные удалятся после прохода.
         for (i = 0; i < GamePanel.powerUps.size(); ++i) {
             int j;
             PowerUp p = GamePanel.powerUps.get(i);
+            if (p.isDestroyed() || p.isCollected()) continue;
             double x = p.getX();
             double y = p.getY();
             double r = p.getR();
@@ -332,7 +352,7 @@ public final class GameSimulation {
             }
             p.markCollected();
         }
-        GamePanel.powerUps.removeIf(COLLECTED_POWER_UP);
+        GamePanel.powerUps.removeIf(REMOVED_POWER_UP);
         // Даём игроку подобрать жизнь в тот же шаг, в котором он получил смертельный удар.
         if (GamePanel.player.isDead()) {
             GamePanel.clearSavedProgress();
@@ -340,7 +360,6 @@ public final class GameSimulation {
             GamePanel.a_dead.setVolume();
             GamePanel.states = GamePanel.STATES.GAMEOVER;
         }
-        GamePanel.powerUps.removeIf(EXPIRED_POWER_UP);
         GamePanel.explosions.removeIf(FINISHED_EXPLOSION);
         GamePanel.pickupEffects.removeIf(FINISHED_PICKUP_EFFECT);
         GamePanel.texts.removeIf(FINISHED_TEXT);

@@ -115,8 +115,9 @@ public final class ProgressSave {
                 && checkpoint.power() >= 0 && checkpoint.power() <= 5
                 && checkpoint.speed() >= 3 && checkpoint.speed() <= 6
                 && checkpoint.gameMode() != null
-                && (checkpoint.gameMode() == GameMode.NORMAL
-                        ? checkpoint.ammo() == GameMode.NORMAL.getStartingAmmo() && checkpoint.armor() == 0
+                && (!checkpoint.gameMode().hasLimitedAmmo()
+                        ? checkpoint.ammo() == checkpoint.gameMode().getStartingAmmo()
+                                && checkpoint.armor() == checkpoint.gameMode().getStartingArmor()
                         : checkpoint.ammo() >= 0 && checkpoint.ammo() <= checkpoint.gameMode().getMaxAmmo()
                                 && checkpoint.armor() >= 0
                                 && checkpoint.armor() <= checkpoint.gameMode().getMaxArmor());

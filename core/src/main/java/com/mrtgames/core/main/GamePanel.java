@@ -333,6 +333,14 @@ public class GamePanel
         res = false;
         bksp = false;
         leftMouse = false;
+        if (player != null) {
+            player.setLeft(false);
+            player.setRight(false);
+            player.setUp(false);
+            player.setDown(false);
+            player.setFiring(false);
+            player.setShifting(false);
+        }
         i = false;
         l = false;
         y = false;

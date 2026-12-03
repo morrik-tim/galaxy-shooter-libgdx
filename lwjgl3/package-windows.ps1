@@ -134,7 +134,7 @@ $distributionDirectory = Join-Path $buildDirectory 'distributions'
 $jpackageSourceDirectory = Join-Path $buildDirectory 'jpackage-jmod-source'
 $jpackageResourceDirectory = Join-Path $buildDirectory 'jpackage-resource'
 $iconPath = Join-Path $buildDirectory 'galaxy-shooter.ico'
-$jpackageOutputPath = Join-Path $distributionDirectory "Galaxy Shooter-$version.exe"
+$jpackageOutputPath = Join-Path $buildDirectory "Galaxy Shooter-$version.msi"
 $setupPath = Join-Path $distributionDirectory "Galaxy-Shooter-$version-Setup.exe"
 
 foreach ($artifact in @(
@@ -150,7 +150,8 @@ Copy-Item -Path (Join-Path $installLibDirectory '*.jar') -Destination $packageIn
 # Вспомогательное окно установки использует системную .NET Framework и переживает замену Java.
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $helper = Join-Path $packageInputDirectory 'UpdateInstaller.exe'
-& $compiler /nologo /target:winexe /optimize+ /codepage:65001 "/out:$helper" (Join-Path $PSScriptRoot 'windows\UpdateInstaller.cs')
+$payloadSource = Join-Path $PSScriptRoot 'windows\MsiPayload.cs'
+& $compiler /nologo /target:winexe /optimize+ /codepage:65001 "/out:$helper" (Join-Path $PSScriptRoot 'windows\UpdateInstaller.cs') $payloadSource
 if ($LASTEXITCODE -ne 0) { throw 'Failed to build the Windows update helper.' }
 
 # В установщик входят только нативные библиотеки Windows x64 и общая desktop-библиотека LibGDX.
@@ -258,12 +259,12 @@ $mainWix = $mainWix.Replace('</Product>', $links.DocumentElement.InnerXml + '</P
 Set-Content -LiteralPath (Join-Path $jpackageResourceDirectory 'main.wxs') -Value $mainWix -Encoding UTF8
 
 $jpackageArguments = @(
-    '--type', 'exe',
+    '--type', 'msi',
     '--name', 'Galaxy Shooter',
     '--input', $packageInputDirectory,
     '--main-jar', $mainJarName,
     '--main-class', 'com.mrtgames.lwjgl3.Lwjgl3Launcher',
-    '--dest', $distributionDirectory,
+    '--dest', $buildDirectory,
     '--resource-dir', $jpackageResourceDirectory,
     '--app-version', $version,
     '--vendor', 'MRT Games',
@@ -286,7 +287,33 @@ if ($LASTEXITCODE -ne 0) {
 if (-not (Test-Path -LiteralPath $jpackageOutputPath -PathType Leaf)) {
     throw "jpackage did not produce the expected installer: $jpackageOutputPath"
 }
-Move-Item -LiteralPath $jpackageOutputPath -Destination $setupPath
+# Мастер и существующие автообновляторы используют один и тот же вложенный MSI.
+$wpf = Join-Path (Split-Path $compiler) 'WPF'
+$art = Join-Path $projectRoot 'assets\com\mrtGames\res'
+$windowsSource = Join-Path $PSScriptRoot 'windows'
+$setupName = [IO.Path]::GetFileNameWithoutExtension($setupPath)
+$fontResources = Join-Path $buildDirectory "$setupName.g.resources"
+$writer = [Resources.ResourceWriter]::new($fontResources)
+$fontStream = [IO.File]::OpenRead((Join-Path $art 'fonts\Rajdhani-Bold.ttf'))
+try {
+    $writer.AddResource('fonts/rajdhani-bold.ttf', $fontStream, $false)
+    $writer.Generate()
+} finally {
+    $writer.Dispose()
+    $fontStream.Dispose()
+}
+$assemblyInfo = Join-Path $buildDirectory 'SetupVersion.cs'
+Set-Content -LiteralPath $assemblyInfo -Value ('[assembly:System.Reflection.AssemblyVersion("' + $version + '.0")]') -Encoding ascii
+$setupArgs = @('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',
+    "/out:$setupPath","/win32icon:$iconPath","/reference:$wpf\PresentationFramework.dll",
+    "/reference:$wpf\PresentationCore.dll","/reference:$wpf\WindowsBase.dll",'/reference:System.Xaml.dll',
+    "/resource:$fontResources,$setupName.g.resources","/resource:$windowsSource\Setup.xaml,setup.xaml",
+    "/resource:$art\img\ship.png,ship.png","/resource:$art\img\space-flythrough-background.gif,stars.gif",
+    "/resource:$art\fonts\OFL.txt,OFL.txt",$assemblyInfo,$payloadSource,(Join-Path $windowsSource 'Setup.cs'))
+& $compiler @setupArgs
+if ($LASTEXITCODE -ne 0) { throw 'Failed to build the setup wizard.' }
+if (-not ('EmbedMsi' -as [type])) { Add-Type -Path (Join-Path $windowsSource 'EmbedMsi.cs') }
+[EmbedMsi]::Add($setupPath, $jpackageOutputPath)
 
 $setupHash = (Get-FileHash -LiteralPath $setupPath -Algorithm SHA256).Hash
 $setupSize = [Math]::Round((Get-Item -LiteralPath $setupPath).Length / 1MB, 1)

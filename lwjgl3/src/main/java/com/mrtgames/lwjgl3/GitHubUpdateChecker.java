@@ -4,17 +4,6 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.mrtgames.core.main.GameVersion;
 
-import javax.swing.BorderFactory;
-import javax.swing.JDialog;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JProgressBar;
-import javax.swing.SwingUtilities;
-import javax.swing.SwingWorker;
-import javax.swing.WindowConstants;
-import java.awt.BorderLayout;
-import java.awt.Frame;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -29,9 +18,6 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Locale;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntConsumer;
 import java.util.prefs.Preferences;
 import java.util.regex.Matcher;
@@ -44,7 +30,6 @@ final class GitHubUpdateChecker {
     private static final String RELEASE_DOWNLOAD_BASE =
             "https://github.com/morrik-tim/galaxy-shooter-libgdx/releases/download/";
     private static final String IGNORED_VERSION_KEY = "ignored-update-version";
-    private static final String[] UPDATE_OPTIONS = {"Обновить", "Позже", "Пропустить эту версию"};
     private static final Pattern VERSION_PATTERN = Pattern.compile("^\\d+\\.\\d+\\.\\d+$");
     private static final Pattern API_DIGEST_PATTERN = Pattern.compile("^sha256:([0-9a-fA-F]{64})$");
     private static final long MAX_INSTALLER_SIZE = 512L * 1024L * 1024L;
@@ -205,64 +190,22 @@ final class GitHubUpdateChecker {
 
     /** Показывает ход загрузки, чтобы большой установщик не выглядел зависшим. */
     private static Path downloadWithProgress(Release release, String expectedDigest) throws Exception {
-        AtomicReference<Path> downloadedFile = new AtomicReference<>();
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-
-        Runnable showDialog = () -> {
-            JDialog dialog = new JDialog((Frame) null, "Загрузка обновления", true);
-            dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-
-            JLabel message = new JLabel("Загружаю Galaxy Shooter " + release.version() + "…");
-            JProgressBar progress = new JProgressBar(0, 100);
-            progress.setStringPainted(true);
-            JPanel panel = new JPanel(new BorderLayout(10, 10));
-            panel.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
-            panel.add(message, BorderLayout.NORTH);
-            panel.add(progress, BorderLayout.CENTER);
-            dialog.setContentPane(panel);
-
-            SwingWorker<Path, Void> worker = new SwingWorker<>() {
-                @Override
-                protected Path doInBackground() throws Exception {
-                    return downloadInstaller(release, expectedDigest, this::setProgress);
-                }
-
-                @Override
-                protected void done() {
-                    try {
-                        downloadedFile.set(get());
-                    } catch (InterruptedException exception) {
-                        Thread.currentThread().interrupt();
-                        failure.set(exception);
-                    } catch (ExecutionException exception) {
-                        failure.set(exception.getCause());
-                    } finally {
-                        dialog.dispose();
-                    }
-                }
-            };
-            worker.addPropertyChangeListener(event -> {
-                if ("progress".equals(event.getPropertyName())) {
-                    progress.setValue((Integer) event.getNewValue());
-                }
-            });
-            worker.execute();
-            dialog.pack();
-            dialog.setLocationRelativeTo(null);
-            dialog.setVisible(true);
-        };
-
-        if (SwingUtilities.isEventDispatchThread()) {
-            showDialog.run();
-        } else {
-            SwingUtilities.invokeAndWait(showDialog);
+        Process dialog = window("download", release.version()).start();
+        try (var progress = new java.io.PrintWriter(dialog.getOutputStream(), true)) {
+            return downloadInstaller(release, expectedDigest, progress::println);
+        } finally {
+            dialog.waitFor();
         }
-        if (failure.get() != null) throw new IOException("Не удалось загрузить обновление", failure.get());
-        if (downloadedFile.get() == null) throw new IOException("Загрузка обновления не завершилась");
-        return downloadedFile.get();
     }
 
-    /** Скачивает EXE во временную папку и сверяет длину и контрольную сумму. */
+    private static ProcessBuilder window(String... arguments) throws Exception {
+        Path jar = Path.of(GitHubUpdateChecker.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+        var command = new java.util.ArrayList<String>();
+        command.add(jar.resolveSibling("UpdateInstaller.exe").toString());
+        java.util.Collections.addAll(command, arguments);
+        return new ProcessBuilder(command);
+    }
+
     private static Path downloadInstaller(Release release, String expectedDigest, IntConsumer reportProgress)
             throws IOException, InterruptedException {
         Asset asset = release.installer();
@@ -353,20 +296,7 @@ final class GitHubUpdateChecker {
     }
 
     private static int askAboutUpdate(Release release, String currentVersion) throws Exception {
-        AtomicInteger choice = new AtomicInteger(-1);
-        Runnable showDialog = () -> choice.set(JOptionPane.showOptionDialog(
-                null,
-                "Доступна новая версия Galaxy Shooter " + release.version()
-                        + " (установлена " + currentVersion + ").\n\nОбновить игру сейчас?",
-                "Доступно обновление",
-                JOptionPane.DEFAULT_OPTION,
-                JOptionPane.INFORMATION_MESSAGE,
-                null,
-                UPDATE_OPTIONS,
-                UPDATE_OPTIONS[0]));
-        if (SwingUtilities.isEventDispatchThread()) showDialog.run();
-        else SwingUtilities.invokeAndWait(showDialog);
-        return choice.get();
+        return window("offer", currentVersion, release.version()).start().waitFor();
     }
 
     private static String readIgnoredVersion() {
@@ -392,11 +322,8 @@ final class GitHubUpdateChecker {
         String message = "Не удалось установить обновление. Игра продолжит запускаться с текущей версией.\n\n"
                 + exception.getMessage() + "\n\nСтраница релиза: "
                 + "https://github.com/morrik-tim/galaxy-shooter-libgdx/releases/tag/" + release.tag();
-        Runnable showDialog = () -> JOptionPane.showMessageDialog(
-                null, message, "Ошибка обновления", JOptionPane.ERROR_MESSAGE);
         try {
-            if (SwingUtilities.isEventDispatchThread()) showDialog.run();
-            else SwingUtilities.invokeAndWait(showDialog);
+            window("error", message).start().waitFor();
         } catch (Exception dialogException) {
             System.err.println(message);
         }

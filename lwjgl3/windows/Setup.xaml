@@ -48,6 +48,7 @@
   </StackPanel>
   <Border Margin="32,14,32,24" Padding="0,14,0,0" BorderThickness="0,1,0,0" BorderBrush="#294058">
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+    <Button Name="Skip" Visibility="Collapsed" Margin="0,0,9,0"/>
     <Button Name="Secondary" Content="Закрыть" Margin="0,0,9,0"/>
     <Button Name="Primary" IsDefault="True" MinWidth="147" Background="#4DE0F6" Foreground="#031725" FontWeight="SemiBold"/>
    </StackPanel>

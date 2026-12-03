@@ -5,14 +5,48 @@ using System.Drawing;
 using System.IO;
 using System.Security.Cryptography;
 using System.Threading;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Controls;
 
 // Этот процесс работает вне папки игры: Windows Installer может заменить и EXE, и Java.
 internal static class UpdateInstaller {
     [STAThread]
     private static void Main(string[] args) {
+        new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        if (args.Length == 3 && args[0] == "offer") {
+            var ui = new GameWindow("Доступно обновление", "Установлена версия " + args[1] + ". Обновить до " + args[2] + "?");
+            Environment.ExitCode = 1;
+            ui.Button("Primary", "Обновить", delegate { Environment.ExitCode = 0; ui.window.Close(); });
+            ui.Button("Secondary", "Позже", ui.window.Close);
+            ui.Button("Skip", "Пропустить эту версию", delegate { Environment.ExitCode = 2; ui.window.Close(); });
+            ui.window.ShowDialog();
+            return;
+        }
+        if (args.Length == 2 && args[0] == "download") {
+            var ui = new GameWindow("Загрузка обновления", "Galaxy Shooter " + args[1]);
+            var bar = ui.Find<ProgressBar>("Progress");
+            bar.Visibility = Visibility.Visible;
+            bool busy = true;
+            ui.window.Closing += delegate(object sender, CancelEventArgs e) { e.Cancel = busy; };
+            ui.window.ContentRendered += async delegate {
+                string line;
+                while ((line = await System.Threading.Tasks.Task.Run(() => Console.In.ReadLine())) != null) {
+                    int percent;
+                    if (int.TryParse(line, out percent)) bar.Value = percent;
+                }
+                busy = false;
+                ui.window.Close();
+            };
+            ui.window.ShowDialog();
+            return;
+        }
+        if (args.Length == 2 && args[0] == "error") {
+            var ui = new GameWindow("Ошибка обновления", args[1]);
+            ui.Button("Primary", "Закрыть", ui.window.Close);
+            ui.window.ShowDialog();
+            return;
+        }
         if (args.Length != 6) return;
-        Application.EnableVisualStyles();
         using (var guard = new Mutex(false, @"Local\GalaxyShooterUpdateInstaller")) {
             bool acquired;
             try { acquired = guard.WaitOne(0); }
@@ -27,24 +61,8 @@ internal static class UpdateInstaller {
     }
 
     private static void Run(string[] args) {
-        using (var window = new Form())
-        using (var worker = new BackgroundWorker()) {
-            window.Text = "Обновление Galaxy Shooter";
-            window.StartPosition = FormStartPosition.CenterScreen;
-            window.FormBorderStyle = FormBorderStyle.FixedDialog;
-            window.ControlBox = false;
-            window.ClientSize = new Size(420, 85);
-            var label = new Label { Text = "Установка Galaxy Shooter " + args[2] + "…", AutoSize = true, Left = 18, Top = 14 };
-            window.Controls.Add(label);
-            window.Controls.Add(new ProgressBar { Style = ProgressBarStyle.Marquee, Left = 18, Top = 44, Width = 384 });
-            worker.DoWork += delegate { Install(args); };
-            worker.RunWorkerCompleted += delegate(object sender, RunWorkerCompletedEventArgs e) {
-                if (e.Error != null) MessageBox.Show(window, e.Error.Message, "Ошибка обновления", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                window.Close();
-            };
-            window.Shown += delegate { worker.RunWorkerAsync(); };
-            Application.Run(window);
-        }
+        var ui = new GameWindow("Установка обновления", "После установки версии " + args[2] + " игра откроется автоматически.");
+        ui.RunWork(delegate { Install(args); }, null);
     }
 
     private static void WaitForExit(string id) {

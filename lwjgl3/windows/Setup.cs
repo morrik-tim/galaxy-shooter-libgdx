@@ -41,14 +41,7 @@ internal sealed class Setup {
 
     private Setup(string existing) {
         this.existing = existing;
-        using (var stream = Assembly.GetManifestResourceStream("setup.xaml"))
-            window = (Window)XamlReader.Load(stream);
-        Find<Image>("Ship").Source = Picture("ship.png", 384);
-        Find<Image>("Stars").Source = Picture("stars.gif", 900);
-        Find<TextBlock>("Brand").FontFamily = new FontFamily(new Uri("pack://application:,,,/"),
-            "/" + Assembly.GetName().Name + ";component/fonts/#Rajdhani");
-        Find<TextBlock>("Brand").FontWeight = FontWeights.Bold;
-        Find<TextBlock>("BuildLabel").Text = "WINDOWS x64    /    " + Version;
+        window = new GameWindow().window;
         primary = Find<Button>("Primary");
         folder = Find<TextBox>("Folder");
         folder.Text = existing ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Galaxy Shooter");
@@ -70,19 +63,6 @@ internal sealed class Setup {
         primary.Click += async delegate { await Activate(); };
         Find<Button>("Secondary").Click += delegate { window.Close(); };
         window.Closing += delegate(object sender, CancelEventArgs e) { e.Cancel = installing; };
-    }
-
-    private static BitmapImage Picture(string name, int width) {
-        using (var stream = Assembly.GetManifestResourceStream(name)) {
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.DecodePixelWidth = width;
-            image.StreamSource = stream;
-            image.EndInit();
-            image.Freeze();
-            return image;
-        }
     }
 
     private static string FindGame() {

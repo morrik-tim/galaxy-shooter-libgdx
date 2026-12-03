@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$JdkHome = $env:JAVA_HOME,
     [string]$WixHome = $env:WIX
 )
@@ -151,7 +151,31 @@ Copy-Item -Path (Join-Path $installLibDirectory '*.jar') -Destination $packageIn
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $helper = Join-Path $packageInputDirectory 'UpdateInstaller.exe'
 $payloadSource = Join-Path $PSScriptRoot 'windows\MsiPayload.cs'
-& $compiler /nologo /target:winexe /optimize+ /codepage:65001 "/out:$helper" (Join-Path $PSScriptRoot 'windows\UpdateInstaller.cs') $payloadSource
+$wpf = Join-Path (Split-Path $compiler) 'WPF'
+$art = Join-Path $projectRoot 'assets\com\mrtGames\res'
+$windowsSource = Join-Path $PSScriptRoot 'windows'
+$setupName = [IO.Path]::GetFileNameWithoutExtension($setupPath)
+$fontResources = Join-Path $buildDirectory "$setupName.g.resources"
+$writer = [Resources.ResourceWriter]::new($fontResources)
+$fontStream = [IO.File]::OpenRead((Join-Path $art 'fonts\Rajdhani-Bold.ttf'))
+try {
+    $writer.AddResource('fonts/rajdhani-bold.ttf', $fontStream, $false)
+    $writer.Generate()
+} finally {
+    $writer.Dispose()
+    $fontStream.Dispose()
+}
+$assemblyInfo = Join-Path $buildDirectory 'SetupVersion.cs'
+Set-Content -LiteralPath $assemblyInfo -Value ('[assembly:System.Reflection.AssemblyVersion("' + $version + '.0")]') -Encoding ascii
+function Get-WindowResources([string]$name) {
+    @("/reference:$wpf\PresentationFramework.dll","/reference:$wpf\PresentationCore.dll","/reference:$wpf\WindowsBase.dll",'/reference:System.Xaml.dll',
+      "/resource:$fontResources,$name.g.resources","/resource:$windowsSource\Setup.xaml,setup.xaml",
+      "/resource:$art\img\ship.png,ship.png","/resource:$art\img\space-flythrough-background.gif,stars.gif",
+      "/resource:$art\fonts\OFL.txt,OFL.txt",$assemblyInfo,(Join-Path $windowsSource 'GameWindow.cs'))
+}
+$helperResources = Get-WindowResources 'UpdateInstaller'
+$removeResources = Get-WindowResources 'Uninstall'
+& $compiler /nologo /target:winexe /optimize+ /codepage:65001 "/out:$helper" @helperResources (Join-Path $PSScriptRoot 'windows\UpdateInstaller.cs') $payloadSource
 if ($LASTEXITCODE -ne 0) { throw 'Failed to build the Windows update helper.' }
 
 # В установщик входят только нативные библиотеки Windows x64 и общая desktop-библиотека LibGDX.
@@ -251,7 +275,7 @@ $featureAnchor = '<ComponentGroupRef Id="Shortcuts"/>'
 if (-not $mainWix.Contains($featureAnchor)) { throw 'Windows shortcut feature was not found.' }
 $links = [xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'windows\uninstall-shortcuts.wxi') -Raw)
 $uninstaller = Join-Path $buildDirectory 'Uninstall.exe'
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$uninstaller" (Join-Path $PSScriptRoot 'windows\Uninstall.cs')
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$uninstaller" @removeResources (Join-Path $PSScriptRoot 'windows\Uninstall.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Failed to build Uninstall.exe.' }
 $links.SelectSingleNode('//*[@Id="GameUninstaller"]').SetAttribute('Source', $uninstaller)
 $mainWix = $mainWix.Replace($featureAnchor, $featureAnchor + '<ComponentRef Id="UninstallLinks"/><ComponentRef Id="UninstallProgram"/>')
@@ -288,29 +312,10 @@ if (-not (Test-Path -LiteralPath $jpackageOutputPath -PathType Leaf)) {
     throw "jpackage did not produce the expected installer: $jpackageOutputPath"
 }
 # Мастер и существующие автообновляторы используют один и тот же вложенный MSI.
-$wpf = Join-Path (Split-Path $compiler) 'WPF'
-$art = Join-Path $projectRoot 'assets\com\mrtGames\res'
-$windowsSource = Join-Path $PSScriptRoot 'windows'
-$setupName = [IO.Path]::GetFileNameWithoutExtension($setupPath)
-$fontResources = Join-Path $buildDirectory "$setupName.g.resources"
-$writer = [Resources.ResourceWriter]::new($fontResources)
-$fontStream = [IO.File]::OpenRead((Join-Path $art 'fonts\Rajdhani-Bold.ttf'))
-try {
-    $writer.AddResource('fonts/rajdhani-bold.ttf', $fontStream, $false)
-    $writer.Generate()
-} finally {
-    $writer.Dispose()
-    $fontStream.Dispose()
-}
-$assemblyInfo = Join-Path $buildDirectory 'SetupVersion.cs'
-Set-Content -LiteralPath $assemblyInfo -Value ('[assembly:System.Reflection.AssemblyVersion("' + $version + '.0")]') -Encoding ascii
 $setupArgs = @('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001',
-    "/out:$setupPath","/win32icon:$iconPath","/reference:$wpf\PresentationFramework.dll",
-    "/reference:$wpf\PresentationCore.dll","/reference:$wpf\WindowsBase.dll",'/reference:System.Xaml.dll',
-    "/resource:$fontResources,$setupName.g.resources","/resource:$windowsSource\Setup.xaml,setup.xaml",
-    "/resource:$art\img\ship.png,ship.png","/resource:$art\img\space-flythrough-background.gif,stars.gif",
-    "/resource:$art\fonts\OFL.txt,OFL.txt",$assemblyInfo,$payloadSource,(Join-Path $windowsSource 'Setup.cs'))
-& $compiler @setupArgs
+    "/out:$setupPath","/win32icon:$iconPath",$payloadSource,(Join-Path $windowsSource 'Setup.cs'))
+$setupResources = Get-WindowResources $setupName
+& $compiler @setupArgs @setupResources
 if ($LASTEXITCODE -ne 0) { throw 'Failed to build the setup wizard.' }
 if (-not ('EmbedMsi' -as [type])) { Add-Type -Path (Join-Path $windowsSource 'EmbedMsi.cs') }
 [EmbedMsi]::Add($setupPath, $jpackageOutputPath)

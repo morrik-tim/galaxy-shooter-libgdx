@@ -125,7 +125,7 @@ internal sealed class Setup {
             string log = Path.Combine(Path.GetTempPath(), "GalaxyShooter-" + Guid.NewGuid() + ".log");
             int code = await Task.Run(() => RunMsi(new[] { "/quiet", "/norestart", "INSTALLDIR=" + destination, "/L*v", log }));
             if (code != 0 && code != 3010)
-                throw new IOException((code == 1638 ? "Уже установлена другая версия игры." : "Windows не завершила установку (код " + code + ").") + "\nЖурнал: " + log);
+                throw new IOException((code == 1638 ? "Уже установлена другая версия игры." : "Windows не завершила установку (код " + code + ").") + (File.Exists(log) ? "\nЖурнал: " + log : ""));
             if (code == 3010) {
                 Find<TextBlock>("Heading").Text = "Требуется перезагрузка";
                 Find<TextBlock>("Description").Text = "Перезагрузите Windows для завершения установки.";
@@ -167,7 +167,13 @@ internal sealed class Setup {
             foreach (string arg in args) {
                 if (arg.IndexOf('"') >= 0) throw new ArgumentException("Недопустимые кавычки в параметре.");
                 int equals = arg.IndexOf('=');
-                command += equals > 0 ? " " + arg.Substring(0, equals + 1) + "\"" + arg.Substring(equals + 1) + "\"" : " \"" + arg + "\"";
+                // msiexec распознаёт ключи /quiet и /L*v только без внешних кавычек.
+                if ((arg.StartsWith("/") || arg.StartsWith("-")) && !arg.Any(Char.IsWhiteSpace))
+                    command += " " + arg;
+                else if (equals > 0 && arg.Substring(0, equals).All(c => Char.IsLetterOrDigit(c) || c == '_'))
+                    command += " " + arg.Substring(0, equals + 1) + "\"" + arg.Substring(equals + 1) + "\"";
+                else
+                    command += " \"" + arg + "\"";
             }
             using (var process = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"), command) { UseShellExecute = false })) {
                 process.WaitForExit();

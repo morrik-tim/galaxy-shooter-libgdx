@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Include xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <DirectoryRef Id="INSTALLDIR">
+    <Component Id="UninstallProgram" Guid="5CC15788-6050-4819-92C5-2AC3B1A2E3EA">
+      <File Id="GameUninstaller" Name="Uninstall.exe" />
+      <RegistryValue Root="HKCU" Key="Software\MRT Games\Galaxy Shooter"
+                     Name="UninstallProgram" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
     <Component Id="UninstallLinks" Guid="9D8098A4-ACBD-41E0-898C-9CDE2633D38A">
-      <Shortcut Id="UninstallInGameFolder" Name="Uninstall Galaxy Shooter"
-                Target="[SystemFolder]msiexec.exe" Arguments="/x [ProductCode]" />
       <Shortcut Id="UninstallOnDesktop" Directory="DesktopFolder" Name="Uninstall Galaxy Shooter"
-                Target="[SystemFolder]msiexec.exe" Arguments="/x [ProductCode]" />
+                Target="[#GameUninstaller]" />
       <RegistryValue Root="HKCU" Key="Software\MRT Games\Galaxy Shooter"
                      Name="UninstallLinks" Type="integer" Value="1" KeyPath="yes" />
     </Component>

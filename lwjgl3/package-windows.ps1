@@ -249,7 +249,11 @@ $mainWix = $mainWix.Replace($downgradeBoundary, 'IncludeMinimum="no" />')
 $featureAnchor = '<ComponentGroupRef Id="Shortcuts"/>'
 if (-not $mainWix.Contains($featureAnchor)) { throw 'Windows shortcut feature was not found.' }
 $links = [xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'windows\uninstall-shortcuts.wxi') -Raw)
-$mainWix = $mainWix.Replace($featureAnchor, $featureAnchor + '<ComponentRef Id="UninstallLinks"/>')
+$uninstaller = Join-Path $buildDirectory 'Uninstall.exe'
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$uninstaller" (Join-Path $PSScriptRoot 'windows\Uninstall.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Failed to build Uninstall.exe.' }
+$links.SelectSingleNode('//*[@Id="GameUninstaller"]').SetAttribute('Source', $uninstaller)
+$mainWix = $mainWix.Replace($featureAnchor, $featureAnchor + '<ComponentRef Id="UninstallLinks"/><ComponentRef Id="UninstallProgram"/>')
 $mainWix = $mainWix.Replace('</Product>', $links.DocumentElement.InnerXml + '</Product>')
 Set-Content -LiteralPath (Join-Path $jpackageResourceDirectory 'main.wxs') -Value $mainWix -Encoding UTF8
 

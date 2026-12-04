@@ -89,8 +89,8 @@ public class Enemy {
         int sizeIndex = (type - 1) * 3 + (rank - 1);
         this.r = (int) Math.round((4 + sizeIndex) * 1.75);
         this.health = 2 + sizeIndex;
-        // От 4 до 1 пикселя за шаг симуляции по мере роста корпуса.
-        this.speed = 4.0 - 0.15 * sizeIndex;
+        // При 60 шагах в секунду скорость плавно снижается со 180 до 60 пикселей в секунду.
+        this.speed = 3.0 - 0.10 * sizeIndex;
         this.x = Math.random() * (double)GamePanel.WIDTH / 2.0 + (double)(GamePanel.WIDTH / 4);
         this.y = -this.r;
         double angle = Math.random() * 140.0 + 20.0;

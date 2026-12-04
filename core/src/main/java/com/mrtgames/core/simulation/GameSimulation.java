@@ -79,6 +79,16 @@ public final class GameSimulation {
         waveNumber = wave - 1;
     }
 
+    /** Запускает отсчёт перед волной и обновляет контрольную точку забега. */
+    public void beginWave(int number) {
+        waveNumber = number;
+        waveStart = false;
+        waveStartTimer = System.nanoTime();
+        waveStartTimerDiff = 0L;
+        if (number <= 21) GamePanel.saveProgress();
+        else GamePanel.clearSavedProgress();
+    }
+
     public int getWaveNumber() {
         return waveNumber;
     }
@@ -159,11 +169,7 @@ public final class GameSimulation {
         int i2;
         // Новая волна начинается после уничтожения всех врагов; перед следующим составом есть пауза.
         if (waveStartTimer == 0L && GamePanel.enemies.size() == 0) {
-            ++waveNumber;
-            waveStart = false;
-            waveStartTimer = System.nanoTime();
-            if (waveNumber <= 21) GamePanel.saveProgress();
-            else GamePanel.clearSavedProgress();
+            beginWave(waveNumber + 1);
         } else {
             waveStartTimerDiff = (System.nanoTime() - waveStartTimer) / 1000000L;
             if (waveStartTimerDiff > WAVE_DELAY) {

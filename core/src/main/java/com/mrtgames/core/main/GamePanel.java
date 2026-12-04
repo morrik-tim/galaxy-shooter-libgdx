@@ -319,6 +319,15 @@ public class GamePanel
         if (!continueSavedRun()) restartRun();
     }
 
+    /** Отладочный переход сохраняет корабль и начинает выбранную волну с чистого поля. */
+    static void stepDebugWave(int direction) {
+        if (states != STATES.PLAY || activeSimulation == null) return;
+        int target = Math.max(1, activeSimulation.getWaveNumber()) + direction;
+        if (target < 1 || target > 21) return;
+        clearRunObjects();
+        activeSimulation.beginWave(target);
+    }
+
     private static void clearRunObjects() {
         bullets.clear();
         explosions.clear();

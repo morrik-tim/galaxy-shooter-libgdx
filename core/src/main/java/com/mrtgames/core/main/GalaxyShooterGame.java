@@ -346,6 +346,12 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 case com.badlogic.gdx.Input.Keys.R:
                     if (GamePanel.states != GamePanel.STATES.MENUDEF) GamePanel.restartRun();
                     return true;
+                case com.badlogic.gdx.Input.Keys.NUMPAD_ADD:
+                    GamePanel.stepDebugWave(1);
+                    return true;
+                case com.badlogic.gdx.Input.Keys.NUMPAD_SUBTRACT:
+                    GamePanel.stepDebugWave(-1);
+                    return true;
                 case com.badlogic.gdx.Input.Keys.NUM_1:
                     GamePanel.player.increasePower(1);
                     return true;

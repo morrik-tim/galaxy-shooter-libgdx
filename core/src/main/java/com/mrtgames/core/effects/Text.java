@@ -27,10 +27,6 @@ public final class Text {
     private final Color brightColor;
     private final long startedAtNanos;
 
-    public Text(double x, double y, long durationMillis, String message) {
-        this(x, y, durationMillis, message, Color.WHITE);
-    }
-
     public Text(double x, double y, long durationMillis, String message, Color color) {
         this.x = x;
         this.y = y;

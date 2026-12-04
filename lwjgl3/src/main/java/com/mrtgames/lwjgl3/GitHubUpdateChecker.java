@@ -231,7 +231,7 @@ final class GitHubUpdateChecker {
                 int read;
                 while ((read = input.read(buffer)) != -1) {
                     total += read;
-                    if (total > asset.size() || total > MAX_INSTALLER_SIZE) {
+                    if (total > asset.size()) {
                         throw new IOException("Размер скачанного установщика превышает размер релиза");
                     }
                     output.write(buffer, 0, read);

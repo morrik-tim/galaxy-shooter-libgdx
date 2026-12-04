@@ -109,16 +109,6 @@ public class Audio {
         clip.loop(Clip.LOOP_CONTINUOUSLY);
     }
 
-    /** Старое имя метода, оставленное для совместимости с восстановленными классами. */
-    public void repeat() {
-        loop();
-    }
-
-    /** Старое имя метода, оставленное для совместимости с восстановленными классами. */
-    public void repeatt() {
-        loop();
-    }
-
     /** Останавливает воспроизведение, но оставляет клип загруженным для следующего вызова. */
     public void stop() {
         if (clip != null && clip.isOpen()) {
@@ -134,14 +124,6 @@ public class Audio {
         double clamped = Math.max(0.0, Math.min(1.0, volume));
         setVolume(volumeControl, clamped);
         setVolume(overlapVolumeControl, clamped);
-    }
-
-    /** Останавливает звук по таймеру, если для этого клипа задана длительность. */
-    public void timer_play() {
-        if (timerDuration <= 0L || !isPlaying()) return;
-        long now = System.currentTimeMillis();
-        if (timerStartedAt == 0L) timerStartedAt = now;
-        if (now - timerStartedAt >= timerDuration) stop();
     }
 
     /** Останавливает клип и закрывает аудиолинию, освобождая системный ресурс. */

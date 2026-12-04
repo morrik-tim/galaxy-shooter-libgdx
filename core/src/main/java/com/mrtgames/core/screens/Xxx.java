@@ -13,10 +13,9 @@ import javax.imageio.ImageIO;
 
 /** Скрытый поздравительный экран, который открывается секретной комбинацией клавиш. */
 public class Xxx {
-    private int buttonWidth = 270;
-    private int buttonHeight = 50;
-    private String image;
-    private Color color = Color.WHITE.darker();
+    private final int buttonWidth = 270;
+    private final int buttonHeight = 50;
+    private final Color color = Color.WHITE.darker();
     private int transparency = 0;
     public BufferedImage img;
 

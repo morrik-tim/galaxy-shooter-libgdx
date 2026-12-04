@@ -8,12 +8,12 @@ import java.awt.Graphics2D;
 public class Bullet {
     private double x;
     private double y;
-    private int r;
-    private double dx;
-    private double dy;
-    private double rad;
-    private double speed;
-    private Color color;
+    private final int r;
+    private final double dx;
+    private final double dy;
+    private final double rad;
+    private final double speed;
+    private final Color color;
     private boolean consumed;
 
     /** Создаёт снаряд в точке выстрела; угол задаётся в градусах. */

@@ -1,6 +1,5 @@
 package com.mrtgames.core.rendering;
 
-import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.main.GameMode;
 import com.mrtgames.core.simulation.GameSimulation;

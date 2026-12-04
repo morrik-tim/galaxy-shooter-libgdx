@@ -71,8 +71,6 @@ public class GamePanel
     private static final Color DAMAGE_BACKGROUND_COLOR = new Color(0, 0, 25);
     /** Симуляция выполняется с частотой 60 шагов в секунду независимо от частоты кадров окна. */
     public static final float UPDATE_RATE = 60.0f;
-    public static final float UPDATE_INTERVAL = 1.6666667E7f;
-    public static final long IDLE_TIME = 1L;
     /** Общее состояние, к которому обращаются восстановленные экраны и сущности. */
     public static Player player;
     public static Records records;
@@ -404,22 +402,6 @@ public class GamePanel
     /** Методы ниже сохраняют старый интерфейс для экранов и обработчиков ввода. */
     public static int getWaveNumber() {
         return activeSimulation == null ? 0 : activeSimulation.getWaveNumber();
-    }
-
-    public static int setWaveNumber() {
-        return activeSimulation == null ? 0 : activeSimulation.setWaveNumber();
-    }
-
-    public static long setWaveStartTimer() {
-        return activeSimulation == null ? 0L : activeSimulation.setWaveStartTimer();
-    }
-
-    public static long setWaveStartTimerDiff() {
-        return activeSimulation == null ? 0L : activeSimulation.setWaveStartTimerDiff();
-    }
-
-    public static boolean setWaveStart() {
-        return activeSimulation == null || activeSimulation.setWaveStart();
     }
 
     public static long setShiftTimer(long b) {

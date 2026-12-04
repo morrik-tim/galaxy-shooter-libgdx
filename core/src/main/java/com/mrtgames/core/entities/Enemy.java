@@ -60,14 +60,14 @@ public class Enemy {
     /** Координаты, скорость, радиус, запас здоровья, тип и ранг задают поведение врага. */
     private double x;
     private double y;
-    private int r;
+    private final int r;
     private double dx;
     private double dy;
     private double rad;
-    private double speed;
+    private final double speed;
     private int health;
-    private int type;
-    private int rank;
+    private final int type;
+    private final int rank;
     /** Флаги анимации, смерти, временного замедления и усиленного урона. */
     private boolean ready;
     private boolean dead;
@@ -76,8 +76,6 @@ public class Enemy {
     private boolean doubDamage;
     private boolean tripleDamage;
     private boolean slow;
-    public BufferedImage img;
-
     /** Создаёт врага заданного типа и ранга, назначая ему размер, скорость и здоровье. */
     public Enemy(int type, int rank) {
         if (type < 1 || type > 7 || rank < 1 || rank > 3) {
@@ -132,14 +130,6 @@ public class Enemy {
     public void setTripleDamage() {
         this.tripleDamage = true;
         this.doubDamage = false;
-    }
-
-    public void setDoubFDamage() {
-        this.doubDamage = false;
-    }
-
-    public void setTripleFDamage() {
-        this.tripleDamage = false;
     }
 
     public boolean getDoubDamage() {
@@ -215,7 +205,6 @@ public class Enemy {
 
     /** Обновляет движение, отражение от границ, состояние готовности и вспышку после попадания. */
     public void update() {
-        long elapsed;
         if (this.slow) {
             this.x += this.dx * 0.3;
             this.y += this.dy * 0.3;
@@ -238,7 +227,7 @@ public class Enemy {
         if (this.y > (double)(GamePanel.HEIGHT - this.r) && this.dy > 0.0) {
             this.dy = -this.dy;
         }
-        if (this.hit && (elapsed = (System.nanoTime() - this.hitTimer) / 1000000L) > 50L) {
+        if (this.hit && ((System.nanoTime() - this.hitTimer) / 1000000L) > 50L) {
             this.hit = false;
             this.hitTimer = 0L;
         }

@@ -89,8 +89,8 @@ public class Player {
     public BufferedImage imgI;
 
     public Player() {
-        this.x = GamePanel.WIDTH / 2;
-        this.y = GamePanel.HEIGHT / 2 + 200;
+        this.x = GamePanel.WIDTH / 2.0;
+        this.y = GamePanel.HEIGHT / 2.0 + 200;
         this.firingTimer = System.nanoTime();
         this.img = loadImage("/com/mrtGames/res/img/ship.png");
         this.imgI = loadImage("/com/mrtGames/res/img/ship2.png");
@@ -112,33 +112,12 @@ public class Player {
         return this.firingDelay;
     }
 
-    public long setFiringDelay() {
-        return this.firingDelay -= 50L;
-    }
-
-    public int setX() {
-        this.x = GamePanel.WIDTH / 2;
-        this.velocityX = 0.0;
-        return (int) Math.round(this.x);
-    }
-
-    public int setY() {
-        this.y = GamePanel.HEIGHT / 2 + 200;
-        this.velocityY = 0.0;
-        return (int) Math.round(this.y);
-    }
-
     public int getScore() {
         return this.score;
     }
 
     public void addScore(int i) {
         this.score += i;
-    }
-
-    public int setScore() {
-        this.score = 0;
-        return 0;
     }
 
     public int gainScore() {
@@ -149,21 +128,12 @@ public class Player {
         return this.lives;
     }
 
-    public GameMode getGameMode() {
-        return this.gameMode;
-    }
-
     public int getAmmo() {
         return this.ammo;
     }
 
     public int getArmor() {
         return this.armor;
-    }
-
-    public int setLives() {
-        this.lives = 3;
-        return 3;
     }
 
     public void gainLife() {
@@ -221,11 +191,6 @@ public class Player {
 
     public int getSpeed() {
         return this.speed;
-    }
-
-    public int setSpeed() {
-        this.speed = 3;
-        return 3;
     }
 
     public boolean isDead() {
@@ -289,11 +254,6 @@ public class Player {
         }
     }
 
-    public int setPowerLevel() {
-        this.powerLevel = 0;
-        return 0;
-    }
-
     public int getPowerLevel() {
         return this.powerLevel;
     }
@@ -302,29 +262,14 @@ public class Player {
         return this.power;
     }
 
-    public int setPower() {
-        this.power = 0;
-        return 0;
-    }
-
     public int getRequiredPower() {
         return this.requiredPower[this.powerLevel];
     }
 
-    public int setRequiredPower() {
-        System.arraycopy(DEFAULT_REQUIRED_POWER, 0, this.requiredPower, 0, DEFAULT_REQUIRED_POWER.length);
-        return this.requiredPower[this.powerLevel];
-    }
-
-    /** Полностью возвращает корабль к начальному состоянию нового забега. */
-    public void resetForNewRun() {
-        this.resetForNewRun(GameMode.NORMAL);
-    }
-
     /** Сбрасывает забег и выдаёт стартовые ресурсы выбранного режима. */
     public void resetForNewRun(GameMode mode) {
-        this.x = GamePanel.WIDTH / 2;
-        this.y = GamePanel.HEIGHT / 2 + 200;
+        this.x = (double) GamePanel.WIDTH / 2;
+        this.y = (double) GamePanel.HEIGHT / 2 + 200;
         this.velocityX = 0.0;
         this.velocityY = 0.0;
         this.headingDegrees = 0.0;
@@ -378,13 +323,12 @@ public class Player {
 
     /** Обновляет движение и стрельбу; этот метод вызывается фиксированным шагом симуляции. */
     public void update() {
-        long elapsed;
         this.updateRotation();
         this.updateVelocity();
         this.updatePosition();
         this.flamePhase += 0.47;
 
-        if (this.firing && (elapsed = (System.nanoTime() - this.firingTimer) / 1000000L) > this.firingDelay
+        if (this.firing && ((System.nanoTime() - this.firingTimer) / 1000000L) > this.firingDelay
                 && (!this.gameMode.hasLimitedAmmo() || this.ammo > 0)) {
             this.firingTimer = System.nanoTime();
             int patternIndex = Math.min(this.powerLevel, SHOT_OFFSETS.length - 1);

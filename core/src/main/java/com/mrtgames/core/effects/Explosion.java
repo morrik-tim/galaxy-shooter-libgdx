@@ -10,10 +10,10 @@ public class Explosion {
     private static final BasicStroke EXPLOSION_STROKE = new BasicStroke(3.0f);
     private static final BasicStroke NORMAL_STROKE = new BasicStroke(1.0f);
 
-    private double x;
-    private double y;
+    private final double x;
+    private final double y;
     private int r;
-    private int maxRadius;
+    private final int maxRadius;
 
     public Explosion(double x, double y, int r, int max) {
         this.x = x;

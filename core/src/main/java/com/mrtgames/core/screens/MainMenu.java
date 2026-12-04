@@ -73,8 +73,8 @@ public class MainMenu {
         int centerX = GamePanel.WIDTH / 2;
         int centerY = GamePanel.HEIGHT / 2;
         UiTheme.drawPanel(g, centerX, centerY, 340, 480);
-        UiTheme.drawTitle(g, "GALAXY SHOOTER", centerX, 126, UiTheme.CYAN);
-        UiTheme.drawBadge(g, "VERSION " + GameVersion.VERSION, centerX, 153);
+        UiTheme.drawTitle(g, "GALAXY SHOOTER", centerX, 115, UiTheme.CYAN);
+        UiTheme.drawBadge(g, "VERSION " + GameVersion.VERSION, centerX, 142);
         UiTheme.drawStatCard(g, "BEST SCORE", Records.getBestScore(),
                 centerX, 192, 220, 56, UiTheme.GOLD);
         GameMode selectedMode = GamePanel.getSelectedMode();

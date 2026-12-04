@@ -13,19 +13,22 @@ import javax.imageio.ImageIO;
 /** Игрок: хранит состояние корабля, управляет движением, стрельбой, жизнями и улучшениями. */
 public class Player {
     /** Размер спрайта на игровом поле; сами PNG-файлы имеют повышенное разрешение. */
+    private static final double SHIP_SCALE = 1.75;
     private static final int SPRITE_WIDTH = 23;
     private static final int SPRITE_HEIGHT = 22;
     /** Сохраняет прежнее положение изображения относительно координаты столкновения. */
     private static final double SPRITE_CENTER_OFFSET_Y = 3.0;
     /** Запас по краям учитывает разворот спрайта и его небольшую тряску при попадании. */
-    private static final int MOVEMENT_MARGIN = 20;
+    private static final int MOVEMENT_MARGIN = 25;
     public static final int MAX_POWER_LEVEL = 5;
     private static final int MAX_SPEED = 6;
     /** Скорость задаётся в пикселях в секунду; симуляция делает 60 шагов в секунду. */
     private static final double FIXED_STEP_SECONDS = 1.0 / GamePanel.UPDATE_RATE;
     private static final double BASE_MAX_VELOCITY = 220.0;
     private static final double SPEED_UPGRADE_BONUS = 20.0;
-    private static final double THRUST_ACCELERATION = 260.0;
+    private static final double THRUST_ACCELERATION = 170.0;
+    private static final double EASY_ACCELERATION = 260.0;
+    private static final double COAST_DAMPING = Math.pow(0.35, FIXED_STEP_SECONDS);
     /** Мягкое торможение гасит скорость 220 px/s примерно за 1,2 секунды. */
     private static final double BRAKE_ACCELERATION = 180.0;
     private static final double BOOST_MULTIPLIER = 1.6;
@@ -56,7 +59,7 @@ public class Player {
     private double headingDegrees;
     private double turnVelocity;
     private double flamePhase;
-    private int r = 4;
+    private static final int COLLISION_RADIUS = (int) Math.round(8 * SHIP_SCALE);
     private int speed = 3;
     /** A/D поворачивают, W включает основной двигатель, S тормозит текущий дрейф. */
     private boolean left;
@@ -102,7 +105,7 @@ public class Player {
     }
 
     public int getR() {
-        return this.r * 2;
+        return COLLISION_RADIUS;
     }
 
     public long getFiringDelay() {
@@ -395,11 +398,11 @@ public class Player {
             double forwardX = Math.sin(headingRadians);
             double forwardY = -Math.cos(headingRadians);
             for (int projectile = 0; projectile < projectileCount; projectile++) {
-                double sideOffset = SHOT_OFFSETS[patternIndex][projectile];
-                int spawnX = (int) Math.round(this.x + forwardX * (SPRITE_HEIGHT / 2.0)
+                double sideOffset = SHIP_SCALE * SHOT_OFFSETS[patternIndex][projectile];
+                int spawnX = (int) Math.round(this.x + forwardX * (SPRITE_HEIGHT * SHIP_SCALE / 2.0)
                         + spreadX * sideOffset);
                 int spawnY = (int) Math.round(this.y + SPRITE_CENTER_OFFSET_Y
-                        + forwardY * (SPRITE_HEIGHT / 2.0) + spreadY * sideOffset);
+                        + forwardY * (SPRITE_HEIGHT * SHIP_SCALE / 2.0) + spreadY * sideOffset);
                 GamePanel.bullets.add(new Bullet(SHOT_ANGLES[patternIndex][projectile] + this.headingDegrees,
                         spawnX, spawnY));
             }
@@ -431,7 +434,11 @@ public class Player {
             }
             return;
         }
-        if (!this.up) return;
+        if (!this.up) {
+            this.velocityX *= COAST_DAMPING;
+            this.velocityY *= COAST_DAMPING;
+            return;
+        }
 
         double headingRadians = Math.toRadians(this.headingDegrees);
         this.velocityX += Math.sin(headingRadians) * THRUST_ACCELERATION * boost * FIXED_STEP_SECONDS;
@@ -452,7 +459,7 @@ public class Player {
         if (horizontalInput == 0 && verticalInput == 0) return;
 
         double inputLength = Math.hypot(horizontalInput, verticalInput);
-        double acceleration = THRUST_ACCELERATION * boost * FIXED_STEP_SECONDS / inputLength;
+        double acceleration = EASY_ACCELERATION * boost * FIXED_STEP_SECONDS / inputLength;
         this.velocityX += horizontalInput * acceleration;
         this.velocityY += verticalInput * acceleration;
 
@@ -528,12 +535,12 @@ public class Player {
 
         Graphics2D shipGraphics = (Graphics2D) g.create();
         shipGraphics.translate(drawCenterX, drawCenterY);
+        shipGraphics.scale(SHIP_SCALE, SHIP_SCALE);
         shipGraphics.rotate(Math.toRadians(this.headingDegrees));
         int spriteX = -SPRITE_WIDTH / 2;
         int spriteY = -SPRITE_HEIGHT / 2;
         if (this.recovering) {
             if (this.imgI != null) {
-                // Масштаб сохраняет игровой размер 23×22, несмотря на более крупный исходный PNG.
                 shipGraphics.drawImage((Image) this.imgI, spriteX, spriteY,
                         SPRITE_WIDTH, SPRITE_HEIGHT, null);
             }
@@ -552,6 +559,7 @@ public class Player {
         float outerLength = (float) (7.0 + pulse * 4.0);
         Graphics2D flameGraphics = (Graphics2D) g.create();
         flameGraphics.translate(centerX, centerY);
+        flameGraphics.scale(SHIP_SCALE, SHIP_SCALE);
         flameGraphics.rotate(Math.toRadians(this.headingDegrees));
         drawFlameShape(flameGraphics, 10.0f, outerLength, 4.2f,
                 new Color(235, 43, 30, 210));
@@ -581,6 +589,7 @@ public class Player {
         double pulse = 0.5 + 0.5 * Math.sin(this.flamePhase * 1.7 + 0.8);
         Graphics2D puffGraphics = (Graphics2D) g.create();
         puffGraphics.translate(centerX, centerY);
+        puffGraphics.scale(SHIP_SCALE, SHIP_SCALE);
         puffGraphics.rotate(Math.toRadians(this.headingDegrees));
         for (int puff = 0; puff < 4; puff++) {
             double distance = 1.5 + puff * (1.7 + pulse * 0.5);
@@ -601,6 +610,7 @@ public class Player {
         double pulse = 0.5 + 0.5 * Math.sin(this.flamePhase * 1.4);
         Graphics2D puffGraphics = (Graphics2D) g.create();
         puffGraphics.translate(centerX, centerY);
+        puffGraphics.scale(SHIP_SCALE, SHIP_SCALE);
         for (int engineSide : new int[] {-1, 1}) {
             for (int puff = 0; puff < 3; puff++) {
                 double distance = 1.5 + puff * (1.8 + pulse * 0.4);

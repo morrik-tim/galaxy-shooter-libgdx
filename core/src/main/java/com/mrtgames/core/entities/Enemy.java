@@ -204,6 +204,7 @@ public class Enemy {
                 this.health = 20;
             }
         }
+        this.r = (int) Math.round(this.r * 1.75);
         this.x = Math.random() * (double)GamePanel.WIDTH / 2.0 + (double)(GamePanel.WIDTH / 4);
         this.y = -this.r;
         double angle = Math.random() * 140.0 + 20.0;

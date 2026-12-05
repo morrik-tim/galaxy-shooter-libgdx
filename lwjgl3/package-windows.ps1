@@ -175,7 +175,32 @@ function Get-WindowResources([string]$name) {
 }
 $helperResources = Get-WindowResources 'UpdateInstaller'
 $removeResources = Get-WindowResources 'Uninstall'
-& $compiler /nologo /target:winexe /optimize+ /codepage:65001 "/out:$helper" @helperResources (Join-Path $PSScriptRoot 'windows\UpdateInstaller.cs') $payloadSource
+# Те же PNG использует окно LibGDX. Windows выбирает размер под DPI и место показа.
+$icons = foreach ($name in 'logo-16.png','logo-32.png','logo-48.png','logo.png') {
+    $bytes = [IO.File]::ReadAllBytes((Join-Path $art "img/$name"))
+    [pscustomobject]@{ Size = [int]$bytes[19]; Data = $bytes }
+}
+$writer = [IO.BinaryWriter]::new([IO.File]::Create($iconPath))
+try {
+    $writer.Write([uint16]0)
+    $writer.Write([uint16]1)
+    $writer.Write([uint16]$icons.Count)
+    $offset = 6 + 16 * $icons.Count
+    foreach ($icon in $icons) {
+        $writer.Write([byte]$icon.Size)
+        $writer.Write([byte]$icon.Size)
+        $writer.Write([uint16]0)
+        $writer.Write([uint16]1)
+        $writer.Write([uint16]32)
+        $writer.Write([uint32]$icon.Data.Length)
+        $writer.Write([uint32]$offset)
+        $offset += $icon.Data.Length
+    }
+    foreach ($icon in $icons) { $writer.Write([byte[]]$icon.Data) }
+} finally {
+    $writer.Dispose()
+}
+& $compiler /nologo /target:winexe /optimize+ /codepage:65001 "/win32icon:$iconPath" "/out:$helper" @helperResources (Join-Path $PSScriptRoot 'windows\UpdateInstaller.cs') $payloadSource
 if ($LASTEXITCODE -ne 0) { throw 'Failed to build the Windows update helper.' }
 
 # В установщик входят только нативные библиотеки Windows x64 и общая desktop-библиотека LibGDX.
@@ -201,41 +226,6 @@ if (-not (Get-ChildItem -LiteralPath $packageLibDirectory -File -Filter '*-nativ
     '--output' $runtimeDirectory
 if ($LASTEXITCODE -ne 0) {
     throw 'jlink failed to create the bundled Java runtime.'
-}
-
-# Упаковываем логотип игры в формат ICO, который ожидает Windows-установщик.
-$logoPath = Join-Path $projectRoot 'assets\com\mrtGames\res\img\logo.png'
-if (-not (Test-Path -LiteralPath $logoPath -PathType Leaf)) {
-    throw "The game icon source was not found: $logoPath"
-}
-$pngBytes = [System.IO.File]::ReadAllBytes($logoPath)
-if ($pngBytes.Length -lt 24 -or $pngBytes[0] -ne 137 -or $pngBytes[1] -ne 80) {
-    throw "The game icon source is not a valid PNG: $logoPath"
-}
-$iconWidth = ([int]$pngBytes[16] -shl 24) -bor ([int]$pngBytes[17] -shl 16) -bor
-    ([int]$pngBytes[18] -shl 8) -bor [int]$pngBytes[19]
-$iconHeight = ([int]$pngBytes[20] -shl 24) -bor ([int]$pngBytes[21] -shl 16) -bor
-    ([int]$pngBytes[22] -shl 8) -bor [int]$pngBytes[23]
-if ($iconWidth -gt 256 -or $iconHeight -gt 256 -or $iconWidth -lt 1 -or $iconHeight -lt 1) {
-    throw "The game icon must be between 1 and 256 pixels per side: ${iconWidth}x${iconHeight}"
-}
-$iconStream = [System.IO.File]::Create($iconPath)
-$iconWriter = [System.IO.BinaryWriter]::new($iconStream)
-try {
-    $iconWriter.Write([UInt16]0)
-    $iconWriter.Write([UInt16]1)
-    $iconWriter.Write([UInt16]1)
-    $iconWriter.Write([byte]$(if ($iconWidth -eq 256) { 0 } else { $iconWidth }))
-    $iconWriter.Write([byte]$(if ($iconHeight -eq 256) { 0 } else { $iconHeight }))
-    $iconWriter.Write([byte]0)
-    $iconWriter.Write([byte]0)
-    $iconWriter.Write([UInt16]1)
-    $iconWriter.Write([UInt16]32)
-    $iconWriter.Write([UInt32]$pngBytes.Length)
-    $iconWriter.Write([UInt32]22)
-    $iconWriter.Write($pngBytes)
-} finally {
-    $iconWriter.Dispose()
 }
 
 $wixBinDirectory = Get-WixBinDirectory -ConfiguredHome $WixHome
@@ -275,7 +265,7 @@ $featureAnchor = '<ComponentGroupRef Id="Shortcuts"/>'
 if (-not $mainWix.Contains($featureAnchor)) { throw 'Windows shortcut feature was not found.' }
 $links = [xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'windows\uninstall-shortcuts.wxi') -Raw)
 $uninstaller = Join-Path $buildDirectory 'Uninstall.exe'
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$uninstaller" @removeResources (Join-Path $PSScriptRoot 'windows\Uninstall.cs')
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/win32icon:$iconPath" "/out:$uninstaller" @removeResources (Join-Path $PSScriptRoot 'windows\Uninstall.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Failed to build Uninstall.exe.' }
 $links.SelectSingleNode('//*[@Id="GameUninstaller"]').SetAttribute('Source', $uninstaller)
 $mainWix = $mainWix.Replace($featureAnchor, $featureAnchor + '<ComponentRef Id="UninstallLinks"/><ComponentRef Id="UninstallProgram"/>')

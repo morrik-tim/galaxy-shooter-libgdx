@@ -15,6 +15,9 @@ public final class Lwjgl3Launcher {
 
         Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
         configuration.setTitle("Galaxy Shooter");
+        String icons = "com/mrtGames/res/img/logo";
+        configuration.setWindowIcon(com.badlogic.gdx.Files.FileType.Classpath,
+                icons + "-16.png", icons + "-32.png", icons + "-48.png", icons + ".png");
         configuration.setWindowedMode(430, 932);
         configuration.setResizable(true);
         configuration.useVsync(true);

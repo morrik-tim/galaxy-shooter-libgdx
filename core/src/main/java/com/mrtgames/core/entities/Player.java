@@ -24,14 +24,14 @@ public class Player {
     private static final int MAX_SPEED = 6;
     /** Скорость задаётся в пикселях в секунду; симуляция делает 60 шагов в секунду. */
     private static final double FIXED_STEP_SECONDS = 1.0 / GamePanel.UPDATE_RATE;
-    private static final double BASE_MAX_VELOCITY = 220.0;
-    private static final double SPEED_UPGRADE_BONUS = 20.0;
-    private static final double THRUST_ACCELERATION = 170.0;
-    private static final double EASY_ACCELERATION = 260.0;
+    private static final double BASE_MAX_VELOCITY = 160.0;
+    private static final double SPEED_UPGRADE_BONUS = 10.0;
+    private static final double THRUST_ACCELERATION = 140.0;
+    private static final double EASY_ACCELERATION = 200.0;
     private static final double COAST_DAMPING = Math.pow(0.35, FIXED_STEP_SECONDS);
     /** Мягкое торможение гасит скорость 220 px/s примерно за 1,2 секунды. */
     private static final double BRAKE_ACCELERATION = 180.0;
-    private static final double BOOST_MULTIPLIER = 1.6;
+    private static final double BOOST_MULTIPLIER = 1.25;
     private static final double TURN_ACCELERATION = 420.0;
     private static final double MAX_TURN_RATE = 120.0;
     /** После отпускания A/D вращение затухает достаточно быстро для точного прицеливания. */

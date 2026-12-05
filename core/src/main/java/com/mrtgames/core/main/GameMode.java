@@ -2,20 +2,24 @@ package com.mrtgames.core.main;
 
 /** Сложность забега, схема управления и ограничения на боезапас и броню. */
 public enum GameMode {
-    EASY("EASY", -1, 0, 0, 0, 0),
-    NORMAL("NORMAL", -1, 0, 0, 0, 0),
-    HARDCORE("HARDCORE", 160, 1, 240, 40, 3);
+    EASY("EASY", 4, 0.8, -1, 0, 0, 0, 0),
+    NORMAL("NORMAL", 3, 1.0, -1, 0, 0, 0, 0),
+    HARDCORE("HARDCORE", 2, 1.08, 160, 1, 240, 40, 3);
 
     private final String displayName;
+    private final int startingLives;
+    private final double enemySpeedMultiplier;
     private final int startingAmmo;
     private final int startingArmor;
     private final int maxAmmo;
     private final int ammoPickupAmount;
     private final int maxArmor;
 
-    GameMode(String displayName, int startingAmmo, int startingArmor, int maxAmmo,
+    GameMode(String displayName, int startingLives, double enemySpeedMultiplier, int startingAmmo, int startingArmor, int maxAmmo,
             int ammoPickupAmount, int maxArmor) {
         this.displayName = displayName;
+        this.startingLives = startingLives;
+        this.enemySpeedMultiplier = enemySpeedMultiplier;
         this.startingAmmo = startingAmmo;
         this.startingArmor = startingArmor;
         this.maxAmmo = maxAmmo;
@@ -25,6 +29,14 @@ public enum GameMode {
 
     public String getDisplayName() {
         return displayName;
+    }
+
+    public int getStartingLives() {
+        return startingLives;
+    }
+
+    public double getEnemySpeedMultiplier() {
+        return enemySpeedMultiplier;
     }
 
     public int getStartingAmmo() {

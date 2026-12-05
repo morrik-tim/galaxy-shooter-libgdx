@@ -276,11 +276,11 @@ public class Player {
         this.shifting = false;
         this.recovering = false;
         this.recoveryTimer = 0L;
-        this.lives = 3;
         this.score = 0;
         this.powerLevel = 0;
         this.power = 0;
         this.gameMode = mode == null ? GameMode.NORMAL : mode;
+        this.lives = this.gameMode.getStartingLives();
         this.ammo = this.gameMode.getStartingAmmo();
         this.armor = this.gameMode.getStartingArmor();
         System.arraycopy(DEFAULT_REQUIRED_POWER, 0, this.requiredPower, 0, DEFAULT_REQUIRED_POWER.length);

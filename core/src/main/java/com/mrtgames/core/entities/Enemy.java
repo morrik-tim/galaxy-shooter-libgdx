@@ -87,8 +87,8 @@ public class Enemy {
         int sizeIndex = (type - 1) * 3 + (rank - 1);
         this.r = (int) Math.round((4 + sizeIndex) * 1.75);
         this.health = 2 + sizeIndex;
-        // При 60 шагах в секунду скорость плавно снижается со 180 до 60 пикселей в секунду.
-        this.speed = 3.0 - 0.10 * sizeIndex;
+        // В Normal при 60 шагах в секунду скорость плавно снижается со 180 до 60 пикселей в секунду.
+        this.speed = (3.0 - 0.10 * sizeIndex) * GamePanel.getGameMode().getEnemySpeedMultiplier();
         this.x = Math.random() * (double)GamePanel.WIDTH / 2.0 + (double)(GamePanel.WIDTH / 4);
         this.y = -this.r;
         double angle = Math.random() * 140.0 + 20.0;

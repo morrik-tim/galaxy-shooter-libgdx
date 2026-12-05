@@ -236,6 +236,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     }
 
     private boolean crosshairActive;
+    private boolean leftWasDown;
+    private boolean firingWithMouse;
 
     /** Переводит координаты указателя из размера окна в логические координаты игры. */
     private void updatePointer() {
@@ -251,7 +253,17 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         GamePanel.mouseX = Math.round(pointerPosition.x);
         // Координаты игрового экрана учитывают верхнюю полосу HUD; меню начинается от поля.
         GamePanel.mouseY = Math.round(pointerPosition.y) - (playing ? GamePanel.HUD_TOP_HEIGHT : 0);
-        GamePanel.leftMouse = Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT);
+        boolean leftDown = Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT);
+        boolean overField = GamePanel.mouseX >= 0 && GamePanel.mouseX < GamePanel.WIDTH
+                && GamePanel.mouseY >= 0 && GamePanel.mouseY < GamePanel.HEIGHT;
+        if (!aiming || !leftDown) firingWithMouse = false;
+        else if (!leftWasDown && overField) firingWithMouse = true;
+        if (GamePanel.getGameMode() == GameMode.MOUSE_TEST && GamePanel.player != null) {
+            GamePanel.player.setFiring(firingWithMouse);
+        }
+        // Нажатие, начавшее очередь, не активирует паузу при перемещении мыши через HUD.
+        GamePanel.leftMouse = leftDown && !firingWithMouse;
+        leftWasDown = leftDown;
     }
 
     /** Адаптирует клавиатуру и мышь LibGDX к действиям восстановленной игры. */
@@ -278,7 +290,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     GamePanel.player.setDown(true);
                     return true;
                 case com.badlogic.gdx.Input.Keys.SPACE:
-                    if (isGameState()) GamePanel.player.setFiring(true);
+                    if (isGameState() && GamePanel.getGameMode() != GameMode.MOUSE_TEST) GamePanel.player.setFiring(true);
                     return true;
                 case com.badlogic.gdx.Input.Keys.SHIFT_LEFT:
                 case com.badlogic.gdx.Input.Keys.SHIFT_RIGHT:
@@ -335,7 +347,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     GamePanel.player.setDown(false);
                     return true;
                 case com.badlogic.gdx.Input.Keys.SPACE:
-                    GamePanel.player.setFiring(false);
+                    if (GamePanel.getGameMode() != GameMode.MOUSE_TEST) GamePanel.player.setFiring(false);
                     return true;
                 case com.badlogic.gdx.Input.Keys.SHIFT_LEFT:
                 case com.badlogic.gdx.Input.Keys.SHIFT_RIGHT:

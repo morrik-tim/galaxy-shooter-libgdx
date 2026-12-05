@@ -378,7 +378,7 @@ public class Player {
 
     /** Нос корабля направлен вверх либо следует за прицелом в координатах игрового поля. */
     private void updateRotation() {
-        if (this.gameMode != GameMode.MOUSE_TEST) {
+        if (!GamePanel.usesMouseAim()) {
             this.headingDegrees = 0.0;
             return;
         }

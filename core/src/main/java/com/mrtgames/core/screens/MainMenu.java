@@ -16,10 +16,10 @@ public class MainMenu {
     private static final int BUTTON_HEIGHT = 56;
     private static final int SAVED_BUTTON_HEIGHT = 46;
     private static final int MODE_BUTTON_WIDTH = 260;
-    private static final int MODE_BUTTON_HEIGHT = 40;
+    private static final int MODE_BUTTON_HEIGHT = 32;
     private static final int MODE_CENTER_Y = 246;
-    private static final int MODE_DESCRIPTION_Y = 286;
-    private static final int CHECKPOINT_DESCRIPTION_Y = 309;
+    private static final int CONTROLS_CENTER_Y = 284;
+    private static final int CHECKPOINT_DESCRIPTION_Y = 315;
     private static final int CONTINUE_BUTTON_Y = 345;
     private static final int NEW_GAME_BUTTON_Y = 401;
     private static final int SAVED_EXIT_BUTTON_Y = 457;
@@ -27,6 +27,7 @@ public class MainMenu {
     private boolean continueHovered;
     private boolean newGameHovered;
     private boolean exitHovered;
+    private boolean controlsHovered;
     private boolean modeHovered;
     private boolean mouseWasDown;
 
@@ -44,6 +45,8 @@ public class MainMenu {
         int exitY = 422;
         modeHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX,
                 MODE_CENTER_Y, MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT);
+        controlsHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX,
+                CONTROLS_CENTER_Y, MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT);
         startHovered = !hasCheckpoint && (GamePanel.enter
                 || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, startY, BUTTON_WIDTH, BUTTON_HEIGHT));
         continueHovered = hasCheckpoint
@@ -57,6 +60,8 @@ public class MainMenu {
 
         if (modeHovered && mouseClicked) {
             GamePanel.toggleSelectedMode();
+        } else if (controlsHovered && mouseClicked) {
+            GamePanel.toggleMouseAim();
         } else if (hasCheckpoint && continueHovered && mouseClicked) {
             GamePanel.continueSavedRun();
         } else if (hasCheckpoint && newGameHovered && mouseClicked) {
@@ -80,23 +85,8 @@ public class MainMenu {
         GameMode selectedMode = GamePanel.getSelectedMode();
         UiTheme.drawButton(g, "MODE: " + selectedMode.getDisplayName(), centerX, MODE_CENTER_Y,
                 MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT, modeHovered, false);
-        String modeDescription;
-        Color modeDescriptionColor;
-        if (selectedMode == GameMode.EASY) {
-            modeDescription = "CLASSIC WASD  ·  INERTIA";
-            modeDescriptionColor = UiTheme.CYAN;
-        } else if (selectedMode == GameMode.MOUSE_TEST) {
-            modeDescription = "MOUSE AIM  ·  UNLIMITED AMMO";
-            modeDescriptionColor = UiTheme.CYAN;
-        } else if (selectedMode == GameMode.HARDCORE) {
-            modeDescription = "160 AMMO  ·  1 ARMOR";
-            modeDescriptionColor = UiTheme.GOLD;
-        } else {
-            modeDescription = "CLASSIC WASD  ·  UNLIMITED AMMO";
-            modeDescriptionColor = UiTheme.MUTED;
-        }
-        UiTheme.drawCenteredText(g, modeDescription, centerX, MODE_DESCRIPTION_Y, UiTheme.SMALL_FONT,
-                modeDescriptionColor);
+        UiTheme.drawButton(g, GamePanel.usesMouseAim() ? "WASD + MOUSE" : "WASD ONLY",
+                centerX, CONTROLS_CENTER_Y, MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT, controlsHovered, false);
         ProgressSave.Checkpoint checkpoint = GamePanel.getSavedProgress();
         if (checkpoint == null) {
             UiTheme.drawButton(g, "START GAME", centerX, 342, BUTTON_WIDTH, BUTTON_HEIGHT,
@@ -114,7 +104,7 @@ public class MainMenu {
             UiTheme.drawButton(g, "EXIT", centerX, SAVED_EXIT_BUTTON_Y,
                     BUTTON_WIDTH, SAVED_BUTTON_HEIGHT, exitHovered, false);
         }
-        String controls = selectedMode != GameMode.MOUSE_TEST
+        String controls = !GamePanel.usesMouseAim()
                 ? "WASD MOVE   ·   SHIFT BOOST   ·   SPACE FIRE"
                 : "W/S THRUST  ·  A/D STRAFE  ·  LMB FIRE";
         UiTheme.drawCenteredText(g, controls, centerX, 512,

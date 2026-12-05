@@ -12,7 +12,7 @@ import java.nio.file.StandardOpenOption;
 
 /** Хранит один контрольный пункт забега в корневой папке игры. */
 public final class ProgressSave {
-    private static final int FORMAT_VERSION = 2;
+    private static final int FORMAT_VERSION = 3;
     private static final int LAST_WAVE = 21;
     private static final Path SAVE_FILE = GameDataDirectory.resolve("progress.sav");
     private static final Path TEMP_FILE = GameDataDirectory.resolve("progress.sav.tmp");
@@ -22,7 +22,7 @@ public final class ProgressSave {
 
     /** Снимок состояния игрока на старте сохранённой волны. */
     public record Checkpoint(int waveNumber, int score, int lives, int powerLevel, int power, int speed,
-            GameMode gameMode, int ammo, int armor) {
+            GameMode gameMode, int ammo, int armor, boolean mouseAim) {
     }
 
     /** Загружает и проверяет единственный сохранённый контрольный пункт. */
@@ -43,8 +43,10 @@ public final class ProgressSave {
                         Integer.parseInt(values[6]),
                         GameMode.NORMAL,
                         GameMode.NORMAL.getStartingAmmo(),
-                        0);
-            } else if (formatVersion == FORMAT_VERSION && values.length == 10) {
+                        0, false);
+            } else if ((formatVersion == 2 && values.length == 10)
+                    || (formatVersion == FORMAT_VERSION && values.length == 11)) {
+                boolean legacyMouse = formatVersion == 2 && "MOUSE_TEST".equals(values[7]);
                 checkpoint = new Checkpoint(
                         Integer.parseInt(values[1]),
                         Integer.parseInt(values[2]),
@@ -52,9 +54,10 @@ public final class ProgressSave {
                         Integer.parseInt(values[4]),
                         Integer.parseInt(values[5]),
                         Integer.parseInt(values[6]),
-                        GameMode.valueOf(values[7]),
+                        legacyMouse ? GameMode.NORMAL : GameMode.valueOf(values[7]),
                         Integer.parseInt(values[8]),
-                        Integer.parseInt(values[9]));
+                        Integer.parseInt(values[9]),
+                        legacyMouse || (formatVersion == FORMAT_VERSION && "MOUSE".equals(values[10])));
             } else {
                 removeInvalidSave();
                 return null;
@@ -79,7 +82,7 @@ public final class ProgressSave {
         String contents = FORMAT_VERSION + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
                 + "|" + checkpoint.lives() + "|" + checkpoint.powerLevel() + "|" + checkpoint.power()
                 + "|" + checkpoint.speed() + "|" + checkpoint.gameMode().name() + "|" + checkpoint.ammo()
-                + "|" + checkpoint.armor();
+                + "|" + checkpoint.armor() + "|" + (checkpoint.mouseAim() ? "MOUSE" : "KEYBOARD");
 
         try {
             Files.writeString(TEMP_FILE, contents, StandardCharsets.UTF_8,

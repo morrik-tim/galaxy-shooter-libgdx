@@ -4,8 +4,7 @@ package com.mrtgames.core.main;
 public enum GameMode {
     EASY("EASY", -1, 0, 0, 0, 0),
     NORMAL("NORMAL", -1, 0, 0, 0, 0),
-    HARDCORE("HARDCORE", 160, 1, 240, 40, 3),
-    MOUSE_TEST("MOUSE TEST", -1, 0, 0, 0, 0);
+    HARDCORE("HARDCORE", 160, 1, 240, 40, 3);
 
     private final String displayName;
     private final int startingAmmo;
@@ -52,13 +51,12 @@ public enum GameMode {
         return this == HARDCORE;
     }
 
-    /** Переключает сложность по кругу: обычный режим, хардкор, лёгкий и тестовый режимы. */
+    /** Переключает сложность по кругу: обычный режим, хардкор, лёгкий режим. */
     public GameMode next() {
         return switch (this) {
             case NORMAL -> HARDCORE;
             case HARDCORE -> EASY;
-            case EASY -> MOUSE_TEST;
-            case MOUSE_TEST -> NORMAL;
+            case EASY -> NORMAL;
         };
     }
 }

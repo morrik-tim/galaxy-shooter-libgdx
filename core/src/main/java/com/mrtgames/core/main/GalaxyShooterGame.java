@@ -243,7 +243,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private void updatePointer() {
         pointerPosition.set(Gdx.input.getX(), Gdx.input.getY(), 0f);
         boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
-        boolean aiming = playing && GamePanel.getGameMode() == GameMode.MOUSE_TEST;
+        boolean aiming = playing && GamePanel.usesMouseAim();
         if (aiming != crosshairActive) {
             Gdx.graphics.setSystemCursor(aiming ? com.badlogic.gdx.graphics.Cursor.SystemCursor.Crosshair
                     : com.badlogic.gdx.graphics.Cursor.SystemCursor.Arrow);
@@ -258,7 +258,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 && GamePanel.mouseY >= 0 && GamePanel.mouseY < GamePanel.HEIGHT;
         if (!aiming || !leftDown) firingWithMouse = false;
         else if (!leftWasDown && overField) firingWithMouse = true;
-        if (GamePanel.getGameMode() == GameMode.MOUSE_TEST && GamePanel.player != null) {
+        if (GamePanel.usesMouseAim() && GamePanel.player != null) {
             GamePanel.player.setFiring(firingWithMouse);
         }
         // Нажатие, начавшее очередь, не активирует паузу при перемещении мыши через HUD.
@@ -290,7 +290,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     GamePanel.player.setDown(true);
                     return true;
                 case com.badlogic.gdx.Input.Keys.SPACE:
-                    if (isGameState() && GamePanel.getGameMode() != GameMode.MOUSE_TEST) GamePanel.player.setFiring(true);
+                    if (isGameState() && !GamePanel.usesMouseAim()) GamePanel.player.setFiring(true);
                     return true;
                 case com.badlogic.gdx.Input.Keys.SHIFT_LEFT:
                 case com.badlogic.gdx.Input.Keys.SHIFT_RIGHT:
@@ -347,7 +347,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     GamePanel.player.setDown(false);
                     return true;
                 case com.badlogic.gdx.Input.Keys.SPACE:
-                    if (GamePanel.getGameMode() != GameMode.MOUSE_TEST) GamePanel.player.setFiring(false);
+                    if (!GamePanel.usesMouseAim()) GamePanel.player.setFiring(false);
                     return true;
                 case com.badlogic.gdx.Input.Keys.SHIFT_LEFT:
                 case com.badlogic.gdx.Input.Keys.SHIFT_RIGHT:

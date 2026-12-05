@@ -56,6 +56,7 @@ public class GamePanel
     private final GameRenderer renderer = new GameRenderer();
     private static GameSimulation activeSimulation;
     private static ProgressSave.Checkpoint savedProgress;
+    private static boolean mouseAim;
     private static GameMode selectedMode = GameMode.NORMAL;
     private static GameMode gameMode = GameMode.NORMAL;
     private float updateAccumulator;
@@ -113,6 +114,7 @@ public class GamePanel
         player = new Player();
         records = new Records();
         savedProgress = ProgressSave.load();
+        mouseAim = savedProgress != null && savedProgress.mouseAim();
         selectedMode = GameMode.NORMAL;
         gameMode = GameMode.NORMAL;
         bullets = new ArrayList<>();
@@ -282,7 +284,7 @@ public class GamePanel
         }
         ProgressSave.Checkpoint checkpoint = new ProgressSave.Checkpoint(wave, player.getScore(), player.getLives(),
                 player.getPowerLevel(), player.getPower(), player.getSpeed(), gameMode,
-                player.getAmmo(), player.getArmor());
+                player.getAmmo(), player.getArmor(), mouseAim);
         if (ProgressSave.save(checkpoint)) savedProgress = checkpoint;
     }
 
@@ -294,6 +296,14 @@ public class GamePanel
 
     public static ProgressSave.Checkpoint getSavedProgress() {
         return savedProgress;
+    }
+
+    public static boolean usesMouseAim() {
+        return mouseAim;
+    }
+
+    public static void toggleMouseAim() {
+        mouseAim = !mouseAim;
     }
 
     public static GameMode getSelectedMode() {

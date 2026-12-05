@@ -313,6 +313,7 @@ public class Player {
 
     /** Обновляет движение и стрельбу; этот метод вызывается фиксированным шагом симуляции. */
     public void update() {
+        this.updateRotation();
         this.updateVelocity();
         this.updatePosition();
         this.updateRotation();
@@ -351,7 +352,7 @@ public class Player {
         }
     }
 
-    /** Тяга по осям экрана и инерция одинаковы при любом способе прицеливания. */
+    /** Тяга задаётся относительно носа. В классических режимах нос всегда направлен вверх. */
     private void updateVelocity() {
         double boost = this.shifting ? BOOST_MULTIPLIER : 1.0;
         int horizontalInput = (this.right ? 1 : 0) - (this.left ? 1 : 0);
@@ -360,8 +361,11 @@ public class Player {
 
         double inputLength = Math.hypot(horizontalInput, verticalInput);
         double acceleration = CLASSIC_ACCELERATION * boost * FIXED_STEP_SECONDS / inputLength;
-        this.velocityX += horizontalInput * acceleration;
-        this.velocityY += verticalInput * acceleration;
+        double angle = Math.toRadians(this.headingDegrees);
+        double cos = Math.cos(angle);
+        double sin = Math.sin(angle);
+        this.velocityX += (horizontalInput * cos - verticalInput * sin) * acceleration;
+        this.velocityY += (horizontalInput * sin + verticalInput * cos) * acceleration;
 
         double maxVelocity = (BASE_MAX_VELOCITY + (this.speed - 3) * SPEED_UPGRADE_BONUS) * boost;
         double currentSpeed = Math.hypot(this.velocityX, this.velocityY);
@@ -418,15 +422,9 @@ public class Player {
 
         double drawCenterX = this.x + shakeX;
         double drawCenterY = this.y + SPRITE_CENTER_OFFSET_Y + shakeY;
-        // Переводим экранное направление тяги в систему координат повёрнутого корпуса.
-        int horizontal = (right ? 1 : 0) - (left ? 1 : 0);
-        int vertical = (down ? 1 : 0) - (up ? 1 : 0);
-        double angle = Math.toRadians(headingDegrees);
-        double lateral = horizontal * Math.cos(angle) + vertical * Math.sin(angle);
-        double forward = horizontal * Math.sin(angle) - vertical * Math.cos(angle);
-        if (forward > 0.25) drawMainEngineFlame(g, drawCenterX, drawCenterY);
-        if (forward < -0.25) drawReversePuffs(g, drawCenterX, drawCenterY);
-        if (Math.abs(lateral) > 0.25) drawRotationPuffs(g, drawCenterX, drawCenterY, lateral > 0 ? -1 : 1);
+        if (up && !down) drawMainEngineFlame(g, drawCenterX, drawCenterY);
+        if (down && !up) drawReversePuffs(g, drawCenterX, drawCenterY);
+        if (left != right) drawRotationPuffs(g, drawCenterX, drawCenterY, left ? 1 : -1);
 
         Graphics2D shipGraphics = (Graphics2D) g.create();
         shipGraphics.translate(drawCenterX, drawCenterY);

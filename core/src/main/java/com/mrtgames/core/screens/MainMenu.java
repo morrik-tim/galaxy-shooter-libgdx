@@ -116,7 +116,7 @@ public class MainMenu {
         }
         String controls = selectedMode != GameMode.MOUSE_TEST
                 ? "WASD MOVE   ·   SHIFT BOOST   ·   SPACE FIRE"
-                : "WASD MOVE  ·  MOUSE AIM  ·  LMB FIRE";
+                : "W/S THRUST  ·  A/D STRAFE  ·  LMB FIRE";
         UiTheme.drawCenteredText(g, controls, centerX, 512,
                 UiTheme.SMALL_FONT, UiTheme.MUTED);
         UiTheme.drawCenteredText(g, "DEVELOPED BY MARAT", centerX, GamePanel.HEIGHT - 43,

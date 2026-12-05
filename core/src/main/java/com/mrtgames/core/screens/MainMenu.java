@@ -85,11 +85,14 @@ public class MainMenu {
         if (selectedMode == GameMode.EASY) {
             modeDescription = "CLASSIC WASD  ·  INERTIA";
             modeDescriptionColor = UiTheme.CYAN;
+        } else if (selectedMode == GameMode.MOUSE_TEST) {
+            modeDescription = "MOUSE AIM  ·  UNLIMITED AMMO";
+            modeDescriptionColor = UiTheme.CYAN;
         } else if (selectedMode == GameMode.HARDCORE) {
             modeDescription = "160 AMMO  ·  1 ARMOR";
             modeDescriptionColor = UiTheme.GOLD;
         } else {
-            modeDescription = "ROTATE  ·  THRUST  ·  BRAKE  ·  UNLIMITED AMMO";
+            modeDescription = "CLASSIC WASD  ·  UNLIMITED AMMO";
             modeDescriptionColor = UiTheme.MUTED;
         }
         UiTheme.drawCenteredText(g, modeDescription, centerX, MODE_DESCRIPTION_Y, UiTheme.SMALL_FONT,
@@ -111,9 +114,9 @@ public class MainMenu {
             UiTheme.drawButton(g, "EXIT", centerX, SAVED_EXIT_BUTTON_Y,
                     BUTTON_WIDTH, SAVED_BUTTON_HEIGHT, exitHovered, false);
         }
-        String controls = selectedMode == GameMode.EASY
+        String controls = selectedMode != GameMode.MOUSE_TEST
                 ? "WASD MOVE   ·   SHIFT BOOST   ·   SPACE FIRE"
-                : "W THRUST   ·   A/D TURN   ·   S BRAKE   ·   SPACE FIRE";
+                : "MOUSE AIM  ·  W THRUST  ·  S BRAKE  ·  SPACE FIRE";
         UiTheme.drawCenteredText(g, controls, centerX, 512,
                 UiTheme.SMALL_FONT, UiTheme.MUTED);
         UiTheme.drawCenteredText(g, "DEVELOPED BY MARAT", centerX, GamePanel.HEIGHT - 43,

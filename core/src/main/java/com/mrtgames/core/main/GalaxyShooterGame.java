@@ -235,10 +235,18 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         return Math.max(0, Math.min(255, (int) Math.round(channel)));
     }
 
+    private boolean crosshairActive;
+
     /** Переводит координаты указателя из размера окна в логические координаты игры. */
     private void updatePointer() {
         pointerPosition.set(Gdx.input.getX(), Gdx.input.getY(), 0f);
         boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
+        boolean aiming = playing && GamePanel.getGameMode() == GameMode.MOUSE_TEST;
+        if (aiming != crosshairActive) {
+            Gdx.graphics.setSystemCursor(aiming ? com.badlogic.gdx.graphics.Cursor.SystemCursor.Crosshair
+                    : com.badlogic.gdx.graphics.Cursor.SystemCursor.Arrow);
+            crosshairActive = aiming;
+        }
         (playing ? viewport : menuViewport).unproject(pointerPosition);
         GamePanel.mouseX = Math.round(pointerPosition.x);
         // Координаты игрового экрана учитывают верхнюю полосу HUD; меню начинается от поля.

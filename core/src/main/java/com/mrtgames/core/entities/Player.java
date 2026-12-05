@@ -27,15 +27,11 @@ public class Player {
     private static final double BASE_MAX_VELOCITY = 160.0;
     private static final double SPEED_UPGRADE_BONUS = 10.0;
     private static final double THRUST_ACCELERATION = 140.0;
-    private static final double EASY_ACCELERATION = 200.0;
+    private static final double CLASSIC_ACCELERATION = 200.0;
     private static final double COAST_DAMPING = Math.pow(0.35, FIXED_STEP_SECONDS);
     /** Мягкое торможение гасит скорость 220 px/s примерно за 1,2 секунды. */
     private static final double BRAKE_ACCELERATION = 180.0;
     private static final double BOOST_MULTIPLIER = 1.25;
-    private static final double TURN_ACCELERATION = 420.0;
-    private static final double MAX_TURN_RATE = 120.0;
-    /** После отпускания A/D вращение затухает достаточно быстро для точного прицеливания. */
-    private static final double TURN_DAMPING_PER_STEP = Math.pow(0.001, FIXED_STEP_SECONDS);
     private static final int[] DEFAULT_REQUIRED_POWER = {1, 2, 3, 4, 5, 6};
     /** Красный спрайт и тряска длятся столько же, сколько защита после попадания: 1,3 секунды. */
     private static final long DAMAGE_FEEDBACK_DURATION_NANOS = 1_300_000_000L;
@@ -57,7 +53,6 @@ public class Player {
     private double velocityX;
     private double velocityY;
     private double headingDegrees;
-    private double turnVelocity;
     private double flamePhase;
     private static final int COLLISION_RADIUS = (int) Math.round(8 * SHIP_SCALE);
     private int speed = 3;
@@ -273,7 +268,6 @@ public class Player {
         this.velocityX = 0.0;
         this.velocityY = 0.0;
         this.headingDegrees = 0.0;
-        this.turnVelocity = 0.0;
         this.flamePhase = 0.0;
         this.speed = 3;
         this.left = false;
@@ -364,8 +358,8 @@ public class Player {
     /** Применяет выбранную схему управления, сохраняя инерцию во всех режимах. */
     private void updateVelocity() {
         double boost = this.shifting ? BOOST_MULTIPLIER : 1.0;
-        if (this.gameMode == GameMode.EASY) {
-            this.updateEasyVelocity(boost);
+        if (this.gameMode != GameMode.MOUSE_TEST) {
+            this.updateClassicVelocity(boost);
             return;
         }
         if (this.down) {
@@ -396,14 +390,14 @@ public class Player {
         }
     }
 
-    /** В лёгком режиме WASD создают тягу по экранным осям, а диагональ нормализуется. */
-    private void updateEasyVelocity(double boost) {
+    /** В классической схеме WASD создают тягу по экранным осям, а диагональ нормализуется. */
+    private void updateClassicVelocity(double boost) {
         int horizontalInput = (this.right ? 1 : 0) - (this.left ? 1 : 0);
         int verticalInput = (this.down ? 1 : 0) - (this.up ? 1 : 0);
         if (horizontalInput == 0 && verticalInput == 0) return;
 
         double inputLength = Math.hypot(horizontalInput, verticalInput);
-        double acceleration = EASY_ACCELERATION * boost * FIXED_STEP_SECONDS / inputLength;
+        double acceleration = CLASSIC_ACCELERATION * boost * FIXED_STEP_SECONDS / inputLength;
         this.velocityX += horizontalInput * acceleration;
         this.velocityY += verticalInput * acceleration;
 
@@ -416,23 +410,17 @@ public class Player {
         }
     }
 
-    /** Разгоняет вращение на A/D и сохраняет короткую инерцию поворота после отпускания. */
+    /** Нос корабля направлен вверх либо следует за прицелом в координатах игрового поля. */
     private void updateRotation() {
-        if (this.gameMode == GameMode.EASY) {
+        if (this.gameMode != GameMode.MOUSE_TEST) {
             this.headingDegrees = 0.0;
-            this.turnVelocity = 0.0;
             return;
         }
-        int turnDirection = (this.right ? 1 : 0) - (this.left ? 1 : 0);
-        if (turnDirection == 0) {
-            this.turnVelocity *= TURN_DAMPING_PER_STEP;
-            if (Math.abs(this.turnVelocity) < 0.5) this.turnVelocity = 0.0;
-        } else {
-            this.turnVelocity += turnDirection * TURN_ACCELERATION * FIXED_STEP_SECONDS;
-            this.turnVelocity = Math.max(-MAX_TURN_RATE, Math.min(MAX_TURN_RATE, this.turnVelocity));
+        double dx = GamePanel.mouseX - this.x;
+        double dy = GamePanel.mouseY - (this.y + SPRITE_CENTER_OFFSET_Y);
+        if (dx * dx + dy * dy >= 1.0) {
+            this.headingDegrees = Math.toDegrees(Math.atan2(dx, -dy));
         }
-        this.headingDegrees = (this.headingDegrees + this.turnVelocity * FIXED_STEP_SECONDS) % 360.0;
-        if (this.headingDegrees < 0.0) this.headingDegrees += 360.0;
     }
 
     /** Перемещает корабль по накопленной скорости и останавливает его у границы поля. */
@@ -469,10 +457,10 @@ public class Player {
         double drawCenterX = this.x + shakeX;
         double drawCenterY = this.y + SPRITE_CENTER_OFFSET_Y + shakeY;
         if (this.up && !this.down) this.drawMainEngineFlame(g, drawCenterX, drawCenterY);
-        if (this.gameMode == GameMode.EASY && this.down && !this.up) {
+        if (this.gameMode != GameMode.MOUSE_TEST && this.down && !this.up) {
             this.drawReversePuffs(g, drawCenterX, drawCenterY);
         }
-        if (this.left != this.right) {
+        if (this.gameMode != GameMode.MOUSE_TEST && this.left != this.right) {
             // При A/D включается боковое корректирующее сопло на противоположной стороне.
             this.drawRotationPuffs(g, drawCenterX, drawCenterY, this.left ? 1 : -1);
         }

@@ -26,11 +26,7 @@ public class Player {
     private static final double FIXED_STEP_SECONDS = 1.0 / GamePanel.UPDATE_RATE;
     private static final double BASE_MAX_VELOCITY = 160.0;
     private static final double SPEED_UPGRADE_BONUS = 10.0;
-    private static final double THRUST_ACCELERATION = 140.0;
     private static final double CLASSIC_ACCELERATION = 200.0;
-    private static final double COAST_DAMPING = Math.pow(0.35, FIXED_STEP_SECONDS);
-    /** Мягкое торможение гасит скорость 220 px/s примерно за 1,2 секунды. */
-    private static final double BRAKE_ACCELERATION = 180.0;
     private static final double BOOST_MULTIPLIER = 1.25;
     private static final int[] DEFAULT_REQUIRED_POWER = {1, 2, 3, 4, 5, 6};
     /** Красный спрайт и тряска длятся столько же, сколько защита после попадания: 1,3 секунды. */
@@ -317,9 +313,9 @@ public class Player {
 
     /** Обновляет движение и стрельбу; этот метод вызывается фиксированным шагом симуляции. */
     public void update() {
-        this.updateRotation();
         this.updateVelocity();
         this.updatePosition();
+        this.updateRotation();
         this.flamePhase += 0.47;
 
         if (this.firing && ((System.nanoTime() - this.firingTimer) / 1000000L) > this.firingDelay
@@ -355,43 +351,9 @@ public class Player {
         }
     }
 
-    /** Применяет выбранную схему управления, сохраняя инерцию во всех режимах. */
+    /** Тяга по осям экрана и инерция одинаковы при любом способе прицеливания. */
     private void updateVelocity() {
         double boost = this.shifting ? BOOST_MULTIPLIER : 1.0;
-        if (this.gameMode != GameMode.MOUSE_TEST) {
-            this.updateClassicVelocity(boost);
-            return;
-        }
-        if (this.down) {
-            double currentSpeed = Math.hypot(this.velocityX, this.velocityY);
-            if (currentSpeed > 0.0) {
-                double reducedSpeed = Math.max(0.0, currentSpeed - BRAKE_ACCELERATION * FIXED_STEP_SECONDS);
-                double scale = reducedSpeed / currentSpeed;
-                this.velocityX *= scale;
-                this.velocityY *= scale;
-            }
-            return;
-        }
-        if (!this.up) {
-            this.velocityX *= COAST_DAMPING;
-            this.velocityY *= COAST_DAMPING;
-            return;
-        }
-
-        double headingRadians = Math.toRadians(this.headingDegrees);
-        this.velocityX += Math.sin(headingRadians) * THRUST_ACCELERATION * boost * FIXED_STEP_SECONDS;
-        this.velocityY -= Math.cos(headingRadians) * THRUST_ACCELERATION * boost * FIXED_STEP_SECONDS;
-        double maxVelocity = (BASE_MAX_VELOCITY + (this.speed - 3) * SPEED_UPGRADE_BONUS) * boost;
-        double currentSpeed = Math.hypot(this.velocityX, this.velocityY);
-        if (currentSpeed > maxVelocity) {
-            double scale = maxVelocity / currentSpeed;
-            this.velocityX *= scale;
-            this.velocityY *= scale;
-        }
-    }
-
-    /** В классической схеме WASD создают тягу по экранным осям, а диагональ нормализуется. */
-    private void updateClassicVelocity(double boost) {
         int horizontalInput = (this.right ? 1 : 0) - (this.left ? 1 : 0);
         int verticalInput = (this.down ? 1 : 0) - (this.up ? 1 : 0);
         if (horizontalInput == 0 && verticalInput == 0) return;
@@ -456,14 +418,15 @@ public class Player {
 
         double drawCenterX = this.x + shakeX;
         double drawCenterY = this.y + SPRITE_CENTER_OFFSET_Y + shakeY;
-        if (this.up && !this.down) this.drawMainEngineFlame(g, drawCenterX, drawCenterY);
-        if (this.gameMode != GameMode.MOUSE_TEST && this.down && !this.up) {
-            this.drawReversePuffs(g, drawCenterX, drawCenterY);
-        }
-        if (this.gameMode != GameMode.MOUSE_TEST && this.left != this.right) {
-            // При A/D включается боковое корректирующее сопло на противоположной стороне.
-            this.drawRotationPuffs(g, drawCenterX, drawCenterY, this.left ? 1 : -1);
-        }
+        // Переводим экранное направление тяги в систему координат повёрнутого корпуса.
+        int horizontal = (right ? 1 : 0) - (left ? 1 : 0);
+        int vertical = (down ? 1 : 0) - (up ? 1 : 0);
+        double angle = Math.toRadians(headingDegrees);
+        double lateral = horizontal * Math.cos(angle) + vertical * Math.sin(angle);
+        double forward = horizontal * Math.sin(angle) - vertical * Math.cos(angle);
+        if (forward > 0.25) drawMainEngineFlame(g, drawCenterX, drawCenterY);
+        if (forward < -0.25) drawReversePuffs(g, drawCenterX, drawCenterY);
+        if (Math.abs(lateral) > 0.25) drawRotationPuffs(g, drawCenterX, drawCenterY, lateral > 0 ? -1 : 1);
 
         Graphics2D shipGraphics = (Graphics2D) g.create();
         shipGraphics.translate(drawCenterX, drawCenterY);
@@ -537,12 +500,13 @@ public class Player {
         puffGraphics.dispose();
     }
 
-    /** Показывает короткие холодные струи у носа при движении назад в лёгком режиме. */
+    /** Показывает короткие холодные струи у носа при тяге в сторону кормы. */
     private void drawReversePuffs(Graphics2D g, double centerX, double centerY) {
         double pulse = 0.5 + 0.5 * Math.sin(this.flamePhase * 1.4);
         Graphics2D puffGraphics = (Graphics2D) g.create();
         puffGraphics.translate(centerX, centerY);
         puffGraphics.scale(SHIP_SCALE, SHIP_SCALE);
+        puffGraphics.rotate(Math.toRadians(this.headingDegrees));
         for (int engineSide : new int[] {-1, 1}) {
             for (int puff = 0; puff < 3; puff++) {
                 double distance = 1.5 + puff * (1.8 + pulse * 0.4);

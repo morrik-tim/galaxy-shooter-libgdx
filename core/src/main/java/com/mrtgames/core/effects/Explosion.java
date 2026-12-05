@@ -1,15 +1,13 @@
 package com.mrtgames.core.effects;
 
+import com.mrtgames.core.ui.UiTheme;
 import java.awt.BasicStroke;
-import java.awt.Color;
 import java.awt.Graphics2D;
 
 /** Кольцевая вспышка, которая постепенно расширяется и удаляется по достижении максимального радиуса. */
 public class Explosion {
-    private static final Color EXPLOSION_COLOR = new Color(255, 150, 150, 128);
-    private static final BasicStroke EXPLOSION_STROKE = new BasicStroke(3.0f);
-    private static final BasicStroke NORMAL_STROKE = new BasicStroke(1.0f);
-
+    private static final BasicStroke RIM = new BasicStroke(1.5f);
+    private final int initialRadius;
     private final double x;
     private final double y;
     private int r;
@@ -19,6 +17,7 @@ public class Explosion {
         this.x = x;
         this.y = y;
         this.r = r;
+        this.initialRadius = r;
         this.maxRadius = max;
     }
 
@@ -29,9 +28,19 @@ public class Explosion {
     }
 
     public void draw(Graphics2D g) {
-        g.setColor(EXPLOSION_COLOR);
-        g.setStroke(EXPLOSION_STROKE);
-        g.drawOval((int)(this.x - (double)this.r), (int)(this.y - (double)this.r), 2 * this.r, 2 * this.r);
-        g.setStroke(NORMAL_STROKE);
+        float life = (maxRadius - r) / (float) Math.max(1, maxRadius - initialRadius);
+        Graphics2D fx = (Graphics2D) g.create();
+        fx.translate(x, y);
+        fx.setComposite(java.awt.AlphaComposite.SrcOver.derive(Math.max(0f, Math.min(1f, life))));
+        fx.setStroke(RIM);
+        fx.setColor(UiTheme.GOLD);
+        for (int i = 0; i < 8; i++) {
+            fx.drawArc(-r, -r, 2 * r, 2 * r, 45 * i, 24);
+            fx.setColor(UiTheme.TEXT);
+            fx.drawLine(r - 2, 0, r + 2, 0);
+            fx.rotate(Math.PI / 4);
+            fx.setColor(UiTheme.GOLD);
+        }
+        fx.dispose();
     }
 }

@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities;
 
+import com.mrtgames.core.ui.UiTheme;
 import com.mrtgames.core.main.GamePanel;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -34,7 +35,7 @@ public class Enemy {
                     Graphics2D g = image.createGraphics();
                     g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
                     g.translate(32, 32);
-                    Color metal = flash == 1 ? new Color(0xffb4a2) : new Color(PAINT[type]);
+                    Color metal = flash == 1 ? UiTheme.DANGER : new Color(PAINT[type]);
                     g.setPaint(new java.awt.GradientPaint(-19,-18,metal,18,20,metal.darker().darker()));
                     g.fill(hull);
                     g.setColor(metal.brighter());
@@ -42,7 +43,7 @@ public class Enemy {
                     g.draw(hull);
                     g.setColor(new Color(0x182940));
                     g.fillOval(-8,-11,16,21);
-                    g.setColor(Color.WHITE);
+                    g.setColor(UiTheme.TEXT);
                     g.fillOval(-4,-7,7,9);
                     for (int stripe = 0; stripe <= rank; stripe++) {
                         int y = 6 + stripe * 4;

@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities;
 
+import com.mrtgames.core.ui.UiTheme;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.main.GameMode;
 import java.awt.Color;
@@ -459,7 +460,7 @@ public class Player {
         drawFlameShape(flameGraphics, 10.0f, outerLength * 0.72f, 2.8f,
                 new Color(255, 112, 23, 235));
         drawFlameShape(flameGraphics, 10.0f, outerLength * 0.43f, 1.3f,
-                new Color(255, 220, 110, 245));
+                UiTheme.GOLD);
         flameGraphics.dispose();
     }
 

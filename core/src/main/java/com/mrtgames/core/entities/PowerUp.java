@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities;
 
+import com.mrtgames.core.ui.UiTheme;
 import com.mrtgames.core.main.GamePanel;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -33,7 +34,7 @@ public class PowerUp {
             BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     private static final BasicStroke HIT_FLASH_STROKE = new BasicStroke(1.7f);
     private static final Color TOKEN_FILL = new Color(4, 17, 38, 238);
-    private static final Color ICON_COLOR = new Color(236, 248, 255);
+    private static final Color ICON_COLOR = UiTheme.TEXT;
     private static final Color ICON_GLOW = new Color(176, 230, 255, 115);
     private static final Color HIT_FLASH_COLOR = new Color(255, 255, 255, 220);
     private static final Color ACTIVE_HIT_PIP = new Color(232, 247, 255, 245);
@@ -112,7 +113,7 @@ public class PowerUp {
                 this.r = 5;
             }
             case TYPE_ARMOR -> {
-                this.color = new Color(255, 205, 103);
+                this.color = UiTheme.GOLD;
                 this.r = 5;
             }
             default -> throw new IllegalArgumentException("Неизвестный тип бонуса: " + type);

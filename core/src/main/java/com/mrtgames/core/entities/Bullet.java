@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities;
 
+import com.mrtgames.core.ui.UiTheme;
 import com.mrtgames.core.main.GamePanel;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -13,7 +14,7 @@ public class Bullet {
     private final double dy;
     private final double rad;
     private final double speed;
-    private final Color color;
+    private static final Color TRAIL = new Color(255, 167, 66, 90);
     private boolean consumed;
 
     /** Создаёт снаряд в точке выстрела; угол задаётся в градусах. */
@@ -25,7 +26,6 @@ public class Bullet {
         this.speed = 7.0;
         this.dx = Math.cos(this.rad) * this.speed;
         this.dy = Math.sin(this.rad) * this.speed;
-        this.color = Color.YELLOW;
     }
 
     public double getX() {
@@ -57,7 +57,12 @@ public class Bullet {
     }
 
     public void draw(Graphics2D g) {
-        g.setColor(this.color);
-        g.fillOval((int)(this.x - (double)this.r), (int)(this.y - (double)this.r), 2 * this.r, 2 * this.r);
+        int headX = (int) Math.round(x), headY = (int) Math.round(y);
+        g.setColor(TRAIL);
+        g.drawLine((int) Math.round(x - dx), (int) Math.round(y - dy), headX, headY);
+        g.setColor(UiTheme.GOLD);
+        g.fillOval(headX - r, headY - r, 2 * r, 2 * r);
+        g.setColor(UiTheme.TEXT);
+        g.fillOval(headX - 1, headY - 1, 2, 2);
     }
 }

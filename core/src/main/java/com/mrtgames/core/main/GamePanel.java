@@ -1,5 +1,6 @@
 package com.mrtgames.core.main;
 
+import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.audio.Audio;
 import com.mrtgames.core.effects.Explosion;
 import com.mrtgames.core.effects.PickupEffect;
@@ -229,7 +230,7 @@ public class GamePanel
         this.titleTimer += (long) (clampedDelta * 1_000_000_000L);
         ++this.fps;
         if (this.titleTimer >= 1_000_000_000L) {
-            Game.setTitle("Galaxy Shooter " + GameVersion.VERSION + "|FPS: " + this.fps
+            if (Gdx.graphics != null) Gdx.graphics.setTitle("Galaxy Shooter " + GameVersion.VERSION + "|FPS: " + this.fps
                     + "|UPD: " + this.updates + "|UPDL: 0|");
             this.titleTimer %= 1_000_000_000L;
             this.fps = 0;

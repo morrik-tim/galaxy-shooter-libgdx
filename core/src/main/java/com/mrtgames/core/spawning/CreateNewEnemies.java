@@ -1,122 +1,54 @@
 package com.mrtgames.core.spawning;
 
 import com.mrtgames.core.entities.Enemy;
-import com.mrtgames.core.main.GamePanel;
+import java.util.List;
+import java.util.Random;
 
-/** Формирует состав волны по её номеру и помещает врагов в общее игровое состояние. */
-public class CreateNewEnemies {
-    /** Создаёт волны 1–21; завершение после волны 21 обрабатывает GameSimulation. */
-    public static void createNewEnemies() {
-        int i;
-        GamePanel.enemies.clear();
-        // Численность групп: волны 1–5 — по 3 врага, 6–12 — по 5, 13–21 — по 3.
-        int a = 3;
-        int s = 5;
-        int d = 3;
-        if (GamePanel.getWaveNumber() == 1) {
-            for (i = 0; i < a; ++i) {
-                GamePanel.enemies.add(new Enemy(1, 1));
+/** Состав воспроизводится по номеру волны. Направления входа меняются при каждом запуске. */
+public final class CreateNewEnemies {
+    private CreateNewEnemies() {}
+
+    public enum Group { PATROL, SWARM, HEAVY }
+
+    public static Group group(int wave) {
+        return switch (wave % 5) {
+            case 4 -> Group.SWARM;
+            case 0 -> Group.HEAVY;
+            default -> Group.PATROL;
+        };
+    }
+
+    public static void spawn(List<Enemy> enemies, int wave, Rival rival) {
+        Random random = new Random(0x47414C415859L + 7919L * wave);
+        int types = Math.min(7, 1 + wave / 3);
+        boolean swarm = group(wave) == Group.SWARM;
+        boolean heavy = group(wave) == Group.HEAVY;
+        int offset = random.nextInt(types);
+        int count = 3 + Math.min(6, wave / 4) + (swarm ? 3 : heavy ? -1 : 0);
+        // Крупные враги распадаются дважды. Ограничиваем их число даже на поздних волнах.
+        int splitBudget = Math.min(4, wave / 3);
+        for (int i = 0; i < count; i++) {
+            if (i == 0 && rival != null) {
+                enemies.add(new Enemy(rival.type(), rival.rank(), wave, rival.level(), Enemy.Style.HUNTER));
+                continue;
             }
-        }
-        if (GamePanel.getWaveNumber() == 2) {
-            for (i = 0; i < a; ++i) {
-                GamePanel.enemies.add(new Enemy(1, 2));
+            int type = 1 + (offset + i) % types;
+            int rank = 1;
+            if (heavy && i == count - 1) {
+                type = 3 + random.nextInt(Math.max(1, types - 2));
+                rank = 3;
+            } else if (!swarm && splitBudget > 0 && (i == 0 || random.nextBoolean())) {
+                rank = 2;
+                splitBudget--;
             }
-        }
-        if (GamePanel.getWaveNumber() == 3) {
-            for (i = 0; i < a; ++i) {
-                GamePanel.enemies.add(new Enemy(1, 3));
+            Enemy.Style style = Enemy.Style.DRIFTER;
+            if (wave >= 5 && i == 1) style = Enemy.Style.DASHER;
+            else if (wave >= 3 && i == count - 1) style = Enemy.Style.HUNTER;
+            else if (wave >= 7 && i % 3 == 2) style = Enemy.Style.WEAVER;
+            else if (wave >= 12 && i > 1 && random.nextInt(4) == 0) {
+                style = random.nextBoolean() ? Enemy.Style.DASHER : Enemy.Style.HUNTER;
             }
-        }
-        if (GamePanel.getWaveNumber() == 4) {
-            for (i = 0; i < a; ++i) {
-                GamePanel.enemies.add(new Enemy(2, 1));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 5) {
-            for (i = 0; i < a; ++i) {
-                GamePanel.enemies.add(new Enemy(2, 2));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 6) {
-            for (i = 0; i < s; ++i) {
-                GamePanel.enemies.add(new Enemy(2, 3));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 7) {
-            for (i = 0; i < s; ++i) {
-                GamePanel.enemies.add(new Enemy(3, 1));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 8) {
-            for (i = 0; i < s; ++i) {
-                GamePanel.enemies.add(new Enemy(3, 2));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 9) {
-            for (i = 0; i < s; ++i) {
-                GamePanel.enemies.add(new Enemy(3, 3));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 10) {
-            for (i = 0; i < s; ++i) {
-                GamePanel.enemies.add(new Enemy(4, 1));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 11) {
-            for (i = 0; i < s; ++i) {
-                GamePanel.enemies.add(new Enemy(4, 2));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 12) {
-            for (i = 0; i < s; ++i) {
-                GamePanel.enemies.add(new Enemy(4, 3));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 13) {
-            for (i = 0; i < d; ++i) {
-                GamePanel.enemies.add(new Enemy(5, 1));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 14) {
-            for (i = 0; i < d; ++i) {
-                GamePanel.enemies.add(new Enemy(5, 2));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 15) {
-            for (i = 0; i < d; ++i) {
-                GamePanel.enemies.add(new Enemy(5, 3));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 16) {
-            for (i = 0; i < d; ++i) {
-                GamePanel.enemies.add(new Enemy(6, 1));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 17) {
-            for (i = 0; i < d; ++i) {
-                GamePanel.enemies.add(new Enemy(6, 2));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 18) {
-            for (i = 0; i < d; ++i) {
-                GamePanel.enemies.add(new Enemy(6, 3));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 19) {
-            for (i = 0; i < d; ++i) {
-                GamePanel.enemies.add(new Enemy(7, 1));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 20) {
-            for (i = 0; i < d; ++i) {
-                GamePanel.enemies.add(new Enemy(7, 2));
-            }
-        }
-        if (GamePanel.getWaveNumber() == 21) {
-            for (i = 0; i < d; ++i) {
-                GamePanel.enemies.add(new Enemy(7, 3));
-            }
+            enemies.add(new Enemy(type, rank, wave, 0, style));
         }
     }
 }

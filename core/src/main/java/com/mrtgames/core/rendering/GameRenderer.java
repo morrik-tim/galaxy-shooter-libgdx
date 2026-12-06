@@ -1,6 +1,7 @@
 package com.mrtgames.core.rendering;
 
 import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.main.GameMode;
 import com.mrtgames.core.simulation.GameSimulation;
 import com.mrtgames.core.ui.UiTheme;
@@ -158,10 +159,18 @@ public final class GameRenderer {
             long progressNanos = Math.max(0L, Math.min(simulation.getWaveDelay(), simulation.getWaveStartTimerDiff()));
             int alpha = (int) Math.round(220.0 * Math.sin(Math.PI * progressNanos / simulation.getWaveDelay()));
             alpha = Math.max(0, Math.min(255, alpha));
-            UiTheme.drawPanel(g, GamePanel.WIDTH / 2, GamePanel.HEIGHT / 2, 230, 64);
-            Color waveColor = WAVE_COLORS[alpha];
-            UiTheme.drawCenteredText(g, "WAVE  " + simulation.getWaveNumber(), GamePanel.WIDTH / 2,
-                    GamePanel.HEIGHT / 2 + 8, UiTheme.VALUE_FONT, waveColor);
+            int wave = simulation.getWaveNumber();
+            var rival = simulation.rival();
+            String group = CreateNewEnemies.group(wave).name();
+            int center = GamePanel.WIDTH / 2;
+            UiTheme.drawPanel(g, center, GamePanel.HEIGHT / 2, 280, rival == null ? 74 : 96);
+            UiTheme.drawCenteredText(g, "WAVE  " + wave, center, GamePanel.HEIGHT / 2 - 3,
+                    UiTheme.VALUE_FONT, WAVE_COLORS[alpha]);
+            UiTheme.drawCenteredText(g, group, center, GamePanel.HEIGHT / 2 + 16, UiTheme.LABEL_FONT, UiTheme.MUTED);
+            if (rival != null) {
+                UiTheme.drawCenteredText(g, rival.name() + " RETURNS  /  LV " + rival.level(), center,
+                        GamePanel.HEIGHT / 2 + 34, UiTheme.LABEL_FONT, UiTheme.GOLD);
+            }
         }
     }
 
@@ -170,6 +179,15 @@ public final class GameRenderer {
         int leftPanelX = 84;
         int rightPanelX = GamePanel.WIDTH - leftPanelX;
         boolean hardcore = GamePanel.isHardcoreRun();
+        int center = GamePanel.WIDTH / 2;
+        UiTheme.drawCenteredText(g, "WAVE", center, 18, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        int wave = simulation.getWaveNumber();
+        UiTheme.drawCenteredText(g, Integer.toString(wave), center, 42,
+                wave < 100000 ? UiTheme.VALUE_FONT : UiTheme.SMALL_FONT, UiTheme.CYAN);
+        var rival = simulation.rival();
+        if (rival != null) {
+            UiTheme.drawCenteredText(g, rival.name() + " L" + rival.level(), center, 61, UiTheme.SMALL_FONT, UiTheme.GOLD);
+        }
         drawHudPanel(g, leftPanelX, GamePanel.HUD_TOP_HEIGHT / 2, 146, 68);
         drawHudPanel(g, rightPanelX, GamePanel.HUD_TOP_HEIGHT / 2, 146, 68);
 

@@ -9,6 +9,8 @@ import com.mrtgames.core.entities.Enemy;
 import com.mrtgames.core.entities.Player;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.spawning.CreateNewEnemies;
+import com.mrtgames.core.spawning.Rival;
+import com.mrtgames.core.ui.UiTheme;
 import java.util.ArrayList;
 import java.util.function.Predicate;
 import java.util.concurrent.ThreadLocalRandom;
@@ -37,8 +39,14 @@ public final class GameSimulation {
     private long waveStartTimer;
     private long waveStartTimerDiff;
     private int waveNumber;
+    private Rival rival;
+    private int supplyTicks;
+
+    public Rival rival() { return rival; }
+
     private boolean waveStart = true;
     private static final int WAVE_DELAY = 3000;
+    private static final int CARRIED_PICKUPS = 12;
     // Временные усиления игрока и эффекты замедления мира.
     private long slowDownTimer;
     private long slowDownTimerDiff;
@@ -61,6 +69,8 @@ public final class GameSimulation {
         waveStartTimer = 0L;
         waveStartTimerDiff = 0L;
         waveNumber = 0;
+        rival = null;
+        supplyTicks = 0;
         waveStart = true;
         slowDownTimer = 0L;
         slowDownTimerDiff = 0L;
@@ -70,23 +80,26 @@ public final class GameSimulation {
     }
 
     /** Подготавливает новый забег так, чтобы первый шаг начался с указанной сохранённой волны. */
-    public void resumeAtWave(int wave) {
-        if (wave < 1 || wave > 21) {
+    public void resumeAtWave(int wave, Rival savedRival) {
+        if (wave < 1) {
             reset();
             return;
         }
         reset();
+        rival = savedRival;
         waveNumber = wave - 1;
     }
 
     /** Запускает отсчёт перед волной и обновляет контрольную точку забега. */
     public void beginWave(int number) {
+        // Оставляем свежие жетоны. Внутри волны бонусы по-прежнему не исчезают по таймеру.
+        int excess = GamePanel.powerUps.size() - CARRIED_PICKUPS;
+        if (excess > 0) GamePanel.powerUps.subList(0, excess).clear();
         waveNumber = number;
         waveStart = false;
         waveStartTimer = System.nanoTime();
         waveStartTimerDiff = 0L;
-        if (number <= 21) GamePanel.saveProgress();
-        else GamePanel.clearSavedProgress();
+        GamePanel.saveProgress();
     }
 
     public int getWaveNumber() {
@@ -154,9 +167,20 @@ public final class GameSimulation {
             }
         }
         if (waveStart && GamePanel.enemies.isEmpty()) {
-            CreateNewEnemies.createNewEnemies();
+            CreateNewEnemies.spawn(GamePanel.enemies, waveNumber, rival);
         }
         GamePanel.player.update();
+        // Если боец остался без патронов против крепкого врага, через 6 секунд появится один запас.
+        if (GamePanel.isHardcoreRun() && GamePanel.player.getAmmo() == 0 && !GamePanel.enemies.isEmpty()) {
+            if (++supplyTicks >= 360) {
+                supplyTicks = 0;
+                if (GamePanel.powerUps.stream().noneMatch(p -> p.getType() == PowerUp.TYPE_AMMO)) {
+                    GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_AMMO, GamePanel.WIDTH / 2.0, GamePanel.HEIGHT / 2.0));
+                }
+            }
+        } else {
+            supplyTicks = 0;
+        }
         GamePanel.bullets.removeIf(OUT_OF_BOUNDS_BULLET);
         for (i2 = 0; i2 < GamePanel.enemies.size(); ++i2) {
             GamePanel.enemies.get(i2).update();
@@ -212,6 +236,12 @@ public final class GameSimulation {
         GamePanel.enemies.removeIf(DEAD_ENEMY);
         for (i2 = 0; i2 < defeatedEnemies.size(); ++i2) {
             Enemy e = defeatedEnemies.get(i2);
+            if (e.rivalLevel() > 0 && rival != null) {
+                int bounty = 25 * rival.level();
+                GamePanel.player.addScore(bounty);
+                GamePanel.texts.add(new Text(e.getX(), e.getY(), 1800, rival.name() + "  +" + bounty, UiTheme.GOLD));
+                rival = null;
+            }
             this.tryDropPowerUp(e);
             GamePanel.player.addScore((e.getType() + e.getRank()) / 2);
             GamePanel.a_dead.sound();
@@ -237,6 +267,13 @@ public final class GameSimulation {
                 // При столкновении оба участника получают урон; броня и защита игрока работают как обычно.
                 e.hit();
                 GamePanel.player.takeDamage();
+                Rival promoted = e.retreatAfterHit(rival);
+                if (promoted != null) {
+                    // Отступление не считается победой: нет очков, распада и добычи.
+                    rival = promoted;
+                    GamePanel.enemies.remove(i);
+                    GamePanel.texts.add(new Text(ex, ey, 1700, rival.name() + " ESCAPED", UiTheme.GOLD));
+                }
                 GamePanel.a_hit.sound();
                 break;
             }
@@ -352,11 +389,6 @@ public final class GameSimulation {
             }
         }
         GamePanel.updateBestScore();
-        // После двадцать первой волны создаётся пустой состав, и игра показывает финальный экран.
-        if (waveNumber == 22 && !GamePanel.player.isDead()) {
-            GamePanel.clearSavedProgress();
-            GamePanel.states = GamePanel.STATES.GAMEEND;
-        }
     }
 
     /** Создаёт частицы и всплывающую подпись в цвет квадрата подобранного бонуса. */

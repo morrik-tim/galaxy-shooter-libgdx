@@ -293,7 +293,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     else if (GamePanel.states == GamePanel.STATES.MENU) GamePanel.states = GamePanel.STATES.PLAY;
                 }
                 case Keys.ENTER -> {
-                    if (GamePanel.states != GamePanel.STATES.GAMEOVER && GamePanel.states != GamePanel.STATES.GAMEEND) {
+                    if (GamePanel.states != GamePanel.STATES.GAMEOVER) {
                         GamePanel.enter = true;
                     }
                 }
@@ -325,8 +325,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     GamePanel.enter = false;
                     if (GamePanel.states == GamePanel.STATES.MENUDEF) {
                         GamePanel.startFromMenu();
-                    } else if (GamePanel.states != GamePanel.STATES.GAMEOVER
-                            && GamePanel.states != GamePanel.STATES.GAMEEND) {
+                    } else if (GamePanel.states != GamePanel.STATES.GAMEOVER) {
                         GamePanel.states = GamePanel.STATES.PLAY;
                     }
                 }

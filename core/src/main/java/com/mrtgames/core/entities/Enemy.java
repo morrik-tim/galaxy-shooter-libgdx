@@ -1,6 +1,7 @@
 package com.mrtgames.core.entities;
 
 import com.mrtgames.core.ui.UiTheme;
+import com.mrtgames.core.spawning.Rival;
 import com.mrtgames.core.main.GamePanel;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -77,8 +78,27 @@ public class Enemy {
     private boolean doubDamage;
     private boolean tripleDamage;
     private boolean slow;
+    public enum Style { DRIFTER, HUNTER, DASHER, WEAVER }
+    private final int wave;
+    private final int rivalLevel;
+    private final Style style;
+    private int maneuverTick;
+    private static final BasicStroke MARKER = new BasicStroke(1.5f);
+
+    public int rivalLevel() { return rivalLevel; }
+    public Style style() { return style; }
+
+    /** Отступить может только выживший. Уже известный соперник удерживает своё место. */
+    public Rival retreatAfterHit(Rival current) {
+        if (dead || rivalLevel >= Rival.MAX_LEVEL || (current != null && rivalLevel == 0)) return null;
+        return new Rival(type, rank, rivalLevel + 1);
+    }
+
     /** Создаёт врага заданного типа и ранга, назначая ему размер, скорость и здоровье. */
-    public Enemy(int type, int rank) {
+    public Enemy(int type, int rank, int wave, int rivalLevel, Style style) {
+        this.wave = wave;
+        this.rivalLevel = rivalLevel;
+        this.style = style;
         if (type < 1 || type > 7 || rank < 1 || rank > 3) {
             throw new IllegalArgumentException("Неверный тип или ранг врага: " + type + ", " + rank);
         }
@@ -87,9 +107,12 @@ public class Enemy {
         // У семи типов по три размера. Обломки на ранг ниже быстрее и слабее родителя.
         int sizeIndex = (type - 1) * 3 + (rank - 1);
         this.r = (int) Math.round((4 + sizeIndex) * 1.75);
-        this.health = 2 + sizeIndex;
+        // Рост постепенно замедляется. Скорость приближается к +22%, прочность к +50%.
+        double growth = (wave - 1.0) / (wave + 39.0);
+        this.health = (int) Math.round((2 + sizeIndex) * (1 + 0.50 * growth)) + rivalLevel * 3;
         // В Normal при 60 шагах в секунду скорость плавно снижается со 180 до 60 пикселей в секунду.
-        this.speed = (3.0 - 0.10 * sizeIndex) * GamePanel.getGameMode().getEnemySpeedMultiplier();
+        this.speed = (3.0 - 0.10 * sizeIndex) * GamePanel.getGameMode().getEnemySpeedMultiplier()
+                * (1 + 0.22 * growth);
         this.x = Math.random() * (double)GamePanel.WIDTH / 2.0 + (double)(GamePanel.WIDTH / 4);
         this.y = -this.r;
         double angle = Math.random() * 140.0 + 20.0;
@@ -175,7 +198,7 @@ public class Enemy {
         if (this.rank > 1) {
             int amount = fragmentCount();
             for (int i = 0; i < amount; ++i) {
-                Enemy e = new Enemy(this.getType(), this.getRank() - 1);
+                Enemy e = new Enemy(type, rank - 1, wave, 0, Style.DRIFTER);
                 e.setSlow(this.slow);
                 if (this.tripleDamage) {
                     e.setTripleDamage();
@@ -195,13 +218,24 @@ public class Enemy {
 
     /** Обновляет движение, отражение от границ, состояние готовности и вспышку после попадания. */
     public void update() {
-        if (this.slow) {
-            this.x += this.dx * 0.3;
-            this.y += this.dy * 0.3;
-        } else {
-            this.x += this.dx;
-            this.y += this.dy;
+        double movement = slow ? 0.3 : 1.0;
+        if (ready && style != Style.DRIFTER) {
+            maneuverTick = (maneuverTick + 1) % 180;
+            if (style == Style.HUNTER && maneuverTick % 60 == 0) {
+                // Небольшая поправка курса раз в секунду оставляет время увернуться.
+                double target = Math.atan2(GamePanel.player.getY() - y, GamePanel.player.getX() - x);
+                double angle = Math.atan2(dy, dx);
+                double turn = Math.IEEEremainder(target - angle, 2 * Math.PI);
+                double limit = 0.35 + rivalLevel * 0.12;
+                steer(angle + Math.max(-limit, Math.min(limit, turn)));
+            } else if (style == Style.WEAVER) {
+                steer(Math.atan2(dy, dx) + 0.038 * Math.cos(maneuverTick * Math.PI / 45));
+            } else if (style == Style.DASHER && maneuverTick >= 156) {
+                movement *= 1.8;
+            }
         }
+        x += dx * movement;
+        y += dy * movement;
         if (!this.ready && this.x > (double)this.r && this.x < (double)(GamePanel.WIDTH - this.r) && this.y > (double)this.r && this.y < (double)GamePanel.HEIGHT) {
             this.ready = true;
         }
@@ -223,11 +257,38 @@ public class Enemy {
         }
     }
 
+    private void steer(double angle) {
+        dx = Math.cos(angle) * speed;
+        dy = Math.sin(angle) * speed;
+    }
+
     public void draw(Graphics2D g) {
         var transform = g.getTransform();
         g.translate(x, y);
         g.rotate(Math.atan2(dy, dx) + Math.PI / 2);
         g.drawImage(SPRITES[type - 1][rank - 1][hit ? 1 : 0], -r, -r, 2 * r, 2 * r, null);
+        // Манёвр читается по метке на корпусе. Перед рывком появляется кольцо.
+        if (style != Style.DRIFTER) {
+            var stroke = g.getStroke();
+            g.setStroke(MARKER);
+            g.setColor(style == Style.HUNTER ? UiTheme.DANGER : style == Style.DASHER ? UiTheme.GOLD : UiTheme.CYAN);
+            if (style == Style.HUNTER) {
+                g.drawLine(-5, -r, 0, -r - 4);
+                g.drawLine(5, -r, 0, -r - 4);
+            } else if (style == Style.DASHER) {
+                g.drawLine(-3, r / 2, -3, r);
+                g.drawLine(3, r / 2, 3, r);
+                if (maneuverTick >= 120 && maneuverTick < 156) g.drawOval(-r, -r, 2 * r, 2 * r);
+            } else {
+                g.fillOval(-r, -2, 4, 4);
+                g.fillOval(r - 4, -2, 4, 4);
+            }
+            if (rivalLevel > 0) {
+                g.setColor(UiTheme.GOLD);
+                for (int a = 0; a < 360; a += 90) g.drawArc(-r-2, -r-2, 2*r+4, 2*r+4, a+12, 66);
+            }
+            g.setStroke(stroke);
+        }
         g.setTransform(transform);
     }
 }

@@ -10,7 +10,6 @@ import com.mrtgames.core.entities.Enemy;
 import com.mrtgames.core.entities.Player;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.rendering.GameRenderer;
-import com.mrtgames.core.screens.GameEnd;
 import com.mrtgames.core.screens.GameOver;
 import com.mrtgames.core.screens.Menu;
 import com.mrtgames.core.screens.MainMenu;
@@ -77,7 +76,6 @@ public class GamePanel
     public static MainMenu mainMenu;
     public static Menu menu;
     public static GameOver gameOver;
-    public static GameEnd gameEnd;
     public static Audio a_fire;
     public static Audio a_dead;
     public static Audio a_hit;
@@ -122,7 +120,6 @@ public class GamePanel
         mainMenu = new MainMenu();
         menu = new Menu();
         gameOver = new GameOver();
-        gameEnd = new GameEnd();
         enter = false;
         res = false;
         bksp = false;
@@ -198,10 +195,6 @@ public class GamePanel
             gameOver.update();
             gameOver.draw(this.g);
             this.startMenuMusic();
-        } else if (states == STATES.GAMEEND) {
-            gameEnd.update();
-            gameEnd.draw(this.g);
-            this.startMenuMusic();
         } else if (states == STATES.PLAY) {
             this.renderer.render(this.g, this.simulation);
             if (a_msc.isPlaying()) a_msc.stop();
@@ -255,7 +248,7 @@ public class GamePanel
         player.restoreFromCheckpoint(checkpoint.lives(), checkpoint.score(), checkpoint.powerLevel(),
                 checkpoint.power(), checkpoint.speed(), checkpoint.gameMode(), checkpoint.ammo(),
                 checkpoint.armor());
-        activeSimulation.resumeAtWave(checkpoint.waveNumber());
+        activeSimulation.resumeAtWave(checkpoint.waveNumber(), checkpoint.rival());
         clearRunInput();
         states = STATES.PLAY;
         return true;
@@ -265,17 +258,17 @@ public class GamePanel
     public static void saveProgress() {
         if (player == null || activeSimulation == null) return;
         int wave = activeSimulation.getWaveNumber();
-        if (wave < 1 || wave > 21) {
+        if (wave < 1) {
             clearSavedProgress();
             return;
         }
         ProgressSave.Checkpoint checkpoint = new ProgressSave.Checkpoint(wave, player.getScore(), player.getLives(),
                 player.getPowerLevel(), player.getPower(), player.getSpeed(), gameMode,
-                player.getAmmo(), player.getArmor(), mouseAim);
+                player.getAmmo(), player.getArmor(), mouseAim, activeSimulation.rival());
         profile.save(checkpoint);
     }
 
-    /** Очищает только контрольную точку после поражения, победы или выбора нового забега. */
+    /** Очищает только контрольную точку после поражения или выбора нового забега. */
     public static void clearSavedProgress() {
         profile.clear(player == null ? 0 : player.getScore());
     }
@@ -325,7 +318,7 @@ public class GamePanel
     static void stepDebugWave(int direction) {
         if (states != STATES.PLAY || activeSimulation == null) return;
         int target = Math.max(1, activeSimulation.getWaveNumber()) + direction;
-        if (target < 1 || target > 21) return;
+        if (target < 1) return;
         clearRunObjects();
         activeSimulation.beginWave(target);
     }
@@ -425,9 +418,6 @@ public class GamePanel
         /** Пауза. */
         MENU,
         /** Игрок потерял все жизни. */
-        GAMEOVER,
-        /** Пройдены все волны. */
-        GAMEEND
-
+        GAMEOVER
     }
 }

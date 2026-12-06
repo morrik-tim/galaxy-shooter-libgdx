@@ -1,6 +1,11 @@
 package com.mrtgames.core.save;
 
 import com.mrtgames.core.main.GameMode;
+import com.mrtgames.core.entities.Enemy;
+import com.mrtgames.core.spawning.CreateNewEnemies;
+import com.mrtgames.core.spawning.Rival;
+import java.util.ArrayList;
+import java.util.EnumSet;
 import com.mrtgames.core.save.ProgressSave.Checkpoint;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -43,6 +48,7 @@ public final class ProgressSaveCheck {
             Files.writeString(file, "4|210\n3|broken");
             profile = new ProgressSave(file);
             check(profile.bestScore() == 210 && profile.checkpoint() == null, "Повреждённая волна");
+            checkEndlessWaves(file);
             System.out.println("ProgressSave checks passed");
         } finally {
             Files.deleteIfExists(legacy);
@@ -50,6 +56,32 @@ public final class ProgressSaveCheck {
             Files.deleteIfExists(file);
             Files.delete(dir);
         }
+    }
+
+    private static void checkEndlessWaves(Path file) {
+        var enemies = new ArrayList<Enemy>();
+        var styles = EnumSet.noneOf(Enemy.Style.class);
+        for (int wave = 1; wave <= 10000; wave++) {
+            enemies.clear();
+            CreateNewEnemies.spawn(enemies, wave, null);
+            check(!enemies.isEmpty() && enemies.size() <= 12, "Размер волны " + wave);
+            for (Enemy enemy : enemies) styles.add(enemy.style());
+        }
+        check(styles.size() == Enemy.Style.values().length, "Разновидности врагов");
+        Rival rival = new Rival(3, 2, 1);
+        var late = new Checkpoint(10000, 4000, 2, 3, 1, 5, GameMode.HARDCORE, 70, 2, true, rival);
+        new ProgressSave(file).save(late);
+        check(late.equals(new ProgressSave(file).checkpoint()), "Возвращение соперника после загрузки");
+        for (int level = 1; level <= Rival.MAX_LEVEL; level++) {
+            enemies.clear();
+            CreateNewEnemies.spawn(enemies, 21 + level, rival);
+            Enemy captain = enemies.get(0);
+            check(captain.rivalLevel() == level && captain.getType() == 3, "Уровень соперника");
+            check(enemies.get(1).retreatAfterHit(rival) == null, "Только один соперник");
+            captain.hit();
+            rival = captain.retreatAfterHit(rival);
+        }
+        check(rival == null, "Предел отступлений");
     }
 
     private static void check(boolean condition, String scenario) {

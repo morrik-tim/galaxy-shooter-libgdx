@@ -76,8 +76,8 @@ public class Player {
     private int armor;
     /** Порог энергии, необходимый для перехода на каждый уровень оружия. */
     private final int[] requiredPower = DEFAULT_REQUIRED_POWER.clone();
-    public BufferedImage img;
-    public BufferedImage imgI;
+    public final BufferedImage img;
+    public final BufferedImage imgI;
 
     public Player() {
         this.x = GamePanel.WIDTH / 2.0;

@@ -300,9 +300,6 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 case Keys.NUM_0 -> {
                     if (GamePanel.enemies != null) GamePanel.enemies.clear();
                 }
-                case Keys.I -> GamePanel.i = true;
-                case Keys.L -> GamePanel.l = true;
-                case Keys.Y -> GamePanel.y = true;
                 default -> { return false; }
             }
             return true;

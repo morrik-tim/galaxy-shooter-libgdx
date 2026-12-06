@@ -58,7 +58,7 @@ final class GitHubUpdateChecker {
             return true;
         }
 
-        if (release == null || compareVersions(release.version(), GameVersion.VERSION) <= 0) return true;
+        if (release == null || compareVersions(release.version()) <= 0) return true;
         if (release.version().equals(readIgnoredVersion())) return true;
 
         int choice;
@@ -339,9 +339,9 @@ final class GitHubUpdateChecker {
     }
 
     /** Сравнивает три числовые части версии, а не строки лексикографически. */
-    private static int compareVersions(String first, String second) {
+    private static int compareVersions(String first) {
         String[] firstParts = first.split("\\.");
-        String[] secondParts = second.split("\\.");
+        String[] secondParts = GameVersion.VERSION.split("\\.");
         for (int index = 0; index < 3; index++) {
             int comparison = Long.compare(Long.parseLong(firstParts[index]), Long.parseLong(secondParts[index]));
             if (comparison != 0) return comparison;

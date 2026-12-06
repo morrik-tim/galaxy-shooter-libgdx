@@ -15,7 +15,6 @@ import com.mrtgames.core.screens.GameEnd;
 import com.mrtgames.core.screens.GameOver;
 import com.mrtgames.core.screens.Menu;
 import com.mrtgames.core.screens.MainMenu;
-import com.mrtgames.core.screens.Xxx;
 import com.mrtgames.core.save.ProgressSave;
 import com.mrtgames.core.simulation.GameSimulation;
 import com.mrtgames.core.util.ColorPalette;
@@ -30,8 +29,8 @@ import java.util.ArrayList;
 public class GamePanel
 {
     /** Логический размер игрового поля; окно может иметь другой физический размер. */
-    public static int WIDTH = 400;
-    public static int HEIGHT = 600;
+    public final static int WIDTH = 400;
+    public final static int HEIGHT = 600;
     /** Отдельные полосы интерфейса над и под игровым полем. */
     public static final int HUD_TOP_HEIGHT = 72;
     public static final int HUD_BOTTOM_HEIGHT = 48;
@@ -43,9 +42,6 @@ public class GamePanel
     public static boolean res;
     public static boolean bksp;
     public static boolean leftMouse;
-    public static boolean i;
-    public static boolean y;
-    public static boolean l;
     private BufferedImage image;
     private Graphics2D g;
     private AffineTransform baseTransform;
@@ -84,7 +80,6 @@ public class GamePanel
     public static Menu menu;
     public static GameOver gameOver;
     public static GameEnd gameEnd;
-    public static Xxx xxx;
     public static Audio a_fire;
     public static Audio a_dead;
     public static Audio a_hit;
@@ -128,16 +123,12 @@ public class GamePanel
         texts = new ArrayList<>();
         mainMenu = new MainMenu();
         menu = new Menu();
-        xxx = new Xxx();
         gameOver = new GameOver();
         gameEnd = new GameEnd();
         enter = false;
         res = false;
         bksp = false;
         leftMouse = false;
-        i = false;
-        y = false;
-        l = false;
         this.simulation.reset();
         activeSimulation = this.simulation;
         this.updateAccumulator = 0f;
@@ -167,7 +158,6 @@ public class GamePanel
     /** Ограничивает скачки времени, обновляет игру с частотой 60 шагов в секунду и рисует текущий экран. */
     public void renderFrame(float deltaSeconds) {
         if (this.image == null) return;
-        if (i && l && y) states = STATES.XXX;
 
         float clampedDelta = Math.min(deltaSeconds, 0.25f);
         this.updateAccumulator += clampedDelta;
@@ -205,10 +195,6 @@ public class GamePanel
         } else if (states == STATES.MENU) {
             menu.update();
             menu.draw(this.g);
-            this.startMenuMusic();
-        } else if (states == STATES.XXX) {
-            xxx.update();
-            xxx.draw(this.g);
             this.startMenuMusic();
         } else if (states == STATES.GAMEOVER) {
             gameOver.update();
@@ -361,9 +347,6 @@ public class GamePanel
             player.setFiring(false);
             player.setShifting(false);
         }
-        i = false;
-        l = false;
-        y = false;
     }
 
     /** Возвращает время с момента получения урона, пока корабль ещё находится в защите. */
@@ -425,14 +408,11 @@ public class GamePanel
         res = false;
         bksp = false;
         leftMouse = false;
-        i = false;
-        y = false;
-        l = false;
         states = STATES.MENUDEF;
     }
 
     /** Экраны, между которыми переключается игровой цикл. */
-    public static enum STATES {
+    public enum STATES {
         /** Стартовый экран. */
         MENUDEF,
         /** Активная игровая сессия. */
@@ -442,9 +422,7 @@ public class GamePanel
         /** Игрок потерял все жизни. */
         GAMEOVER,
         /** Пройдены все волны. */
-        GAMEEND,
-        /** Скрытый поздравительный экран. */
-        XXX;
+        GAMEEND
 
     }
 }

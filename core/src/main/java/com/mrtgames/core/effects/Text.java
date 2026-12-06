@@ -68,9 +68,9 @@ public final class Text {
         double rise = 34.0 * (1.0 - remaining * remaining);
         int desiredCenterY = (int) Math.round(y - 28.0 - rise);
         int boxX = clamp(desiredCenterX - boxWidth / 2,
-                EDGE_PADDING, GamePanel.WIDTH - EDGE_PADDING - boxWidth);
+		        GamePanel.WIDTH - EDGE_PADDING - boxWidth);
         int boxY = clamp(desiredCenterY - boxHeight / 2,
-                EDGE_PADDING, GamePanel.HEIGHT - EDGE_PADDING - boxHeight);
+		        GamePanel.HEIGHT - EDGE_PADDING - boxHeight);
         int textX = boxX + (boxWidth - textWidth) / 2;
         int baselineY = boxY + (boxHeight - metrics.getHeight()) / 2 + metrics.getAscent();
 
@@ -97,9 +97,9 @@ public final class Text {
     }
 
     /** Ограничивает карточку игровым полем с учётом её фактического размера. */
-    private static int clamp(int value, int minimum, int maximum) {
-        if (maximum < minimum) return minimum;
-        return Math.max(minimum, Math.min(maximum, value));
+    private static int clamp(int value, int maximum) {
+        if (maximum < Text.EDGE_PADDING) return Text.EDGE_PADDING;
+        return Math.max(Text.EDGE_PADDING, Math.min(maximum, value));
     }
 
     private static Color withAlpha(Color source, int alpha) {

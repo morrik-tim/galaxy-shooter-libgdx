@@ -12,9 +12,7 @@ public class Bullet {
     private final int r;
     private final double dx;
     private final double dy;
-    private final double rad;
-    private final double speed;
-    private static final Color TRAIL = new Color(255, 167, 66, 90);
+	private static final Color TRAIL = new Color(255, 167, 66, 90);
     private boolean consumed;
 
     /** Создаёт снаряд в точке выстрела; угол задаётся в градусах. */
@@ -22,10 +20,10 @@ public class Bullet {
         this.x = x;
         this.y = y;
         this.r = 2;
-        this.rad = Math.toRadians(angle);
-        this.speed = 7.0;
-        this.dx = Math.cos(this.rad) * this.speed;
-        this.dy = Math.sin(this.rad) * this.speed;
+	    double rad = Math.toRadians(angle);
+	    double speed = 7.0;
+        this.dx = Math.cos(rad) * speed;
+        this.dy = Math.sin(rad) * speed;
     }
 
     public double getX() {

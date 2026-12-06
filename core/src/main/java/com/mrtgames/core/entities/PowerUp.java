@@ -66,8 +66,8 @@ public class PowerUp {
         }
         this.type = type;
         // Даже если враг был уничтожен у края, бонус остаётся видимым и доступным на поле.
-        this.anchorX = clamp(x, FLOAT_MARGIN, GamePanel.WIDTH - FLOAT_MARGIN);
-        this.anchorY = clamp(y, FLOAT_MARGIN, GamePanel.HEIGHT - FLOAT_MARGIN);
+        this.anchorX = clamp(x, GamePanel.WIDTH - FLOAT_MARGIN);
+        this.anchorY = clamp(y, GamePanel.HEIGHT - FLOAT_MARGIN);
         this.x = this.anchorX;
         this.y = this.anchorY;
         this.floatPhase = ThreadLocalRandom.current().nextDouble(Math.PI * 2.0);
@@ -310,7 +310,7 @@ public class PowerUp {
         return new Color(source.getRed(), source.getGreen(), source.getBlue(), alpha);
     }
 
-    private static double clamp(double value, double minimum, double maximum) {
-        return Math.max(minimum, Math.min(maximum, value));
+    private static double clamp(double value, double maximum) {
+        return Math.max(FLOAT_MARGIN, Math.min(maximum, value));
     }
 }

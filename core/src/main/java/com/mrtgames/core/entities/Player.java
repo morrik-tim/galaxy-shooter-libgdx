@@ -5,7 +5,6 @@ import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.main.GameMode;
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.Image;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
@@ -108,8 +107,8 @@ public class Player {
         this.score += i;
     }
 
-    public int gainScore() {
-        return this.score += 1 + (int)(Math.random() * 5.0);
+    public void gainScore() {
+        this.score += 1 + (int)(Math.random() * 5.0);
     }
 
     public int getLives() {
@@ -170,11 +169,10 @@ public class Player {
         return this.armor - previousArmor;
     }
 
-    public int gainSpeed() {
+    public void gainSpeed() {
         if (this.speed < MAX_SPEED) {
             ++this.speed;
         }
-        return this.speed;
     }
 
     public int getSpeed() {
@@ -185,8 +183,8 @@ public class Player {
         return this.lives <= 0;
     }
 
-    public boolean isRecovering() {
-        return this.recovering;
+    public boolean isVulnerable() {
+        return !this.recovering;
     }
 
     /** Возвращает время начала защиты, чтобы экранный эффект начинался вместе с красным спрайтом. */
@@ -429,16 +427,9 @@ public class Player {
         shipGraphics.rotate(Math.toRadians(this.headingDegrees));
         int spriteX = -SPRITE_WIDTH / 2;
         int spriteY = -SPRITE_HEIGHT / 2;
-        if (this.recovering) {
-            if (this.imgI != null) {
-                shipGraphics.drawImage((Image) this.imgI, spriteX, spriteY,
-                        SPRITE_WIDTH, SPRITE_HEIGHT, null);
-            }
-        } else {
-            if (this.img != null) {
-                shipGraphics.drawImage((Image) this.img, spriteX, spriteY,
-                        SPRITE_WIDTH, SPRITE_HEIGHT, null);
-            }
+        BufferedImage sprite = recovering ? imgI : img;
+        if (sprite != null) {
+            shipGraphics.drawImage(sprite, spriteX, spriteY, SPRITE_WIDTH, SPRITE_HEIGHT, null);
         }
         shipGraphics.dispose();
     }
@@ -451,18 +442,19 @@ public class Player {
         flameGraphics.translate(centerX, centerY);
         flameGraphics.scale(SHIP_SCALE, SHIP_SCALE);
         flameGraphics.rotate(Math.toRadians(this.headingDegrees));
-        drawFlameShape(flameGraphics, 10.0f, outerLength, 4.2f,
+        drawFlameShape(flameGraphics, outerLength, 4.2f,
                 new Color(235, 43, 30, 210));
-        drawFlameShape(flameGraphics, 10.0f, outerLength * 0.72f, 2.8f,
+        drawFlameShape(flameGraphics, outerLength * 0.72f, 2.8f,
                 new Color(255, 112, 23, 235));
-        drawFlameShape(flameGraphics, 10.0f, outerLength * 0.43f, 1.3f,
+        drawFlameShape(flameGraphics, outerLength * 0.43f, 1.3f,
                 UiTheme.GOLD);
         flameGraphics.dispose();
     }
 
     /** Строит узкое пламя локально за соплом, чтобы оно поворачивалось вместе с корпусом. */
-    private static void drawFlameShape(Graphics2D g, float startY, float length,
+    private static void drawFlameShape(Graphics2D g, float length,
             float width, Color color) {
+        final float startY = 10.0f;
         Path2D.Float flame = new Path2D.Float();
         flame.moveTo(-width * 0.5f, startY);
         flame.curveTo(-width * 0.7f, startY + length * 0.35f,

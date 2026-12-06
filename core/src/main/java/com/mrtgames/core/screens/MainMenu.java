@@ -39,9 +39,6 @@ public class MainMenu {
         boolean hasCheckpoint = checkpoint != null;
         boolean mouseClicked = GamePanel.leftMouse && !mouseWasDown;
         mouseWasDown = GamePanel.leftMouse;
-        int continueY = CONTINUE_BUTTON_Y;
-        int newGameY = NEW_GAME_BUTTON_Y;
-        int savedExitY = SAVED_EXIT_BUTTON_Y;
         int exitY = 422;
         modeHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX,
                 MODE_CENTER_Y, MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT);
@@ -50,12 +47,12 @@ public class MainMenu {
         startHovered = !hasCheckpoint && (GamePanel.enter
                 || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, startY, BUTTON_WIDTH, BUTTON_HEIGHT));
         continueHovered = hasCheckpoint
-                && UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, continueY, BUTTON_WIDTH, SAVED_BUTTON_HEIGHT);
+                && UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, CONTINUE_BUTTON_Y, BUTTON_WIDTH, SAVED_BUTTON_HEIGHT);
         newGameHovered = hasCheckpoint
-                && UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, newGameY, BUTTON_WIDTH, SAVED_BUTTON_HEIGHT);
+                && UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, NEW_GAME_BUTTON_Y, BUTTON_WIDTH, SAVED_BUTTON_HEIGHT);
         exitHovered = GamePanel.bksp
                 || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX,
-                        hasCheckpoint ? savedExitY : exitY, BUTTON_WIDTH,
+                        hasCheckpoint ? SAVED_EXIT_BUTTON_Y : exitY, BUTTON_WIDTH,
                         hasCheckpoint ? SAVED_BUTTON_HEIGHT : BUTTON_HEIGHT);
 
         if (modeHovered && mouseClicked) {

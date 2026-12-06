@@ -2,7 +2,6 @@ package com.mrtgames.core.score;
 
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.main.GameDataDirectory;
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,16 +14,12 @@ public class Records {
     private static final Path RECORD_PATH = GameDataDirectory.resolve("rec.score");
     private static final Path LEGACY_RECORD_PATH = GameDataDirectory.resolve("rec.txt");
     static String content;
-    static File record;
     static int i;
     private static String cachedBestScore;
     private static boolean initialized;
 
     /** Создаёт файл рекорда при необходимости и один раз загружает его значение. */
     public void rec() {
-        if (record == null) {
-            record = RECORD_PATH.toFile();
-        }
         try {
             prepareRecordFile();
         } catch (IOException exception) {
@@ -85,13 +80,14 @@ public class Records {
         String q = Integer.toString(s);
         if (s > i) {
             try {
-                Files.write(record.toPath(), q.getBytes(StandardCharsets.UTF_8));
+                Files.writeString(RECORD_PATH, q, StandardCharsets.UTF_8);
                 i = s;
                 content = q;
                 cachedBestScore = q;
             }
             catch (IOException e) {
-                e.printStackTrace();
+                System.getLogger(Records.class.getName()).log(System.Logger.Level.WARNING,
+                        "Не удалось сохранить рекорд в " + RECORD_PATH, e);
             }
         }
     }

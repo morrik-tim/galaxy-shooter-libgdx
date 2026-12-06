@@ -133,12 +133,12 @@ public class Enemy {
         this.doubDamage = false;
     }
 
-    public boolean getDoubDamage() {
-        return this.doubDamage;
+    public boolean canDropDoubleDamage() {
+        return !doubDamage && !tripleDamage;
     }
 
-    public boolean getTripleDamage() {
-        return this.tripleDamage;
+    public boolean canDropTripleDamage() {
+        return !tripleDamage;
     }
 
     public void setSlow(boolean b) {
@@ -160,31 +160,20 @@ public class Enemy {
         this.hitTimer = System.nanoTime();
     }
 
+    private int fragmentCount() {
+        return switch (type) {
+            case 1 -> 5;
+            case 2 -> 4;
+            case 3, 4 -> 3;
+            case 5, 6, 7 -> 2;
+            default -> 0;
+        };
+    }
+
     /** Враги ранга выше первого распадаются на несколько врагов того же типа рангом ниже. */
     public void explode() {
         if (this.rank > 1) {
-            int amount = 0;
-            if (this.type == 1) {
-                amount = 5;
-            }
-            if (this.type == 2) {
-                amount = 4;
-            }
-            if (this.type == 3) {
-                amount = 3;
-            }
-            if (this.type == 4) {
-                amount = 3;
-            }
-            if (this.type == 5) {
-                amount = 2;
-            }
-            if (this.type == 6) {
-                amount = 2;
-            }
-            if (this.type == 7) {
-                amount = 2;
-            }
+            int amount = fragmentCount();
             for (int i = 0; i < amount; ++i) {
                 Enemy e = new Enemy(this.getType(), this.getRank() - 1);
                 e.setSlow(this.slow);

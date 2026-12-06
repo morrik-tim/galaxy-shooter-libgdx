@@ -35,15 +35,14 @@ public class GameOver {
     public void draw(Graphics2D g) {
         int centerX = GamePanel.WIDTH / 2;
         int centerY = GamePanel.HEIGHT / 2;
-        int restartY = centerY;
-        int exitY = restartY + 88;
+        int exitY = centerY + 88;
         UiTheme.drawPanel(g, centerX, centerY, 340, 420);
         UiTheme.drawTitle(g, "GAME OVER", centerX, 145, UiTheme.DANGER);
         UiTheme.drawStatCard(g, "FINAL SCORE", Integer.toString(GamePanel.player.getScore()),
                 centerX, 204, 220, 66, UiTheme.DANGER);
         UiTheme.drawCenteredText(g, "BEST SCORE  " + Records.getBestScore(), centerX, 263,
                 UiTheme.BODY_FONT, UiTheme.GOLD);
-        UiTheme.drawButton(g, "TRY AGAIN", centerX, restartY, BUTTON_WIDTH, BUTTON_HEIGHT,
+        UiTheme.drawButton(g, "TRY AGAIN", centerX, centerY, BUTTON_WIDTH, BUTTON_HEIGHT,
                 restartHovered, true);
         UiTheme.drawButton(g, "EXIT TO DESKTOP", centerX, exitY, BUTTON_WIDTH, BUTTON_HEIGHT,
                 exitHovered, false);

@@ -62,7 +62,7 @@ public final class ProgressSave {
                 removeInvalidSave();
                 return null;
             }
-            if (!isValid(checkpoint)) {
+            if (isInvalid(checkpoint)) {
                 removeInvalidSave();
                 return null;
             }
@@ -78,7 +78,7 @@ public final class ProgressSave {
 
     /** Атомарно записывает контрольный пункт, чтобы сбой не оставил частичный файл. */
     public static boolean save(Checkpoint checkpoint) {
-        if (checkpoint == null || !isValid(checkpoint)) return false;
+        if (checkpoint == null || isInvalid(checkpoint)) return false;
         String contents = FORMAT_VERSION + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
                 + "|" + checkpoint.lives() + "|" + checkpoint.powerLevel() + "|" + checkpoint.power()
                 + "|" + checkpoint.speed() + "|" + checkpoint.gameMode().name() + "|" + checkpoint.ammo()
@@ -110,20 +110,18 @@ public final class ProgressSave {
         }
     }
 
-    private static boolean isValid(Checkpoint checkpoint) {
-        return checkpoint.waveNumber() >= 1 && checkpoint.waveNumber() <= LAST_WAVE
-                && checkpoint.score() >= 0
-                && checkpoint.lives() >= 1 && checkpoint.lives() <= 10
-                && checkpoint.powerLevel() >= 0 && checkpoint.powerLevel() <= 5
-                && checkpoint.power() >= 0 && checkpoint.power() <= 5
-                && checkpoint.speed() >= 3 && checkpoint.speed() <= 6
-                && checkpoint.gameMode() != null
-                && (!checkpoint.gameMode().hasLimitedAmmo()
-                        ? checkpoint.ammo() == checkpoint.gameMode().getStartingAmmo()
-                                && checkpoint.armor() == checkpoint.gameMode().getStartingArmor()
-                        : checkpoint.ammo() >= 0 && checkpoint.ammo() <= checkpoint.gameMode().getMaxAmmo()
-                                && checkpoint.armor() >= 0
-                                && checkpoint.armor() <= checkpoint.gameMode().getMaxArmor());
+    private static boolean isInvalid(Checkpoint checkpoint) {
+        GameMode mode = checkpoint.gameMode();
+        if (mode == null || checkpoint.waveNumber() < 1 || checkpoint.waveNumber() > LAST_WAVE
+                || checkpoint.score() < 0 || checkpoint.lives() < 1 || checkpoint.lives() > 10
+                || checkpoint.powerLevel() < 0 || checkpoint.powerLevel() > 5
+                || checkpoint.power() < 0 || checkpoint.power() > 5
+                || checkpoint.speed() < 3 || checkpoint.speed() > 6) return true;
+        if (!mode.hasLimitedAmmo()) {
+            return checkpoint.ammo() != mode.getStartingAmmo() || checkpoint.armor() != mode.getStartingArmor();
+        }
+        return checkpoint.ammo() < 0 || checkpoint.ammo() > mode.getMaxAmmo()
+                || checkpoint.armor() < 0 || checkpoint.armor() > mode.getMaxArmor();
     }
 
     private static void removeInvalidSave() {

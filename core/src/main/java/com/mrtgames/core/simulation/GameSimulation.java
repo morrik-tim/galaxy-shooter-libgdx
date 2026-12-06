@@ -93,35 +93,10 @@ public final class GameSimulation {
         return waveNumber;
     }
 
-    /** Сбрасывает номер волны; имя сохранено ради совместимости со старым кодом. */
-    public int setWaveNumber() {
-        waveNumber = 0;
-        return 0;
-    }
-
-    /** Сбрасывает таймер начала волны. */
-    public long setWaveStartTimer() {
-        waveStartTimer = 0L;
-        return 0L;
-    }
-
-    /** Сбрасывает сохранённую длительность ожидания волны. */
-    public long setWaveStartTimerDiff() {
-        waveStartTimerDiff = 0L;
-        return 0L;
-    }
-
-    /** Разрешает создать следующую волну. */
-    public boolean setWaveStart() {
-        waveStart = true;
-        return true;
-    }
-
     /** Запускает таймер рывка или сбрасывает его, если передано 0. */
-    public long setShiftTimer(long value) {
+    public void setShiftTimer(long value) {
         shiftTimer = value;
         if (value == 0L) shiftDiffTimer = 0L;
-        return shiftTimer;
     }
 
     public long getWaveStartTimer() {
@@ -168,7 +143,7 @@ public final class GameSimulation {
         int px;
         int i2;
         // Новая волна начинается после уничтожения всех врагов; перед следующим составом есть пауза.
-        if (waveStartTimer == 0L && GamePanel.enemies.size() == 0) {
+        if (waveStartTimer == 0L && GamePanel.enemies.isEmpty()) {
             beginWave(waveNumber + 1);
         } else {
             waveStartTimerDiff = (System.nanoTime() - waveStartTimer) / 1000000L;
@@ -178,7 +153,7 @@ public final class GameSimulation {
                 waveStartTimerDiff = 0L;
             }
         }
-        if (waveStart && GamePanel.enemies.size() == 0) {
+        if (waveStart && GamePanel.enemies.isEmpty()) {
             CreateNewEnemies.createNewEnemies();
         }
         GamePanel.player.update();
@@ -245,7 +220,7 @@ public final class GameSimulation {
         }
         defeatedEnemies.clear();
         // Сначала завершаем проверки столкновений, затем переключаем состояние экрана.
-        if (!GamePanel.player.isRecovering()) {
+        if (GamePanel.player.isVulnerable()) {
             px = GamePanel.player.getX();
             int py = GamePanel.player.getY();
             int pr = GamePanel.player.getR();
@@ -405,9 +380,8 @@ public final class GameSimulation {
         boolean canDropLife = GamePanel.player.getLives() < 10;
         boolean canDropPower = GamePanel.player.getPowerLevel() < Player.MAX_POWER_LEVEL
                 && GamePanel.player.getPower() < GamePanel.player.getRequiredPower();
-        boolean canDropDoubleDamage = !defeatedEnemy.getDoubDamage()
-                && !defeatedEnemy.getTripleDamage();
-        boolean canDropTripleDamage = !defeatedEnemy.getTripleDamage();
+        boolean canDropDoubleDamage = defeatedEnemy.canDropDoubleDamage();
+        boolean canDropTripleDamage = defeatedEnemy.canDropTripleDamage();
         boolean canDropSpeed = GamePanel.player.getSpeed() < 6;
         boolean canDropAmmo = GamePanel.isHardcoreRun()
                 && GamePanel.player.getAmmo() < GamePanel.getGameMode().getMaxAmmo();

@@ -4,6 +4,8 @@ package com.mrtgames.core.main;
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.InputAdapter;
+import com.badlogic.gdx.Input.Keys;
+import com.mrtgames.core.entities.Enemy;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
@@ -36,7 +38,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private SpriteBatch batch;
     private ShapeRenderer backdropStarRenderer;
     private Texture backdropTexture;
-    private float[][] backdropStars;
+    private record Star(float x, float y, float radius, float phase, float frequency, float opacity, int color) {}
+    private final Star[] backdropStars = new Star[BACKDROP_STAR_COUNT];
     private Pixmap framePixmap;
     private Texture frameTexture;
     private TextureRegion menuFrameRegion;
@@ -47,8 +50,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private int bufferHeight;
     private final Vector3 pointerPosition = new Vector3();
 
-    @Override
     /** Создаёт графические ресурсы, подключает ввод и инициализирует игровой цикл. */
+    @Override
     public void create() {
         OrthographicCamera camera = new OrthographicCamera();
         camera.setToOrtho(true, GamePanel.WIDTH, GamePanel.FRAME_HEIGHT);
@@ -95,8 +98,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 .getRaster().getDataBuffer()).getData();
     }
 
-    @Override
     /** Получает кадр Java2D, выводит текстуру через SpriteBatch. */
+    @Override
     public void render() {
         updatePointer();
         ScreenUtils.clear(0.004f, 0.006f, 0.016f, 1f);
@@ -125,8 +128,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         batch.end();
     }
 
-    @Override
     /** Сохраняет логические размеры игрового поля при изменении размера окна. */
+    @Override
     public void resize(int width, int height) {
         if (viewport != null && width > 0 && height > 0) {
             resizeFrame(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
@@ -136,8 +139,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         }
     }
 
-    @Override
     /** Освобождает графические и аудиоресурсы при закрытии окна. */
+    @Override
     public void dispose() {
         legacyEngine.dispose();
         if (frameTexture != null) frameTexture.dispose();
@@ -172,15 +175,10 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     /** Записывает неподвижные точки звёзд; меняется только их мягкое мерцание. */
     private void initializeBackdropStars() {
         Random random = new Random(0x47414C415859L);
-        backdropStars = new float[BACKDROP_STAR_COUNT][7];
-        for (float[] star : backdropStars) {
-            star[0] = random.nextFloat();
-            star[1] = random.nextFloat();
-            star[2] = 0.45f + random.nextFloat() * 1.0f;
-            star[3] = random.nextFloat() * (float) (Math.PI * 2.0);
-            star[4] = 0.35f + random.nextFloat() * 0.9f;
-            star[5] = 0.22f + random.nextFloat() * 0.5f;
-            star[6] = random.nextInt(STAR_COLORS.length);
+        for (int i = 0; i < backdropStars.length; i++) {
+            backdropStars[i] = new Star(random.nextFloat(), random.nextFloat(), 0.45f + random.nextFloat(),
+                    random.nextFloat() * (float) (Math.PI * 2.0), 0.35f + random.nextFloat() * 0.9f,
+                    0.22f + random.nextFloat() * 0.5f, random.nextInt(STAR_COLORS.length));
         }
     }
 
@@ -203,14 +201,13 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         backdropStarRenderer.setProjectionMatrix(backdropCamera.combined);
         backdropStarRenderer.begin(ShapeRenderer.ShapeType.Filled);
         float time = System.nanoTime() / 1_000_000_000f;
-        for (float[] star : backdropStars) {
-            int colorIndex = (int) star[6];
-            float[] color = STAR_COLORS[colorIndex];
-            float twinkle = 0.48f + 0.52f * (float) Math.sin(time * star[4] + star[3]);
-            float alpha = star[5] * twinkle;
-            float x = star[0] * width;
-            float y = star[1] * height;
-            float radius = star[2];
+        for (Star star : backdropStars) {
+            float[] color = STAR_COLORS[star.color()];
+            float twinkle = 0.48f + 0.52f * (float) Math.sin(time * star.frequency() + star.phase());
+            float alpha = star.opacity() * twinkle;
+            float x = star.x() * width;
+            float y = star.y() * height;
+            float radius = star.radius();
             if (radius > 1.0f) {
                 backdropStarRenderer.setColor(color[0], color[1], color[2], alpha * 0.12f);
                 backdropStarRenderer.circle(x, y, radius * 2.6f, 8);
@@ -273,93 +270,61 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
 
     /** Адаптирует клавиатуру и мышь LibGDX к действиям восстановленной игры. */
     private static final class LegacyInput extends InputAdapter {
-        @Override
         /** Начинает движение/стрельбу при удержании клавиш и обрабатывает команды меню. */
+        @Override
         public boolean keyDown(int keycode) {
             if (GamePanel.player == null) return false;
             switch (keycode) {
-                case com.badlogic.gdx.Input.Keys.A:
-                case com.badlogic.gdx.Input.Keys.LEFT:
-                    GamePanel.player.setLeft(true);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.D:
-                case com.badlogic.gdx.Input.Keys.RIGHT:
-                    GamePanel.player.setRight(true);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.W:
-                case com.badlogic.gdx.Input.Keys.UP:
-                    GamePanel.player.setUp(true);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.S:
-                case com.badlogic.gdx.Input.Keys.DOWN:
-                    GamePanel.player.setDown(true);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.SPACE:
+                case Keys.A, Keys.LEFT -> GamePanel.player.setLeft(true);
+                case Keys.D, Keys.RIGHT -> GamePanel.player.setRight(true);
+                case Keys.W, Keys.UP -> GamePanel.player.setUp(true);
+                case Keys.S, Keys.DOWN -> GamePanel.player.setDown(true);
+                case Keys.SPACE -> {
                     if (isGameState() && !GamePanel.usesMouseAim()) GamePanel.player.setFiring(true);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.SHIFT_LEFT:
-                case com.badlogic.gdx.Input.Keys.SHIFT_RIGHT:
+                }
+                case Keys.SHIFT_LEFT, Keys.SHIFT_RIGHT -> {
                     if (isGameState()) {
                         GamePanel.setShiftTimer(System.nanoTime());
                         GamePanel.player.setShifting(true);
                     }
-                    return true;
-                case com.badlogic.gdx.Input.Keys.ESCAPE:
+                }
+                case Keys.ESCAPE -> {
                     if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.states = GamePanel.STATES.MENU;
                     else if (GamePanel.states == GamePanel.STATES.MENU) GamePanel.states = GamePanel.STATES.PLAY;
-                    return true;
-                case com.badlogic.gdx.Input.Keys.ENTER:
+                }
+                case Keys.ENTER -> {
                     if (GamePanel.states != GamePanel.STATES.GAMEOVER && GamePanel.states != GamePanel.STATES.GAMEEND) {
                         GamePanel.enter = true;
                     }
-                    return true;
-                case com.badlogic.gdx.Input.Keys.NUM_0:
+                }
+                case Keys.NUM_0 -> {
                     if (GamePanel.enemies != null) GamePanel.enemies.clear();
-                    return true;
-                case com.badlogic.gdx.Input.Keys.I:
-                    GamePanel.i = true;
-                    return true;
-                case com.badlogic.gdx.Input.Keys.L:
-                    GamePanel.l = true;
-                    return true;
-                case com.badlogic.gdx.Input.Keys.Y:
-                    GamePanel.y = true;
-                    return true;
-                default:
-                    return false;
+                }
+                case Keys.I -> GamePanel.i = true;
+                case Keys.L -> GamePanel.l = true;
+                case Keys.Y -> GamePanel.y = true;
+                default -> { return false; }
             }
+            return true;
         }
 
-        @Override
         /** Останавливает удерживаемые действия и выполняет разовые команды по отпусканию клавиши. */
+        @Override
         public boolean keyUp(int keycode) {
             if (GamePanel.player == null) return false;
             switch (keycode) {
-                case com.badlogic.gdx.Input.Keys.A:
-                case com.badlogic.gdx.Input.Keys.LEFT:
-                    GamePanel.player.setLeft(false);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.D:
-                case com.badlogic.gdx.Input.Keys.RIGHT:
-                    GamePanel.player.setRight(false);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.W:
-                case com.badlogic.gdx.Input.Keys.UP:
-                    GamePanel.player.setUp(false);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.S:
-                case com.badlogic.gdx.Input.Keys.DOWN:
-                    GamePanel.player.setDown(false);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.SPACE:
+                case Keys.A, Keys.LEFT -> GamePanel.player.setLeft(false);
+                case Keys.D, Keys.RIGHT -> GamePanel.player.setRight(false);
+                case Keys.W, Keys.UP -> GamePanel.player.setUp(false);
+                case Keys.S, Keys.DOWN -> GamePanel.player.setDown(false);
+                case Keys.SPACE -> {
                     if (!GamePanel.usesMouseAim()) GamePanel.player.setFiring(false);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.SHIFT_LEFT:
-                case com.badlogic.gdx.Input.Keys.SHIFT_RIGHT:
+                }
+                case Keys.SHIFT_LEFT, Keys.SHIFT_RIGHT -> {
                     GamePanel.player.setShifting(false);
                     GamePanel.setShiftTimer(0L);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.ENTER:
+                }
+                case Keys.ENTER -> {
                     GamePanel.enter = false;
                     if (GamePanel.states == GamePanel.STATES.MENUDEF) {
                         GamePanel.startFromMenu();
@@ -367,40 +332,22 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                             && GamePanel.states != GamePanel.STATES.GAMEEND) {
                         GamePanel.states = GamePanel.STATES.PLAY;
                     }
-                    return true;
-                case com.badlogic.gdx.Input.Keys.R:
+                }
+                case Keys.R -> {
                     if (GamePanel.states != GamePanel.STATES.MENUDEF) GamePanel.restartRun();
-                    return true;
-                case com.badlogic.gdx.Input.Keys.NUMPAD_ADD:
-                    GamePanel.stepDebugWave(1);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.NUMPAD_SUBTRACT:
-                    GamePanel.stepDebugWave(-1);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.NUM_1:
-                    GamePanel.player.increasePower(1);
-                    return true;
-                case com.badlogic.gdx.Input.Keys.NUM_2:
-                    GamePanel.player.gainLife();
-                    return true;
-                case com.badlogic.gdx.Input.Keys.NUM_3:
-                    GamePanel.player.gainScore();
-                    return true;
-                case com.badlogic.gdx.Input.Keys.NUM_4:
-                    GamePanel.enemies.forEach(enemy -> enemy.setDoubDamage());
-                    return true;
-                case com.badlogic.gdx.Input.Keys.NUM_5:
-                    GamePanel.player.gainSpeed();
-                    return true;
-                case com.badlogic.gdx.Input.Keys.NUM_6:
-                    GamePanel.enemies.forEach(enemy -> enemy.setTripleDamage());
-                    return true;
-                case com.badlogic.gdx.Input.Keys.BACKSPACE:
-                    Gdx.app.exit();
-                    return true;
-                default:
-                    return false;
+                }
+                case Keys.NUMPAD_ADD -> GamePanel.stepDebugWave(1);
+                case Keys.NUMPAD_SUBTRACT -> GamePanel.stepDebugWave(-1);
+                case Keys.NUM_1 -> GamePanel.player.increasePower(1);
+                case Keys.NUM_2 -> GamePanel.player.gainLife();
+                case Keys.NUM_3 -> GamePanel.player.gainScore();
+                case Keys.NUM_4 -> GamePanel.enemies.forEach(Enemy::setDoubDamage);
+                case Keys.NUM_5 -> GamePanel.player.gainSpeed();
+                case Keys.NUM_6 -> GamePanel.enemies.forEach(Enemy::setTripleDamage);
+                case Keys.BACKSPACE -> Gdx.app.exit();
+                default -> { return false; }
             }
+            return true;
         }
 
         @Override

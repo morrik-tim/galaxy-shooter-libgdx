@@ -46,7 +46,7 @@ final class GitHubUpdateChecker {
      * Возвращает true, если нужно продолжить обычный запуск игры.
      * Проверка выполняется только у установленной версии, не из IDE или Gradle.
      */
-    static boolean checkAndUpdate(String currentVersion) {
+    static boolean checkAndUpdate() {
         if (!isInstalledApplication()) return true;
 
         Release release;
@@ -58,12 +58,12 @@ final class GitHubUpdateChecker {
             return true;
         }
 
-        if (release == null || compareVersions(release.version(), currentVersion) <= 0) return true;
+        if (release == null || compareVersions(release.version(), GameVersion.VERSION) <= 0) return true;
         if (release.version().equals(readIgnoredVersion())) return true;
 
         int choice;
         try {
-            choice = askAboutUpdate(release, currentVersion);
+            choice = askAboutUpdate(release);
         } catch (Exception exception) {
             System.err.println("Не удалось показать предложение обновления: " + exception.getMessage());
             return true;
@@ -176,7 +176,7 @@ final class GitHubUpdateChecker {
         HttpRequest request = request(release.checksum().downloadUri(), CHECK_TIMEOUT, "text/plain");
         HttpResponse<String> response = HTTP.send(request,
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (response.statusCode() != 200 || !isAllowedGitHubHost(response.uri().getHost())) {
+        if (response.statusCode() != 200 || isUntrustedGitHubHost(response.uri().getHost())) {
             throw new IOException("Не удалось скачать SHA-256 из GitHub");
         }
         if (response.body().length() > 8192) throw new IOException("Файл SHA-256 слишком велик");
@@ -218,7 +218,7 @@ final class GitHubUpdateChecker {
         try {
             HttpRequest request = request(asset.downloadUri(), Duration.ofMinutes(10), "application/octet-stream");
             HttpResponse<InputStream> response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            if (response.statusCode() != 200 || !isAllowedGitHubHost(response.uri().getHost())) {
+            if (response.statusCode() != 200 || isUntrustedGitHubHost(response.uri().getHost())) {
                 try (InputStream body = response.body()) {
                     body.transferTo(OutputStream.nullOutputStream());
                 }
@@ -275,11 +275,10 @@ final class GitHubUpdateChecker {
                 .build();
     }
 
-    private static boolean isAllowedGitHubHost(String host) {
-        if (host == null) return false;
-        return host.equalsIgnoreCase("github.com")
-                || host.equalsIgnoreCase("release-assets.githubusercontent.com")
-                || host.equalsIgnoreCase("objects.githubusercontent.com");
+    private static boolean isUntrustedGitHubHost(String host) {
+        return !"github.com".equalsIgnoreCase(host)
+                && !"release-assets.githubusercontent.com".equalsIgnoreCase(host)
+                && !"objects.githubusercontent.com".equalsIgnoreCase(host);
     }
 
     /** Определяет установку jpackage по расположению JAR внутри папки app. */
@@ -295,8 +294,8 @@ final class GitHubUpdateChecker {
         }
     }
 
-    private static int askAboutUpdate(Release release, String currentVersion) throws Exception {
-        return window("offer", currentVersion, release.version()).start().waitFor();
+    private static int askAboutUpdate(Release release) throws Exception {
+        return window("offer", GameVersion.VERSION, release.version()).start().waitFor();
     }
 
     private static String readIgnoredVersion() {

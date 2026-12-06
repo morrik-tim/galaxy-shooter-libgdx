@@ -219,12 +219,11 @@ public final class GameRenderer {
         }
 
         int pauseX = GamePanel.WIDTH - 24;
-        int pauseY = bottomCenterY;
-        UiTheme.drawButton(g, "", pauseX, pauseY, PAUSE_BUTTON_WIDTH, PAUSE_BUTTON_HEIGHT,
+        UiTheme.drawButton(g, "", pauseX, bottomCenterY, PAUSE_BUTTON_WIDTH, PAUSE_BUTTON_HEIGHT,
                 pauseButtonHovered, false);
         g.setColor(UiTheme.CYAN);
-        g.fillRoundRect(pauseX - 6, pauseY - 7, 4, 14, 3, 3);
-        g.fillRoundRect(pauseX + 2, pauseY - 7, 4, 14, 3, 3);
+        g.fillRoundRect(pauseX - 6, bottomCenterY - 7, 4, 14, 3, 3);
+        g.fillRoundRect(pauseX + 2, bottomCenterY - 7, 4, 14, 3, 3);
     }
 
     /** Рисует затемнённую стеклянную подложку, через которую видны звёзды на фоне. */

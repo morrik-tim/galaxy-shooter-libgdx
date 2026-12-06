@@ -368,7 +368,7 @@ public class GamePanel
 
     /** Возвращает время с момента получения урона, пока корабль ещё находится в защите. */
     private long getDamageEffectElapsedNanos() {
-        if (player == null || !player.isRecovering()) return -1L;
+        if (player == null || player.isVulnerable()) return -1L;
         return Math.max(0L, System.nanoTime() - player.getRecoveryStartedAtNanos());
     }
 
@@ -416,8 +416,8 @@ public class GamePanel
         return activeSimulation == null ? 0 : activeSimulation.getWaveNumber();
     }
 
-    public static long setShiftTimer(long b) {
-        return activeSimulation == null ? b : activeSimulation.setShiftTimer(b);
+    public static void setShiftTimer(long value) {
+        if (activeSimulation != null) activeSimulation.setShiftTimer(value);
     }
 
     static {

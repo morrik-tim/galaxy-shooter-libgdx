@@ -94,7 +94,7 @@ public final class AnimatedGifBackground {
     /** Читает задержку кадра из метаданных GIF; нулевую задержку заменяет разумным значением. */
     private static long readFrameDurationNanos(IIOMetadata metadata) {
         Node root = metadata.getAsTree("javax_imageio_gif_image_1.0");
-        Node control = findChild(root, "GraphicControlExtension");
+        Node control = findGraphicControl(root);
         if (control == null) return DEFAULT_FRAME_DURATION_NANOS;
 
         NamedNodeMap attributes = control.getAttributes();
@@ -110,9 +110,9 @@ public final class AnimatedGifBackground {
     }
 
     /** Находит дочерний узел метаданных с указанным именем. */
-    private static Node findChild(Node parent, String name) {
+    private static Node findGraphicControl(Node parent) {
         for (Node child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
-            if (name.equals(child.getNodeName())) return child;
+            if ("GraphicControlExtension".equals(child.getNodeName())) return child;
         }
         return null;
     }

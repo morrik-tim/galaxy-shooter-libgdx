@@ -44,9 +44,9 @@ public final class UiTheme {
     private static final BasicStroke PANEL_STROKE = new BasicStroke(1.3f);
     private static final BasicStroke BUTTON_STROKE = new BasicStroke(1.4f);
     private static final String FONT_PATH = "/com/mrtGames/res/fonts/";
-    private static final Font DISPLAY_FACE = loadBundledFont("Rajdhani-Bold.ttf", Font.BOLD);
-    private static final Font UI_FACE = loadBundledFont("Rajdhani-SemiBold.ttf", Font.BOLD);
-    private static final Font BODY_FACE = loadBundledFont("Rajdhani-Medium.ttf", Font.PLAIN);
+    private static final Font DISPLAY_FACE = loadBundledFont("Rajdhani-Bold.ttf", true);
+    private static final Font UI_FACE = loadBundledFont("Rajdhani-SemiBold.ttf", true);
+    private static final Font BODY_FACE = loadBundledFont("Rajdhani-Medium.ttf", false);
     public static final Font TITLE_FONT = DISPLAY_FACE.deriveFont(36f);
     public static final Font BUTTON_FONT = UI_FACE.deriveFont(20f);
     public static final Font LABEL_FONT = UI_FACE.deriveFont(14f);
@@ -58,7 +58,7 @@ public final class UiTheme {
     }
 
     /** Загружает шрифт из ресурсов игры и оставляет системный шрифт как запасной вариант. */
-    private static Font loadBundledFont(String fileName, int fallbackStyle) {
+    private static Font loadBundledFont(String fileName, boolean boldFallback) {
         try (InputStream input = UiTheme.class.getResourceAsStream(FONT_PATH + fileName)) {
             if (input == null) {
                 throw new IOException("Файл шрифта не найден: " + FONT_PATH + fileName);
@@ -66,7 +66,7 @@ public final class UiTheme {
             return Font.createFont(Font.TRUETYPE_FONT, input);
         } catch (FontFormatException | IOException exception) {
             System.err.println("Не удалось загрузить игровой шрифт " + fileName + ": " + exception.getMessage());
-            return new Font(Font.SANS_SERIF, fallbackStyle, 1);
+            return new Font(Font.SANS_SERIF, boldFallback ? Font.BOLD : Font.PLAIN, 1);
         }
     }
 
@@ -122,12 +122,13 @@ public final class UiTheme {
         Color oldColor = g.getColor();
         int width = g.getFontMetrics(SMALL_FONT).stringWidth(text) + 24;
         int height = 24;
+        int arcDiameter = Math.min(width, height);
         int x = centerX - width / 2;
         int y = centerY - height / 2;
         g.setColor(BADGE_BACKGROUND);
-        g.fillRoundRect(x, y, width, height, height, height);
+        g.fillRoundRect(x, y, width, height, arcDiameter, arcDiameter);
         g.setColor(BADGE_BORDER);
-        g.drawRoundRect(x, y, width - 1, height - 1, height, height);
+        g.drawRoundRect(x, y, width - 1, height - 1, arcDiameter, arcDiameter);
         g.setFont(SMALL_FONT);
         g.setColor(CYAN);
         FontMetrics metrics = g.getFontMetrics();
@@ -196,12 +197,13 @@ public final class UiTheme {
     public static void drawProgressBar(Graphics2D g, int x, int y, int width, int height,
             double progress, Color accent) {
         double clampedProgress = Math.max(0.0, Math.min(1.0, progress));
+        int arcDiameter = Math.min(width, height);
         g.setColor(PROGRESS_BACKGROUND);
-        g.fillRoundRect(x, y, width, height, height, height);
+        g.fillRoundRect(x, y, width, height, arcDiameter, arcDiameter);
         int fillWidth = (int) Math.round((width - 4) * clampedProgress);
         if (fillWidth > 0) {
             g.setColor(ColorPalette.withAlpha(accent, 235));
-            g.fillRoundRect(x + 2, y + 2, fillWidth, height - 4, height, height);
+            g.fillRoundRect(x + 2, y + 2, fillWidth, height - 4, arcDiameter, arcDiameter);
         }
     }
 }

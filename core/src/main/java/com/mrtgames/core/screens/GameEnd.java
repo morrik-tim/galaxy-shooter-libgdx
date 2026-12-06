@@ -34,15 +34,14 @@ public class GameEnd {
     public void draw(Graphics2D g) {
         int centerX = GamePanel.WIDTH / 2;
         int centerY = GamePanel.HEIGHT / 2;
-        int restartY = centerY;
-        int exitY = restartY + 88;
+        int exitY = centerY + 88;
         UiTheme.drawPanel(g, centerX, centerY, 340, 420);
         UiTheme.drawTitle(g, "MISSION COMPLETE", centerX, 145, UiTheme.GOLD);
         UiTheme.drawStatCard(g, "TOTAL SCORE", Integer.toString(GamePanel.player.getScore()),
                 centerX, 204, 220, 66, UiTheme.GOLD);
         UiTheme.drawCenteredText(g, "BEST SCORE  " + Records.getBestScore(), centerX, 263,
                 UiTheme.BODY_FONT, UiTheme.CYAN);
-        UiTheme.drawButton(g, "PLAY AGAIN", centerX, restartY, BUTTON_WIDTH, BUTTON_HEIGHT,
+        UiTheme.drawButton(g, "PLAY AGAIN", centerX, centerY, BUTTON_WIDTH, BUTTON_HEIGHT,
                 restartHovered, true);
         UiTheme.drawButton(g, "EXIT TO DESKTOP", centerX, exitY, BUTTON_WIDTH, BUTTON_HEIGHT,
                 exitHovered, false);

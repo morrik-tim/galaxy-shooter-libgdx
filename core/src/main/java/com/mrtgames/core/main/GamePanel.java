@@ -144,7 +144,7 @@ public class GamePanel
         this.titleTimer = 0L;
         this.fps = 0;
         this.updates = 0;
-        a_fire = new Audio("/com/mrtGames/res/snd/fire.wav", 0.4, player.getFiringDelay());
+        a_fire = new Audio("/com/mrtGames/res/snd/fire.wav", 0.4);
         a_dead = new Audio("/com/mrtGames/res/snd/dead.wav", 0.55);
         a_hit = new Audio("/com/mrtGames/res/snd/hit.wav", 0.55);
         a_pickup = new Audio("/com/mrtGames/res/snd/pickup.wav", 0.55);

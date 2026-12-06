@@ -100,10 +100,6 @@ public class Player {
         return COLLISION_RADIUS;
     }
 
-    public long getFiringDelay() {
-        return this.firingDelay;
-    }
-
     public int getScore() {
         return this.score;
     }

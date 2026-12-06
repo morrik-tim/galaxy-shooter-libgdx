@@ -208,7 +208,6 @@ public final class GameSimulation {
                 e.hit();
                 b.consume();
                 GamePanel.a_hit.sound();
-                GamePanel.a_hit.setVolume();
                 continue block2;
             }
             for (int powerUpIndex = 0; powerUpIndex < GamePanel.powerUps.size(); powerUpIndex++) {
@@ -221,7 +220,6 @@ public final class GameSimulation {
                 boolean destroyed = powerUp.hitByBullet();
                 b.consume();
                 GamePanel.a_hit.sound();
-                GamePanel.a_hit.setVolume();
                 if (destroyed) {
                     GamePanel.pickupEffects.add(new PickupEffect(
                             powerUp.getX(), powerUp.getY(), powerUp.getColor()));
@@ -242,7 +240,6 @@ public final class GameSimulation {
             this.tryDropPowerUp(e);
             GamePanel.player.addScore((e.getType() + e.getRank()) / 2);
             GamePanel.a_dead.sound();
-            GamePanel.a_dead.setVolume();
             e.explode();
             GamePanel.explosions.add(new Explosion(e.getX(), e.getY(), e.getR(), e.getR() + 30));
         }
@@ -266,7 +263,6 @@ public final class GameSimulation {
                 e.hit();
                 GamePanel.player.takeDamage();
                 GamePanel.a_hit.sound();
-                GamePanel.a_hit.setVolume();
                 break;
             }
         }
@@ -291,19 +287,16 @@ public final class GameSimulation {
                 GamePanel.player.gainLife();
                 showPickupFeedback(p, "EXTRA LIFE");
                 GamePanel.a_pickup.sound();
-                GamePanel.a_pickup.setVolume();
             }
             if (type == 2) {
                 GamePanel.player.increasePower(1);
                 showPickupFeedback(p, "POWER UP");
                 GamePanel.a_powerup.sound();
-                GamePanel.a_powerup.setVolume();
             }
             if (type == 3) {
                 GamePanel.player.increasePower(2);
                 showPickupFeedback(p, "DOUBLE POWER");
                 GamePanel.a_powerup.sound();
-                GamePanel.a_powerup.setVolume();
             }
             if (type == 4) {
                 this.slowDownTimer = System.nanoTime();
@@ -312,7 +305,6 @@ public final class GameSimulation {
                 }
                 showPickupFeedback(p, "SLOW TIME");
                 GamePanel.a_pickup.sound();
-                GamePanel.a_pickup.setVolume();
             }
             if (type == 5) {
                 int previousScore = GamePanel.player.getScore();
@@ -320,7 +312,6 @@ public final class GameSimulation {
                 int scoreGained = GamePanel.player.getScore() - previousScore;
                 showPickupFeedback(p, "+" + scoreGained + " SCORE");
                 GamePanel.a_pickup.sound();
-                GamePanel.a_pickup.setVolume();
             }
             if (type == 6) {
                 for (j = 0; j < GamePanel.enemies.size(); ++j) {
@@ -328,13 +319,11 @@ public final class GameSimulation {
                 }
                 showPickupFeedback(p, "DOUBLE DAMAGE");
                 GamePanel.a_pickup.sound();
-                GamePanel.a_pickup.setVolume();
             }
             if (type == 7) {
                 GamePanel.player.gainSpeed();
                 showPickupFeedback(p, "SPEED BOOST");
                 GamePanel.a_pickup.sound();
-                GamePanel.a_pickup.setVolume();
             }
             if (type == 8) {
                 for (j = 0; j < GamePanel.enemies.size(); ++j) {
@@ -342,19 +331,16 @@ public final class GameSimulation {
                 }
                 showPickupFeedback(p, "TRIPLE DAMAGE");
                 GamePanel.a_pickup.sound();
-                GamePanel.a_pickup.setVolume();
             }
             if (type == PowerUp.TYPE_AMMO) {
                 int gainedAmmo = GamePanel.player.gainAmmo(GamePanel.getGameMode().getAmmoPickupAmount());
                 showPickupFeedback(p, "AMMO +" + gainedAmmo);
                 GamePanel.a_pickup.sound();
-                GamePanel.a_pickup.setVolume();
             }
             if (type == PowerUp.TYPE_ARMOR) {
                 int gainedArmor = GamePanel.player.gainArmor(1);
                 showPickupFeedback(p, "ARMOR +" + gainedArmor);
                 GamePanel.a_powerup.sound();
-                GamePanel.a_powerup.setVolume();
             }
             p.markCollected();
         }
@@ -363,7 +349,6 @@ public final class GameSimulation {
         if (GamePanel.player.isDead()) {
             GamePanel.clearSavedProgress();
             GamePanel.a_dead.sound();
-            GamePanel.a_dead.setVolume();
             GamePanel.states = GamePanel.STATES.GAMEOVER;
         }
         GamePanel.explosions.removeIf(FINISHED_EXPLOSION);

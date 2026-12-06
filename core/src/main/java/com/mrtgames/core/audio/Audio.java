@@ -14,95 +14,55 @@ import javax.sound.sampled.UnsupportedAudioFileException;
 public class Audio {
     private final String track;
     private final double volume;
-    private final long timerDuration;
     private Clip clip;
     private Clip overlapClip;
-    private FloatControl volumeControl;
-    private FloatControl overlapVolumeControl;
-    private long timerStartedAt;
     private boolean preparationAttempted;
     private boolean overlapPreparationAttempted;
 
     public Audio(String track, double volume) {
-        this(track, volume, 0L);
-    }
-
-    public Audio(String track, double volume, long timerDuration) {
         this.track = track;
         this.volume = volume;
-        this.timerDuration = timerDuration;
     }
 
-    /** Заранее открывает аудиоклип; метод вызывается при запуске игры, а не в цикле кадров. */
-    public boolean prepare() {
-        if (clip != null && clip.isOpen()) return true;
-        if (preparationAttempted) return false;
+    /** Открывает основной клип один раз. При ошибке не повторяем загрузку в каждом кадре. */
+    public void prepare() {
+        if (preparationAttempted) return;
         preparationAttempted = true;
-
-        try {
-            clip = loadClip();
-            if (clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
-                volumeControl = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
-            }
-            setVolume();
-            return true;
-        } catch (UnsupportedAudioFileException | IOException | LineUnavailableException | IllegalArgumentException e) {
-            System.err.println("Could not load audio resource " + track + ": " + e.getMessage());
-            return false;
-        }
+        clip = loadClip();
     }
 
-    /** Загружает второй голос для коротких звуков, которые могут перекрываться при быстрой стрельбе. */
-    public boolean prepareOverlapVoice() {
-        if (overlapClip != null && overlapClip.isOpen()) return true;
-        if (overlapPreparationAttempted || !ensurePrepared()) return false;
+    /** Второй голос позволяет следующему выстрелу прозвучать до окончания предыдущего. */
+    public void prepareOverlapVoice() {
+        if (overlapPreparationAttempted || isUnavailable()) return;
         overlapPreparationAttempted = true;
-
-        try {
-            overlapClip = loadClip();
-            if (overlapClip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
-                overlapVolumeControl = (FloatControl) overlapClip.getControl(FloatControl.Type.MASTER_GAIN);
-            }
-            setVolume();
-            return true;
-        } catch (UnsupportedAudioFileException | IOException | LineUnavailableException | IllegalArgumentException e) {
-            System.err.println("Could not load additional audio voice for " + track + ": " + e.getMessage());
-            return false;
-        }
+        overlapClip = loadClip();
     }
 
     public boolean isPlaying() {
         return isClipRunning(clip) || isClipRunning(overlapClip);
     }
 
-    /** Запускает подготовленный клип с начала. */
-    public void sound() {
-        play();
-    }
-
     /** Останавливает текущий звук и запускает клип с начала. */
-    public void play() {
-        if (!ensurePrepared()) return;
+    public void sound() {
+        if (isUnavailable()) return;
         clip.stop();
         clip.setFramePosition(0);
         clip.start();
-        timerStartedAt = 0L;
     }
 
     /** Проигрывает звук в свободном голосе, не обрывая хвост предыдущего выстрела. */
     public void playPolyphonic() {
-        if (!ensurePrepared()) return;
+        if (isUnavailable()) return;
         Clip voice = !isClipRunning(clip) ? clip
                 : overlapClip != null && overlapClip.isOpen() && !overlapClip.isRunning() ? overlapClip : null;
         if (voice == null) return;
         voice.setFramePosition(0);
         voice.start();
-        timerStartedAt = 0L;
     }
 
     /** Воспроизводит подготовленный клип по кругу, пока его явно не остановят. */
     public void loop() {
-        if (!ensurePrepared()) return;
+        if (isUnavailable()) return;
         stopOverlapVoice();
         clip.stop();
         clip.setFramePosition(0);
@@ -116,14 +76,6 @@ public class Audio {
             clip.setFramePosition(0);
         }
         stopOverlapVoice();
-        timerStartedAt = 0L;
-    }
-
-    /** Ограничивает громкость диапазоном 0–1 и переводит её в диапазон аудиоустройства. */
-    public void setVolume() {
-        double clamped = Math.max(0.0, Math.min(1.0, volume));
-        setVolume(volumeControl, clamped);
-        setVolume(overlapVolumeControl, clamped);
     }
 
     /** Останавливает клип и закрывает аудиолинию, освобождая системный ресурс. */
@@ -138,25 +90,29 @@ public class Audio {
             overlapClip.close();
             overlapClip = null;
         }
-        volumeControl = null;
-        overlapVolumeControl = null;
-        timerStartedAt = 0L;
     }
 
-    /** Готовит клип при первом воспроизведении, если его не загрузили заранее. */
-    private boolean ensurePrepared() {
-        return (clip != null && clip.isOpen()) || prepare();
+    /** При первом обращении подготавливает звук, если его не загрузили при запуске. */
+    private boolean isUnavailable() {
+        prepare();
+        return clip == null || !clip.isOpen();
     }
 
-    private Clip loadClip() throws IOException, UnsupportedAudioFileException, LineUnavailableException {
+    private Clip loadClip() {
+        Clip preparedClip = null;
         try (InputStream resource = getClass().getResourceAsStream(track)) {
             if (resource == null) throw new IOException("Resource not found: " + track);
             try (BufferedInputStream buffered = new BufferedInputStream(resource);
                  AudioInputStream audioInput = AudioSystem.getAudioInputStream(buffered)) {
-                Clip preparedClip = AudioSystem.getClip();
+                preparedClip = AudioSystem.getClip();
                 preparedClip.open(audioInput);
+                applyVolume(preparedClip);
                 return preparedClip;
             }
+        } catch (UnsupportedAudioFileException | IOException | LineUnavailableException | IllegalArgumentException e) {
+            if (preparedClip != null) preparedClip.close();
+            System.err.println("Could not load audio resource " + track + ": " + e.getMessage());
+            return null;
         }
     }
 
@@ -171,8 +127,11 @@ public class Audio {
         }
     }
 
-    private static void setVolume(FloatControl control, double linearVolume) {
-        if (control == null) return;
+    /** Громкость постоянна, поэтому настраиваем каждый голос только при открытии. */
+    private void applyVolume(Clip voice) {
+        if (!voice.isControlSupported(FloatControl.Type.MASTER_GAIN)) return;
+        FloatControl control = (FloatControl) voice.getControl(FloatControl.Type.MASTER_GAIN);
+        double linearVolume = Math.max(0.0, Math.min(1.0, volume));
         float targetGain = linearVolume <= 0.0
                 ? control.getMinimum()
                 : (float) (20.0 * Math.log10(linearVolume));

@@ -19,10 +19,10 @@ public class MainMenu {
     private static final int MODE_BUTTON_HEIGHT = 32;
     private static final int MODE_CENTER_Y = 246;
     private static final int CONTROLS_CENTER_Y = 284;
-    private static final int CHECKPOINT_DESCRIPTION_Y = 315;
-    private static final int CONTINUE_BUTTON_Y = 345;
-    private static final int NEW_GAME_BUTTON_Y = 401;
-    private static final int SAVED_EXIT_BUTTON_Y = 457;
+    private static final int CHECKPOINT_DESCRIPTION_Y = 319;
+    private static final int CONTINUE_BUTTON_Y = 352;
+    private static final int NEW_GAME_BUTTON_Y = 408;
+    private static final int SAVED_EXIT_BUTTON_Y = 464;
     private boolean startHovered;
     private boolean continueHovered;
     private boolean newGameHovered;
@@ -106,7 +106,7 @@ public class MainMenu {
         }
         String controls = !GamePanel.usesMouseAim()
                 ? "WASD MOVE   ·   SHIFT BOOST   ·   SPACE FIRE"
-                : "W/S THRUST  ·  A/D STRAFE  ·  LMB FIRE";
+                : "WASD MOVE  ·  MOUSE AIM  ·  LMB FIRE";
         UiTheme.drawCenteredText(g, controls, centerX, 512,
                 UiTheme.SMALL_FONT, UiTheme.MUTED);
         UiTheme.drawCenteredText(g, "DEVELOPED BY MARAT", centerX, GamePanel.HEIGHT - 43,

@@ -168,7 +168,7 @@ public final class GameRenderer {
     /** Отображает счётчики в полосах над и под игровым полем. */
     public void renderHud(Graphics2D g, GameSimulation simulation) {
         int leftPanelX = 84;
-        int rightPanelX = GamePanel.WIDTH - 78;
+        int rightPanelX = GamePanel.WIDTH - leftPanelX;
         boolean hardcore = GamePanel.isHardcoreRun();
         drawHudPanel(g, leftPanelX, GamePanel.HUD_TOP_HEIGHT / 2, 146, 68);
         drawHudPanel(g, rightPanelX, GamePanel.HUD_TOP_HEIGHT / 2, 146, 68);
@@ -207,15 +207,15 @@ public final class GameRenderer {
         boolean dashActive = simulation.isShiftActive();
         if (slowActive && dashActive) {
             drawStatusBar(g, "SLOW", simulation.getSlowDownTimerDiff(),
-                    simulation.getSlowDownLength(), 112, bottomCenterY, UiTheme.BLUE);
+                    simulation.getSlowDownLength(), 150, bottomCenterY, UiTheme.BLUE);
             drawStatusBar(g, "DASH", simulation.getShiftDiffTimer(),
-                    simulation.getShiftLength(), 224, bottomCenterY, UiTheme.GOLD);
+                    simulation.getShiftLength(), 250, bottomCenterY, UiTheme.GOLD);
         } else if (slowActive) {
             drawStatusBar(g, "SLOW", simulation.getSlowDownTimerDiff(),
-                    simulation.getSlowDownLength(), 148, bottomCenterY, UiTheme.BLUE);
+                    simulation.getSlowDownLength(), 200, bottomCenterY, UiTheme.BLUE);
         } else if (dashActive) {
             drawStatusBar(g, "DASH", simulation.getShiftDiffTimer(),
-                    simulation.getShiftLength(), 148, bottomCenterY, UiTheme.GOLD);
+                    simulation.getShiftLength(), 200, bottomCenterY, UiTheme.GOLD);
         }
 
         int pauseX = GamePanel.WIDTH - 24;
@@ -268,10 +268,10 @@ public final class GameRenderer {
 
     /** Рисует короткий индикатор активного эффекта с компактной подписью. */
     private static void drawStatusBar(Graphics2D g, String label, long elapsed, long duration,
-            int x, int bottomCenterY, Color accent) {
-        UiTheme.drawCenteredText(g, label, x + 16, bottomCenterY + 5, UiTheme.LABEL_FONT, accent);
+            int centerX, int bottomCenterY, Color accent) {
+        UiTheme.drawCenteredText(g, label, centerX, bottomCenterY - 2, UiTheme.LABEL_FONT, accent);
         double progress = duration <= 0L ? 0.0 : 1.0 - elapsed / (double) duration;
-        UiTheme.drawProgressBar(g, x + 34, bottomCenterY - 5, 68, 10, progress, accent);
+        UiTheme.drawProgressBar(g, centerX - 34, bottomCenterY + 5, 68, 8, progress, accent);
     }
 
     private static Color[] createWaveColors() {

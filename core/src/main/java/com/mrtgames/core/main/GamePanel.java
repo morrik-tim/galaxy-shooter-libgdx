@@ -36,8 +36,6 @@ public class GamePanel
     public static final int HUD_TOP_HEIGHT = 72;
     public static final int HUD_BOTTOM_HEIGHT = 48;
     public static final int FRAME_HEIGHT = HEIGHT + HUD_TOP_HEIGHT + HUD_BOTTOM_HEIGHT;
-    /** Масштаб буфера Java2D; виртуальный игровой размер задаётся полями WIDTH и HEIGHT. */
-    public static final int RENDER_SCALE = 1;
     /** Последние координаты указателя и состояния одноразовых команд ввода. */
     public static int mouseX;
     public static int mouseY;
@@ -69,7 +67,6 @@ public class GamePanel
     private static final double DAMAGE_SCREEN_SHAKE_ANGULAR_SPEED = 2.0 * Math.PI / 45_000_000.0;
     private static final double DAMAGE_SCREEN_SHAKE_AMPLITUDE = 2.0;
     private static final int DAMAGE_SCREEN_FLASH_MAX_ALPHA = 75;
-    private static final AffineTransform IDENTITY_TRANSFORM = new AffineTransform();
     private static final Color DAMAGE_BACKGROUND_COLOR = new Color(0, 0, 25);
     /** Симуляция выполняется с частотой 60 шагов в секунду независимо от частоты кадров окна. */
     public static final float UPDATE_RATE = 60.0f;
@@ -98,12 +95,13 @@ public class GamePanel
     public GamePanel() {
     }
 
-    /** Создаёт буфер кадра, игрока, списки объектов, экраны и заранее загружает звуки. */
-    public void initialize() {
-        this.image = new BufferedImage(WIDTH * RENDER_SCALE, FRAME_HEIGHT * RENDER_SCALE,
-                BufferedImage.TYPE_INT_RGB);
+    /** Пересоздаёт только графику при смене размера окна, сохраняя состояние забега. */
+    public void resizeFrame(int width, int height) {
+        if (g != null) g.dispose();
+        this.image = new BufferedImage(width, height,
+                BufferedImage.TYPE_INT_BGR);
         this.g = this.image.createGraphics();
-        this.g.scale(RENDER_SCALE, RENDER_SCALE);
+        this.g.scale(width / (double) WIDTH, height / (double) FRAME_HEIGHT);
         this.baseTransform = this.g.getTransform();
         this.fieldTransform = new AffineTransform(this.baseTransform);
         this.fieldTransform.translate(0, HUD_TOP_HEIGHT);
@@ -112,6 +110,10 @@ public class GamePanel
         this.g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         // Плавно уменьшает изображения высокого разрешения до игрового размера спрайта.
         this.g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+    }
+
+    /** Создаёт игрока, списки объектов, экраны и заранее загружает звуки. */
+    public void initialize() {
         player = new Player();
         records = new Records();
         savedProgress = ProgressSave.load();
@@ -384,13 +386,12 @@ public class GamePanel
 
     /** Возвращает преобразование кадра и накладывает короткую белую вспышку с затуханием. */
     private void finishDamageScreenEffect(long elapsedNanos) {
-        this.g.setTransform(IDENTITY_TRANSFORM);
+        this.g.setTransform(this.baseTransform);
         double progress = Math.min(1.0, elapsedNanos / (double) DAMAGE_SCREEN_EFFECT_DURATION_NANOS);
         int alpha = (int) Math.round(DAMAGE_SCREEN_FLASH_MAX_ALPHA * (1.0 - progress));
         if (alpha > 0) {
             this.g.setColor(ColorPalette.withAlpha(Color.WHITE, alpha));
-            this.g.fillRect(0, HUD_TOP_HEIGHT * RENDER_SCALE,
-                    WIDTH * RENDER_SCALE, HEIGHT * RENDER_SCALE);
+            this.g.fillRect(0, HUD_TOP_HEIGHT, WIDTH, HEIGHT);
         }
         this.g.setTransform(this.baseTransform);
     }

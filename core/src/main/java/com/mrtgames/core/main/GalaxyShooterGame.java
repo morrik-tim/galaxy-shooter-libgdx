@@ -14,7 +14,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
-import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
@@ -40,12 +40,11 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private Pixmap framePixmap;
     private Texture frameTexture;
     private TextureRegion menuFrameRegion;
-    private int[] argbPixels;
+    private int[] bgrPixels;
     private ByteBuffer framePixels;
     private IntBuffer rgbaPixels;
     private int bufferWidth;
     private int bufferHeight;
-    private boolean littleEndian;
     private final Vector3 pointerPosition = new Vector3();
 
     @Override
@@ -60,50 +59,55 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         menuViewport = new FitViewport(GamePanel.WIDTH, GamePanel.HEIGHT, menuCamera);
         menuViewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
         batch = new SpriteBatch();
+        batch.disableBlending();
         backdropCamera = new OrthographicCamera();
         updateBackdropCamera(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         backdropTexture = createBackdropTexture();
         backdropTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         backdropStarRenderer = new ShapeRenderer();
         initializeBackdropStars();
-        bufferWidth = GamePanel.WIDTH * GamePanel.RENDER_SCALE;
-        bufferHeight = GamePanel.FRAME_HEIGHT * GamePanel.RENDER_SCALE;
-        framePixmap = new Pixmap(bufferWidth, bufferHeight, Pixmap.Format.RGBA8888);
-        framePixels = framePixmap.getPixels();
-        littleEndian = ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN;
-        rgbaPixels = framePixels.order(ByteOrder.nativeOrder()).asIntBuffer();
-        frameTexture = new Texture(framePixmap);
-        frameTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        menuFrameRegion = new TextureRegion(frameTexture, 0, GamePanel.HUD_TOP_HEIGHT,
-                GamePanel.WIDTH, GamePanel.HEIGHT);
-        // Java2D сохраняет кадр сверху вниз, поэтому обрезанный регион нужно перевернуть по Y.
-        menuFrameRegion.flip(false, true);
-        argbPixels = new int[bufferWidth * bufferHeight];
         Gdx.input.setInputProcessor(new LegacyInput());
         legacyEngine.initialize();
     }
 
+    private void resizeFrame(int width, int height) {
+        // Чёткое меню на больших экранах; ограничиваем стоимость передачи кадра на GPU.
+        float scale = Math.max(1f, Math.min(3f, Math.min(width / (float) GamePanel.WIDTH,
+                height / (float) GamePanel.HEIGHT)));
+        int newWidth = Math.round(GamePanel.WIDTH * scale);
+        int newHeight = Math.round(GamePanel.FRAME_HEIGHT * scale);
+        if (newWidth == bufferWidth && newHeight == bufferHeight) return;
+        if (framePixmap != null) framePixmap.dispose();
+        if (frameTexture != null) frameTexture.dispose();
+        bufferWidth = newWidth;
+        bufferHeight = newHeight;
+        legacyEngine.resizeFrame(bufferWidth, bufferHeight);
+        framePixmap = new Pixmap(bufferWidth, bufferHeight, Pixmap.Format.RGBA8888);
+        framePixels = framePixmap.getPixels();
+        rgbaPixels = framePixels.order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
+        frameTexture = new Texture(framePixmap);
+        frameTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        menuFrameRegion = new TextureRegion(frameTexture, 0, Math.round(GamePanel.HUD_TOP_HEIGHT * scale),
+                bufferWidth, Math.round(GamePanel.HEIGHT * scale));
+        // Java2D сохраняет кадр сверху вниз, поэтому обрезанный регион нужно перевернуть по Y.
+        menuFrameRegion.flip(false, true);
+        bgrPixels = ((DataBufferInt) legacyEngine.getFrameImage()
+                .getRaster().getDataBuffer()).getData();
+    }
+
     @Override
-    /** Получает кадр Java2D, преобразует ARGB в RGBA и выводит текстуру через SpriteBatch. */
+    /** Получает кадр Java2D, выводит текстуру через SpriteBatch. */
     public void render() {
         updatePointer();
         ScreenUtils.clear(0.004f, 0.006f, 0.016f, 1f);
         renderSpaceBackdrop();
         legacyEngine.renderFrame(Gdx.graphics.getDeltaTime());
-        BufferedImage frame = legacyEngine.getFrameImage();
-        if (frame == null) return;
+        if (framePixmap == null) return;
 
-        frame.getRGB(0, 0, bufferWidth, bufferHeight, argbPixels, 0, bufferWidth);
-        for (int index = 0; index < argbPixels.length; index++) {
-            int argb = argbPixels[index];
-            // Переставляем каналы в RGBA одним целым числом для быстрой записи через IntBuffer.
-            argbPixels[index] = this.littleEndian
-                    ? (argb & 0xFF000000) | ((argb & 0x00FF0000) >>> 16)
-                            | (argb & 0x0000FF00) | ((argb & 0x000000FF) << 16)
-                    : ((argb & 0x00FFFFFF) << 8) | ((argb >>> 24) & 0x000000FF);
-        }
+        // TYPE_INT_BGR в little-endian уже хранит байты RGB в порядке текстуры.
+        // Кадр непрозрачный, поэтому четвёртый байт не участвует в смешивании.
         rgbaPixels.clear();
-        rgbaPixels.put(argbPixels);
+        rgbaPixels.put(bgrPixels);
         framePixels.position(0);
         framePixels.limit(bufferWidth * bufferHeight * 4);
         frameTexture.draw(framePixmap, 0, 0);
@@ -125,6 +129,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     /** Сохраняет логические размеры игрового поля при изменении размера окна. */
     public void resize(int width, int height) {
         if (viewport != null && width > 0 && height > 0) {
+            resizeFrame(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
             viewport.update(width, height, true);
             menuViewport.update(width, height, true);
             updateBackdropCamera(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());

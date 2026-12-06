@@ -47,7 +47,7 @@ jobs:
           Set-Location lwjgl3/build/distributions
           $exe = "$base-Setup.exe"
           $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $exe" | Set-Content "$base-SHA256.txt" -Encoding ascii
+          "$hash  $exe`n" | Set-Content "$base-SHA256.txt" -Encoding ascii -NoNewline
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.package.outcome == 'success'
         with:
@@ -61,6 +61,7 @@ jobs:
 
   release:
     needs: build
+    concurrency: galaxy-shooter-publication
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -79,6 +80,11 @@ jobs:
           set -euo pipefail
           base="Galaxy-Shooter-$VERSION"
           sha256sum --check "$base-SHA256.txt"
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          if [[ "$latest" == "v$VERSION" ]] || ! printf '%s\n' "$latest" "v$VERSION" | sort -V -C; then
+            echo "::error::v$VERSION must be newer than $latest"
+            exit 1
+          fi
           gh release create "v$VERSION" --verify-tag --draft --generate-notes \
             --title "Galaxy Shooter $VERSION" "$base-Setup.exe" "$base-SHA256.txt"
           gh release edit "v$VERSION" --draft=false --latest

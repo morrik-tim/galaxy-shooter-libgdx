@@ -2,7 +2,6 @@ package com.mrtgames.core.screens;
 
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.main.GamePanel;
-import com.mrtgames.core.score.Records;
 import com.mrtgames.core.ui.UiTheme;
 import java.awt.Graphics2D;
 
@@ -39,7 +38,7 @@ public class GameEnd {
         UiTheme.drawTitle(g, "MISSION COMPLETE", centerX, 145, UiTheme.GOLD);
         UiTheme.drawStatCard(g, "TOTAL SCORE", Integer.toString(GamePanel.player.getScore()),
                 centerX, 204, 220, 66, UiTheme.GOLD);
-        UiTheme.drawCenteredText(g, "BEST SCORE  " + Records.getBestScore(), centerX, 263,
+        UiTheme.drawCenteredText(g, "BEST SCORE  " + GamePanel.getBestScore(), centerX, 263,
                 UiTheme.BODY_FONT, UiTheme.CYAN);
         UiTheme.drawButton(g, "PLAY AGAIN", centerX, centerY, BUTTON_WIDTH, BUTTON_HEIGHT,
                 restartHovered, true);

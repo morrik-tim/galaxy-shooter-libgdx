@@ -3,34 +3,126 @@ package com.mrtgames.core.save;
 import com.mrtgames.core.main.GameDataDirectory;
 import com.mrtgames.core.main.GameMode;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 
-/** Хранит один контрольный пункт забега в корневой папке игры. */
+/** Единый профиль игрока. Рекорд обновляется независимо от снимка на старте волны. */
 public final class ProgressSave {
-    private static final int FORMAT_VERSION = 3;
+    private static final int CHECKPOINT_VERSION = 3;
+    private static final String PROFILE_HEADER = "4|";
     private static final int LAST_WAVE = 21;
-    private static final Path SAVE_FILE = GameDataDirectory.resolve("progress.sav");
-    private static final Path TEMP_FILE = GameDataDirectory.resolve("progress.sav.tmp");
+    private final Path file;
+    private int bestScore;
+    private Checkpoint checkpoint;
+    private boolean writable = true;
 
-    private ProgressSave() {
+    public ProgressSave() {
+        this(GameDataDirectory.resolve("progress.sav"));
     }
 
-    /** Снимок состояния игрока на старте сохранённой волны. */
+    ProgressSave(Path file) {
+        this.file = file;
+        try {
+            load();
+        } catch (IOException e) {
+            // Не затираем данные, если файл временно недоступен или создан более новой игрой.
+            writable = false;
+            System.err.println("Не удалось загрузить профиль: " + e.getMessage());
+        }
+    }
+
     public record Checkpoint(int waveNumber, int score, int lives, int powerLevel, int power, int speed,
             GameMode gameMode, int ammo, int armor, boolean mouseAim) {
     }
 
-    /** Загружает и проверяет единственный сохранённый контрольный пункт. */
-    public static Checkpoint load() {
-        if (!Files.isRegularFile(SAVE_FILE)) return null;
+    public Checkpoint checkpoint() {
+        return checkpoint;
+    }
 
+    public int bestScore() {
+        return bestScore;
+    }
+
+    public void updateBestScore(int score) {
+        if (score <= bestScore) return;
+        bestScore = score;
+        write();
+    }
+
+    public void save(Checkpoint next) {
+        if (next == null || isInvalid(next)) return;
+        checkpoint = next;
+        bestScore = Math.max(bestScore, next.score());
+        write();
+    }
+
+    /** Завершает забег, в том числе если последние очки начислены в момент столкновения. */
+    public void clear(int finalScore) {
+        if (checkpoint == null && finalScore <= bestScore) return;
+        checkpoint = null;
+        bestScore = Math.max(bestScore, finalScore);
+        write();
+    }
+
+    private void load() throws IOException {
+        String data = Files.notExists(file) ? "" : Files.readString(file).trim();
+        boolean unified = data.startsWith(PROFILE_HEADER);
+        if (unified) {
+            String[] lines = data.split("\n", 2);
+            bestScore = Math.max(0, parseScore(lines[0].substring(PROFILE_HEADER.length()).trim()));
+            if (lines.length == 2) checkpoint = decode(lines[1].trim());
+        } else if (!data.isEmpty()) {
+            if (data.matches("(?s)[0-9]+\\|.*") && !data.matches("(?s)[123]\\|.*")) {
+                throw new IOException("Неизвестная версия " + file);
+            }
+            checkpoint = decode(data);
+        }
+        if (checkpoint != null) bestScore = Math.max(bestScore, checkpoint.score());
+
+        // Переносим оба старых формата рекорда только после успешной записи профиля.
+        Path score = file.resolveSibling("rec.score");
+        Path legacy = file.resolveSibling("rec.txt");
+        int previous = readScore(score);
+        int oldest = readScore(legacy);
+        bestScore = Math.max(bestScore, Math.max(previous, oldest));
+        if ((!unified || previous >= 0 || oldest >= 0) && write()) {
+            if (previous >= 0) removeMigrated(score);
+            if (oldest >= 0) removeMigrated(legacy);
+        }
+    }
+
+    private static void removeMigrated(Path path) {
         try {
-            String[] values = Files.readString(SAVE_FILE, StandardCharsets.UTF_8).trim().split("\\|");
+            Files.deleteIfExists(path);
+        } catch (IOException e) {
+            System.err.println("Не удалось удалить старый файл рекорда: " + e.getMessage());
+        }
+    }
+
+    private static int readScore(Path path) {
+        if (!Files.isRegularFile(path)) return -1;
+        try {
+            return parseScore(Files.readString(path).trim());
+        } catch (IOException e) {
+            System.err.println("Не удалось перенести рекорд: " + e.getMessage());
+            return -1;
+        }
+    }
+
+    private static int parseScore(String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /** Вторая строка использует прежний формат волны. Ошибка в ней не сбрасывает рекорд. */
+    private static Checkpoint decode(String line) {
+        try {
+            String[] values = line.split("\\|", -1);
             int formatVersion = Integer.parseInt(values[0]);
             Checkpoint checkpoint;
             if (formatVersion == 1 && values.length == 7) {
@@ -45,7 +137,7 @@ public final class ProgressSave {
                         GameMode.NORMAL.getStartingAmmo(),
                         0, false);
             } else if ((formatVersion == 2 && values.length == 10)
-                    || (formatVersion == FORMAT_VERSION && values.length == 11)) {
+                    || (formatVersion == CHECKPOINT_VERSION && values.length == 11)) {
                 boolean legacyMouse = formatVersion == 2 && "MOUSE_TEST".equals(values[7]);
                 checkpoint = new Checkpoint(
                         Integer.parseInt(values[1]),
@@ -57,56 +149,44 @@ public final class ProgressSave {
                         legacyMouse ? GameMode.NORMAL : GameMode.valueOf(values[7]),
                         Integer.parseInt(values[8]),
                         Integer.parseInt(values[9]),
-                        legacyMouse || (formatVersion == FORMAT_VERSION && "MOUSE".equals(values[10])));
+                        legacyMouse || (formatVersion == CHECKPOINT_VERSION && "MOUSE".equals(values[10])));
             } else {
-                removeInvalidSave();
                 return null;
             }
-            if (isInvalid(checkpoint)) {
-                removeInvalidSave();
-                return null;
-            }
-            return checkpoint;
-        } catch (IOException exception) {
-            System.err.println("Не удалось прочитать сохранение: " + exception.getMessage());
-            return null;
-        } catch (IllegalArgumentException exception) {
-            removeInvalidSave();
+            return isInvalid(checkpoint) ? null : checkpoint;
+        } catch (IllegalArgumentException e) {
             return null;
         }
     }
 
-    /** Атомарно записывает контрольный пункт, чтобы сбой не оставил частичный файл. */
-    public static boolean save(Checkpoint checkpoint) {
-        if (checkpoint == null || isInvalid(checkpoint)) return false;
-        String contents = FORMAT_VERSION + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
+    private static String encode(Checkpoint checkpoint) {
+        return CHECKPOINT_VERSION + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
                 + "|" + checkpoint.lives() + "|" + checkpoint.powerLevel() + "|" + checkpoint.power()
                 + "|" + checkpoint.speed() + "|" + checkpoint.gameMode().name() + "|" + checkpoint.ammo()
                 + "|" + checkpoint.armor() + "|" + (checkpoint.mouseAim() ? "MOUSE" : "KEYBOARD");
-
-        try {
-            Files.writeString(TEMP_FILE, contents, StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
-            try {
-                Files.move(TEMP_FILE, SAVE_FILE,
-                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException exception) {
-                Files.move(TEMP_FILE, SAVE_FILE, StandardCopyOption.REPLACE_EXISTING);
-            }
-            return true;
-        } catch (IOException exception) {
-            System.err.println("Не удалось сохранить прохождение: " + exception.getMessage());
-            return false;
-        }
     }
 
-    /** Удаляет сохранение и временный файл после поражения, победы или нового старта. */
-    public static void clear() {
+    /** Сначала пишем рядом с профилем, затем заменяем его целиком. */
+    private boolean write() {
+        if (!writable) return false;
+        String contents = PROFILE_HEADER + bestScore;
+        if (checkpoint != null) contents += "\n" + encode(checkpoint);
         try {
-            Files.deleteIfExists(SAVE_FILE);
-            Files.deleteIfExists(TEMP_FILE);
-        } catch (IOException exception) {
-            System.err.println("Не удалось удалить сохранение: " + exception.getMessage());
+            Path temp = Files.createTempFile(file.getParent(), "progress.sav.", ".tmp");
+            try {
+                Files.writeString(temp, contents);
+                try {
+                    Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                Files.deleteIfExists(temp);
+            }
+            return true;
+        } catch (IOException e) {
+            System.err.println("Не удалось сохранить профиль: " + e.getMessage());
+            return false;
         }
     }
 
@@ -122,13 +202,5 @@ public final class ProgressSave {
         }
         return checkpoint.ammo() < 0 || checkpoint.ammo() > mode.getMaxAmmo()
                 || checkpoint.armor() < 0 || checkpoint.armor() > mode.getMaxArmor();
-    }
-
-    private static void removeInvalidSave() {
-        try {
-            Files.deleteIfExists(SAVE_FILE);
-        } catch (IOException exception) {
-            System.err.println("Не удалось удалить повреждённое сохранение: " + exception.getMessage());
-        }
     }
 }

@@ -2,7 +2,6 @@ package com.mrtgames.core.screens;
 
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.main.GamePanel;
-import com.mrtgames.core.score.Records;
 import com.mrtgames.core.ui.UiTheme;
 import java.awt.Graphics2D;
 
@@ -60,7 +59,7 @@ public class Menu {
                 BUTTON_WIDTH, BUTTON_HEIGHT, mainMenuHovered, false);
         UiTheme.drawButton(g, "EXIT TO DESKTOP", centerX, GamePanel.HEIGHT / 2 + 129,
                 BUTTON_WIDTH, BUTTON_HEIGHT, exitHovered, false);
-        UiTheme.drawBadge(g, "BEST  " + Records.getBestScore(), centerX, GamePanel.HEIGHT - 91);
+        UiTheme.drawBadge(g, "BEST  " + GamePanel.getBestScore(), centerX, GamePanel.HEIGHT - 91);
     }
 
 }

@@ -3,7 +3,6 @@ package com.mrtgames.core.screens;
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.main.GameVersion;
 import com.mrtgames.core.main.GamePanel;
-import com.mrtgames.core.score.Records;
 import com.mrtgames.core.ui.UiTheme;
 import java.awt.Graphics2D;
 
@@ -40,7 +39,7 @@ public class GameOver {
         UiTheme.drawTitle(g, "GAME OVER", centerX, 145, UiTheme.DANGER);
         UiTheme.drawStatCard(g, "FINAL SCORE", Integer.toString(GamePanel.player.getScore()),
                 centerX, 204, 220, 66, UiTheme.DANGER);
-        UiTheme.drawCenteredText(g, "BEST SCORE  " + Records.getBestScore(), centerX, 263,
+        UiTheme.drawCenteredText(g, "BEST SCORE  " + GamePanel.getBestScore(), centerX, 263,
                 UiTheme.BODY_FONT, UiTheme.GOLD);
         UiTheme.drawButton(g, "TRY AGAIN", centerX, centerY, BUTTON_WIDTH, BUTTON_HEIGHT,
                 restartHovered, true);

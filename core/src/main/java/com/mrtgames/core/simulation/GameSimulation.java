@@ -351,7 +351,7 @@ public final class GameSimulation {
                 GamePanel.player.setShifting(false);
             }
         }
-        GamePanel.records.update();
+        GamePanel.updateBestScore();
         // После двадцать первой волны создаётся пустой состав, и игра показывает финальный экран.
         if (waveNumber == 22 && !GamePanel.player.isDead()) {
             GamePanel.clearSavedProgress();

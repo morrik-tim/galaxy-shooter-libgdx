@@ -10,7 +10,6 @@ import com.mrtgames.core.entities.Enemy;
 import com.mrtgames.core.entities.Player;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.rendering.GameRenderer;
-import com.mrtgames.core.score.Records;
 import com.mrtgames.core.screens.GameEnd;
 import com.mrtgames.core.screens.GameOver;
 import com.mrtgames.core.screens.Menu;
@@ -50,7 +49,7 @@ public class GamePanel
     private final GameSimulation simulation = new GameSimulation();
     private final GameRenderer renderer = new GameRenderer();
     private static GameSimulation activeSimulation;
-    private static ProgressSave.Checkpoint savedProgress;
+    private static ProgressSave profile;
     private static boolean mouseAim;
     private static GameMode selectedMode = GameMode.NORMAL;
     private static GameMode gameMode = GameMode.NORMAL;
@@ -68,7 +67,6 @@ public class GamePanel
     public static final float UPDATE_RATE = 60.0f;
     /** Общее состояние, к которому обращаются восстановленные экраны и сущности. */
     public static Player player;
-    public static Records records;
     public static ArrayList<Bullet> bullets;
     public static ArrayList<Enemy> enemies;
     public static ArrayList<PowerUp> powerUps;
@@ -110,8 +108,8 @@ public class GamePanel
     /** Создаёт игрока, списки объектов, экраны и заранее загружает звуки. */
     public void initialize() {
         player = new Player();
-        records = new Records();
-        savedProgress = ProgressSave.load();
+        profile = new ProgressSave();
+        ProgressSave.Checkpoint savedProgress = profile.checkpoint();
         mouseAim = savedProgress != null && savedProgress.mouseAim();
         selectedMode = GameMode.NORMAL;
         gameMode = GameMode.NORMAL;
@@ -246,7 +244,7 @@ public class GamePanel
 
     /** Загружает сохранённые характеристики и продолжает с начала последней сохранённой волны. */
     public static boolean continueSavedRun() {
-        ProgressSave.Checkpoint checkpoint = savedProgress;
+        ProgressSave.Checkpoint checkpoint = getSavedProgress();
         if (checkpoint == null || player == null || bullets == null || enemies == null || powerUps == null
                 || explosions == null || pickupEffects == null || texts == null || activeSimulation == null) {
             return false;
@@ -274,17 +272,24 @@ public class GamePanel
         ProgressSave.Checkpoint checkpoint = new ProgressSave.Checkpoint(wave, player.getScore(), player.getLives(),
                 player.getPowerLevel(), player.getPower(), player.getSpeed(), gameMode,
                 player.getAmmo(), player.getArmor(), mouseAim);
-        if (ProgressSave.save(checkpoint)) savedProgress = checkpoint;
+        profile.save(checkpoint);
     }
 
-    /** Удаляет сохранение после поражения, победы или выбора нового забега. */
+    /** Очищает только контрольную точку после поражения, победы или выбора нового забега. */
     public static void clearSavedProgress() {
-        ProgressSave.clear();
-        savedProgress = null;
+        profile.clear(player == null ? 0 : player.getScore());
     }
 
     public static ProgressSave.Checkpoint getSavedProgress() {
-        return savedProgress;
+        return profile.checkpoint();
+    }
+
+    public static String getBestScore() {
+        return Integer.toString(profile.bestScore());
+    }
+
+    public static void updateBestScore() {
+        profile.updateBestScore(player.getScore());
     }
 
     public static boolean usesMouseAim() {

@@ -5,6 +5,7 @@ rec.txt
 rec.score
 progress.sav
 progress.sav.tmp
+progress.sav.*.tmp
 *.log
 .idea/
 *.iml

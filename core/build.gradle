@@ -9,3 +9,16 @@ dependencies {
 }
 
 sourceSets.main.resources.srcDirs += rootProject.file('assets')
+
+// Проверка миграции работает без запуска окна игры и без внешних тестовых библиотек.
+sourceSets {
+    saveCheck {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+tasks.register('checkSaves', JavaExec) {
+    classpath = sourceSets.saveCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.save.ProgressSaveCheck'
+}
+tasks.named('check') { dependsOn 'checkSaves' }

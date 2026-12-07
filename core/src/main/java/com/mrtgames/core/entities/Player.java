@@ -102,6 +102,8 @@ public class Player {
     private GameMode gameMode = GameMode.NORMAL;
     /** В обычном режиме значение -1 означает бесконечный боезапас. */
     private int ammo = GameMode.NORMAL.getStartingAmmo();
+    private EngineFault fault;
+    private int faultTicks;
     private int regenTicks;
     private int armor = GameMode.NORMAL.getStartingArmor();
     /** Порог энергии, необходимый для перехода на каждый уровень оружия. */
@@ -156,6 +158,7 @@ public class Player {
 
     public void gainLife() {
         progress.repair();
+        clearFault();
     }
 
     /** Повреждает корпус, уменьшает счёт на 3 очка и включает 1,3 секунды защиты и визуальной реакции на урон. */
@@ -168,13 +171,29 @@ public class Player {
     }
 
     /** Во всех режимах сначала расходует пластину брони и сохраняет обычную неуязвимость после удара. */
-    public void takeDamage() {
+    public void takeDamage() { takeDamage(null); }
+
+    public EngineFault fault() { return fault; }
+    public int faultTicks() { return faultTicks; }
+
+    public void clearFault() {
+        fault = null;
+        faultTicks = 0;
+    }
+
+    /** Броня поглощает и удар, и неисправность. Повторный удар не продлевает таймер. */
+    public void takeDamage(EngineFault incoming) {
         if (this.armor > 0) {
             --this.armor;
             this.startDamageRecovery();
             return;
         }
         this.loseLife();
+        if (isDead()) clearFault();
+        else if (incoming != null && fault == null) {
+            fault = incoming;
+            faultTicks = incoming.duration;
+        }
     }
 
     private void startDamageRecovery() {
@@ -304,6 +323,7 @@ public class Player {
         this.power = 0;
         this.gameMode = mode == null ? GameMode.NORMAL : mode;
         progress.reset(this.gameMode);
+        clearFault();
         regenTicks = 0;
         this.ammo = this.gameMode.getStartingAmmo();
         this.armor = this.gameMode.getStartingArmor();
@@ -345,6 +365,7 @@ public class Player {
             }
         } else regenTicks = 0;
         this.updateVelocity();
+        if (faultTicks > 0 && --faultTicks == 0) clearFault();
         this.updatePosition();
         this.updateRotation();
         this.flamePhase += 0.47;
@@ -384,23 +405,30 @@ public class Player {
         int verticalInput = (this.down ? 1 : 0) - (this.up ? 1 : 0);
         double handling = softLimit((1 + progress.upgrades(HANDLING) * .10)
                 * progress.evolution().handling(), 1.65, 2.2) - 1;
+        double response = fault == EngineFault.MANEUVER ? .75 : 1;
         if (horizontalInput == 0 && verticalInput == 0) {
-            double drag = Math.exp(-3 * Math.max(0, handling) * FIXED_STEP_SECONDS);
+            double drag = Math.exp(-3 * Math.max(0, handling) * response * FIXED_STEP_SECONDS);
             velocityX *= drag;
             velocityY *= drag;
+            if (fault == EngineFault.DRIVE) limitSpeed(boost);
             return;
         }
 
         double inputLength = Math.hypot(horizontalInput, verticalInput);
-        double acceleration = CLASSIC_ACCELERATION * (1 + handling) * boost * FIXED_STEP_SECONDS / inputLength;
+        double acceleration = CLASSIC_ACCELERATION * (1 + handling) * response * boost * FIXED_STEP_SECONDS / inputLength;
         double angle = Math.toRadians(this.headingDegrees);
         double cos = Math.cos(angle);
         double sin = Math.sin(angle);
         this.velocityX += (horizontalInput * cos - verticalInput * sin) * acceleration;
         this.velocityY += (horizontalInput * sin + verticalInput * cos) * acceleration;
 
+        limitSpeed(boost);
+    }
+
+    private void limitSpeed(double boost) {
         double maxVelocity = (BASE_MAX_VELOCITY + (this.speed - 3) * SPEED_UPGRADE_BONUS)
                 * softLimit((1 + .05 * progress.upgrades(THRUST)) * progress.evolution().speed(), 1.32, 1.55) * boost;
+        if (fault == EngineFault.DRIVE) maxVelocity *= .70;
         double currentSpeed = Math.hypot(this.velocityX, this.velocityY);
         if (currentSpeed > maxVelocity) {
             double scale = maxVelocity / currentSpeed;
@@ -473,6 +501,16 @@ public class Player {
         shipGraphics.scale(scale(), scale());
         shipGraphics.rotate(Math.toRadians(this.headingDegrees));
         drawHull(shipGraphics, progress.evolution(), recovering ? imgI : img);
+        if (fault != null) {
+            // Искры следуют за повреждённым соплом и поворачиваются вместе с корпусом.
+            int side = fault == EngineFault.DRIVE ? 0 : (faultTicks / 18 % 2 == 0 ? -1 : 1);
+            int x0 = side * 9, y0 = side == 0 ? 10 : 8;
+            for (int i = 0; i < 3; i++) {
+                int age = (fault.duration - faultTicks + 5 * i) % 15;
+                shipGraphics.setColor(i == 0 ? UiTheme.GOLD : UiTheme.DANGER);
+                shipGraphics.fillRect(x0 + (side + i - 1) * age / 4, y0 + age / 2, 1, 2);
+            }
+        }
         shipGraphics.dispose();
     }
 

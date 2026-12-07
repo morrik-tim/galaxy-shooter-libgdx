@@ -9,6 +9,7 @@ import com.mrtgames.core.entities.ShipProgress;
 import com.mrtgames.core.entities.Evolution;
 import java.awt.image.BufferedImage;
 import com.mrtgames.core.entities.Enemy;
+import com.mrtgames.core.entities.EngineFault;
 import com.mrtgames.core.entities.BossEncounter;
 import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.spawning.Rival;
@@ -61,12 +62,56 @@ public final class ProgressSaveCheck {
             checkShip(file);
             checkEvolution(file);
             checkPerks(file);
+            checkFaults();
             System.out.println("ProgressSave checks passed");
         } finally {
             Files.deleteIfExists(legacy);
             Files.deleteIfExists(score);
             Files.deleteIfExists(file);
             Files.delete(dir);
+        }
+    }
+
+    private static void checkFaults() {
+        var player = new Player();
+        check(EngineFault.from(Role.SCOUT) == null, "Разведчик не повреждает системы");
+        check(EngineFault.from(Role.TANK) == EngineFault.DRIVE, "Повреждение двигателя");
+        check(EngineFault.from(Role.INTERCEPTOR) == EngineFault.MANEUVER, "Повреждение манёвровых систем");
+        for (var mode : GameMode.values()) {
+            for (var fault : EngineFault.values()) {
+                player.resetForNewRun(mode);
+                for (int i = 0; i < mode.getStartingArmor(); i++) player.takeDamage(fault);
+                check(player.fault() == null && player.progress().hp() == player.progress().maxHp(), "Защита бронёй");
+                player.takeDamage(fault);
+                check(player.fault() == fault, "Удар по корпусу");
+                for (int i = 1; i < fault.duration; i++) player.update();
+                check(player.faultTicks() == 1, "Таймер повреждения");
+                player.takeDamage(EngineFault.DRIVE);
+                check(player.fault() == fault && player.faultTicks() == 1, "Без продления и замены");
+                player.update();
+                check(player.fault() == null, "Автовосстановление");
+                player.gainLife();
+                player.takeDamage(fault);
+                player.gainLife();
+                check(player.fault() == null && player.faultTicks() == 0, "Ремонт");
+                player.takeDamage(fault);
+                player.resetForNewRun(mode);
+                check(player.fault() == null, "Сброс в новом забеге");
+            }
+        }
+        for (var fault : EngineFault.values()) {
+            player.resetForNewRun(GameMode.NORMAL);
+            player.takeDamage();
+            player.takeDamage(fault);
+            player.setUp(true);
+            var reference = new Player();
+            reference.setUp(true);
+            int frames = fault == EngineFault.DRIVE ? 100 : 35;
+            for (int i = 0; i < frames; i++) {
+                reference.update();
+                player.update();
+            }
+            check(player.getY() > reference.getY(), "Влияние неисправности на движение");
         }
     }
 

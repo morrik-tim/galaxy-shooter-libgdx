@@ -6,6 +6,7 @@ import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.Enemy;
+import com.mrtgames.core.entities.EngineFault;
 import com.mrtgames.core.entities.Perk;
 import com.mrtgames.core.entities.BossEncounter;
 import com.mrtgames.core.entities.Evolution;
@@ -101,6 +102,7 @@ public final class GameSimulation {
         // Оставляем свежие жетоны. Внутри волны бонусы по-прежнему не исчезают по таймеру.
         int excess = GamePanel.powerUps.size() - CARRIED_PICKUPS;
         if (excess > 0) GamePanel.powerUps.subList(0, excess).clear();
+        GamePanel.player.clearFault();
         waveNumber = number;
         waveStart = false;
         waveStartTimer = System.nanoTime();
@@ -277,7 +279,7 @@ public final class GameSimulation {
                 if (part == BossEncounter.Part.MISS) continue;
                 e.hit(100, part);
                 boolean brokePlate = GamePanel.player.getArmor() > 0;
-                GamePanel.player.takeDamage();
+                GamePanel.player.takeDamage(EngineFault.from(e.spec().role()));
                 Rival promoted = e.retreatAfterHit(rival, brokePlate);
                 if (promoted != null) {
                     // Отступление не считается победой: нет очков, распада и добычи.
@@ -307,8 +309,9 @@ public final class GameSimulation {
             if (!(distanceSquared < radii * radii)) continue;
             int type = p.getType();
             if (type == 1) {
+                boolean damaged = GamePanel.player.fault() != null;
                 GamePanel.player.gainLife();
-                showPickupFeedback(p, "HULL REPAIR");
+                showPickupFeedback(p, damaged ? "SYSTEMS REPAIRED" : "HULL REPAIR");
                 GamePanel.a_pickup.sound();
             }
             if (type == 2) {
@@ -478,7 +481,7 @@ public final class GameSimulation {
         }
         if (random.nextDouble() >= ENEMY_POWER_UP_DROP_CHANCE) return;
 
-        boolean canDropLife = GamePanel.player.progress().hp() < GamePanel.player.progress().maxHp();
+        boolean canDropLife = GamePanel.player.fault() != null || GamePanel.player.progress().hp() < GamePanel.player.progress().maxHp();
         boolean canDropPower = !GamePanel.player.isPowerMaxed()
                 && GamePanel.player.getPower() < GamePanel.player.getRequiredPower();
         boolean canDropDoubleDamage = defeatedEnemy.canDropDoubleDamage();

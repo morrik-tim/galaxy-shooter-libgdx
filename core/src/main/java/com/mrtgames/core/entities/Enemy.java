@@ -261,7 +261,7 @@ public class Enemy {
                 case RUSH -> steer(boss.angle());
                 case NOVA -> {
                     if (Math.hypot(px - x, py - y) <= BossEncounter.NOVA_RADIUS && GamePanel.player.isVulnerable())
-                        GamePanel.player.takeDamage();
+                        GamePanel.player.takeDamage(EngineFault.DRIVE);
                 }
                 case HANGAR -> {
                     for (int i = 0; i < 3 && drones < 12 && GamePanel.enemies.size() < 24; i++) {

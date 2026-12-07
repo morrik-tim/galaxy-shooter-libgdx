@@ -202,8 +202,17 @@ public final class GameRenderer {
         int bottomCenterY = GamePanel.HUD_TOP_HEIGHT + GamePanel.HEIGHT + GamePanel.HUD_BOTTOM_HEIGHT / 2;
         drawHudPanel(g, 200, bottomCenterY, 390, 90);
         var notice = ship.notice();
+        var fault = player.fault();
         for (var system : ShipProgress.SYSTEMS) {
             int x = 36 + 57 * system.ordinal();
+            if (fault != null && fault.system == system) {
+                int seconds = (int) Math.ceil(player.faultTicks() / GamePanel.UPDATE_RATE);
+                UiTheme.drawCenteredText(g, system.label, x, bottomCenterY - 27, UiTheme.LABEL_FONT, UiTheme.DANGER);
+                UiTheme.drawCenteredText(g, seconds + "s", x, bottomCenterY - 12, UiTheme.LABEL_FONT, UiTheme.DANGER);
+                UiTheme.drawProgressBar(g, x - 20, bottomCenterY - 9, 40, 4,
+                        player.faultTicks() / (double) fault.duration, UiTheme.DANGER);
+                continue;
+            }
             boolean highlight = notice != null && notice.system() == system;
             Color accent = highlight ? UiTheme.GOLD : UiTheme.CYAN;
             UiTheme.drawCenteredText(g, system.label, x, bottomCenterY - 27, UiTheme.LABEL_FONT,
@@ -222,7 +231,10 @@ public final class GameRenderer {
             perkX += 86;
         }
         int statusY = bottomCenterY + (active > 0 ? 30 : 20);
-        if (notice != null) {
+        if (fault != null && fault.duration - player.faultTicks() < 90) {
+            UiTheme.drawCenteredText(g, "DAMAGE   /   " + fault.label, 178, statusY + 4,
+                    UiTheme.LABEL_FONT, UiTheme.DANGER);
+        } else if (notice != null) {
             UiTheme.drawCenteredText(g, "LV UP   /   " + notice.message(), 178, statusY + 4,
                     UiTheme.LABEL_FONT, UiTheme.GOLD);
         } else {

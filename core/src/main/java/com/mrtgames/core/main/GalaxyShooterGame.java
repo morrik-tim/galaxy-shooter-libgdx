@@ -264,7 +264,10 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             GamePanel.player.setFiring(firingWithMouse);
         }
         // Нажатие, начавшее очередь, не активирует паузу при перемещении мыши через HUD.
-        GamePanel.leftMouse = leftDown && !firingWithMouse;
+        // В меню учитываем только новый клик, чтобы удержание не переходило между экранами.
+        boolean clickOnly = GamePanel.states == GamePanel.STATES.GAMEOVER
+                || GamePanel.states == GamePanel.STATES.MENUDEF;
+        GamePanel.leftMouse = leftDown && !firingWithMouse && (!clickOnly || !leftWasDown);
         leftWasDown = leftDown;
     }
 

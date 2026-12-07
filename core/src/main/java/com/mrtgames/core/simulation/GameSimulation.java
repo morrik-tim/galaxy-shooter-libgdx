@@ -366,6 +366,8 @@ public final class GameSimulation {
         if (GamePanel.player.isDead()) {
             GamePanel.clearSavedProgress();
             GamePanel.a_dead.sound();
+            // Удержание огня в момент гибели не должно нажать кнопку на экране поражения.
+            GamePanel.leftMouse = false;
             GamePanel.states = GamePanel.STATES.GAMEOVER;
         }
         GamePanel.explosions.removeIf(FINISHED_EXPLOSION);

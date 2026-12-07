@@ -28,7 +28,6 @@ public class MainMenu {
     private boolean exitHovered;
     private boolean controlsHovered;
     private boolean modeHovered;
-    private boolean mouseWasDown;
 
     /** Обрабатывает наведение, запуск игры и выход из главного меню. */
     public void update() {
@@ -36,8 +35,7 @@ public class MainMenu {
         int startY = 342;
         ProgressSave.Checkpoint checkpoint = GamePanel.getSavedProgress();
         boolean hasCheckpoint = checkpoint != null;
-        boolean mouseClicked = GamePanel.leftMouse && !mouseWasDown;
-        mouseWasDown = GamePanel.leftMouse;
+        boolean mouseClicked = GamePanel.leftMouse;
         int exitY = 422;
         modeHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX,
                 MODE_CENTER_Y, MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT);

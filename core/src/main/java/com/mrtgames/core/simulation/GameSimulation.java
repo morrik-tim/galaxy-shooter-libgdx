@@ -6,6 +6,7 @@ import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.Enemy;
+import com.mrtgames.core.entities.Perk;
 import com.mrtgames.core.entities.BossEncounter;
 import com.mrtgames.core.entities.Evolution;
 import com.mrtgames.core.entities.PowerUp;
@@ -213,11 +214,10 @@ public final class GameSimulation {
             for (int j = 0; j < GamePanel.enemies.size(); ++j) {
                 Enemy e = GamePanel.enemies.get(j);
                 var part = e.contact(bx, by, br);
-                if (part == BossEncounter.Part.MISS) continue;
+                if (part == BossEncounter.Part.MISS || !b.registerHit(e)) continue;
                 e.hit(GamePanel.player.damagePercent(), part);
-                b.consume();
                 GamePanel.a_hit.sound();
-                continue block2;
+                if (b.isConsumed()) continue block2;
             }
             for (int powerUpIndex = 0; powerUpIndex < GamePanel.powerUps.size(); powerUpIndex++) {
                 PowerUp powerUp = GamePanel.powerUps.get(powerUpIndex);
@@ -258,7 +258,9 @@ public final class GameSimulation {
             GamePanel.player.progress().onKill();
             GamePanel.player.progress().earn(e.experience(), runSeed);
             GamePanel.a_dead.sound();
+            int firstFragment = GamePanel.enemies.size();
             e.explode();
+            applyPerks(e, firstFragment);
             GamePanel.explosions.add(new Explosion(e.getX(), e.getY(), e.getR(), e.getR() + 30));
         }
         defeatedEnemies.clear();
@@ -363,6 +365,17 @@ public final class GameSimulation {
                 showPickupFeedback(p, "ARMOR +" + gainedArmor);
                 GamePanel.a_powerup.sound();
             }
+            var perk = Perk.fromToken(type);
+            if (perk != null) {
+                var ship = GamePanel.player.progress();
+                String value = ship.upgrade(perk) ? " LV " + ship.perk(perk) : " MAX";
+                showPickupFeedback(p, perk.name() + value);
+                GamePanel.a_powerup.sound();
+            } else if (type == PowerUp.TYPE_SCRAP) {
+                int restored = GamePanel.player.progress().repairFromScrap();
+                showPickupFeedback(p, restored == 0 ? "HULL FULL" : "REPAIR +" + restored);
+                GamePanel.a_pickup.sound();
+            }
             p.markCollected();
         }
         GamePanel.powerUps.removeIf(REMOVED_POWER_UP);
@@ -407,6 +420,35 @@ public final class GameSimulation {
         GamePanel.pickupEffects.add(new PickupEffect(powerUp.getX(), powerUp.getY(), powerUp.getColor()));
         GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(),
                 1_700L, message, powerUp.getColor()));
+    }
+
+    /** Особый жетон выпадает дополнительно, сохраняя обычные шансы ремонта и боезапаса. */
+    private void applyPerks(Enemy enemy, int firstFragment) {
+        var ship = GamePanel.player.progress();
+        double x = enemy.getX(), y = enemy.getY();
+        double offset = x < GamePanel.WIDTH / 2.0 ? 30 : -30;
+        var random = ThreadLocalRandom.current();
+        if (enemy.boss() != null || random.nextDouble() < 0.05) {
+            Perk chosen = null;
+            int eligible = 0;
+            for (var perk : Perk.ALL) {
+                if (ship.perk(perk) < Perk.LIMIT && random.nextInt(++eligible) == 0) chosen = perk;
+            }
+            if (chosen != null) GamePanel.powerUps.add(new PowerUp(chosen.token, x + offset, y));
+        }
+        if (enemy.getRank() < 2 && enemy.getR() < 20 && enemy.boss() == null) return;
+        if (ship.perk(Perk.SALVAGE) > 0 && ship.hp() < ship.maxHp()) {
+            double scrapY = y < GamePanel.HEIGHT / 2.0 ? y + 30 : y - 30;
+            GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_SCRAP, x, scrapY));
+        }
+        // Волна задевает только что отделившиеся фрагменты. Их гибель обработает следующий такт.
+        int shock = ship.perk(Perk.SHOCK);
+        if (shock > 0 && firstFragment < GamePanel.enemies.size()) {
+            for (int i = firstFragment; i < GamePanel.enemies.size(); i++) {
+                GamePanel.enemies.get(i).hit(100 * shock);
+            }
+            GamePanel.explosions.add(new Explosion(x, y, 2, enemy.getR() + 45));
+        }
     }
 
     /** Гарантированная награда начисляется при удалении босса, отдельно от случайной добычи. */

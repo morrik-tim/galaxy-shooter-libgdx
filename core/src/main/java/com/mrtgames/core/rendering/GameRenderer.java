@@ -3,6 +3,7 @@ package com.mrtgames.core.rendering;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.entities.ShipProgress;
+import com.mrtgames.core.entities.Perk;
 import com.mrtgames.core.simulation.GameSimulation;
 import com.mrtgames.core.ui.UiTheme;
 import java.awt.BasicStroke;
@@ -199,19 +200,28 @@ public final class GameRenderer {
         UiTheme.drawCenteredText(g, resource, 326, 55, UiTheme.LABEL_FONT, UiTheme.TEXT);
 
         int bottomCenterY = GamePanel.HUD_TOP_HEIGHT + GamePanel.HEIGHT + GamePanel.HUD_BOTTOM_HEIGHT / 2;
-        drawHudPanel(g, 200, bottomCenterY, 390, 70);
+        drawHudPanel(g, 200, bottomCenterY, 390, 90);
         var notice = ship.notice();
         for (var system : ShipProgress.SYSTEMS) {
             int x = 36 + 57 * system.ordinal();
             boolean highlight = notice != null && notice.system() == system;
             Color accent = highlight ? UiTheme.GOLD : UiTheme.CYAN;
-            UiTheme.drawCenteredText(g, system.label, x, bottomCenterY - 17, UiTheme.LABEL_FONT,
+            UiTheme.drawCenteredText(g, system.label, x, bottomCenterY - 27, UiTheme.LABEL_FONT,
                     highlight ? accent : UiTheme.MUTED);
-            drawSystemIcon(g, system, x - 9, bottomCenterY - 4, accent);
-            UiTheme.drawCenteredText(g, Integer.toString(ship.rank(system)), x + 8, bottomCenterY + 2,
+            drawSystemIcon(g, system, x - 9, bottomCenterY - 14, accent);
+            UiTheme.drawCenteredText(g, Integer.toString(ship.rank(system)), x + 8, bottomCenterY - 8,
                     UiTheme.BODY_FONT, accent);
         }
-        int statusY = bottomCenterY + 21;
+        int active = 0;
+        for (var perk : Perk.ALL) if (ship.perk(perk) > 0) active++;
+        int perkX = 178 - (active - 1) * 43;
+        for (var perk : Perk.ALL) {
+            if (ship.perk(perk) == 0) continue;
+            UiTheme.drawCenteredText(g, perk.name() + " " + ship.perk(perk), perkX, bottomCenterY + 12,
+                    UiTheme.LABEL_FONT, perk.color);
+            perkX += 86;
+        }
+        int statusY = bottomCenterY + (active > 0 ? 30 : 20);
         if (notice != null) {
             UiTheme.drawCenteredText(g, "LV UP   /   " + notice.message(), 178, statusY + 4,
                     UiTheme.LABEL_FONT, UiTheme.GOLD);

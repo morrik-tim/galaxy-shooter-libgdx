@@ -366,7 +366,7 @@ public class Player {
                 int spawnY = (int) Math.round(this.y + SPRITE_CENTER_OFFSET_Y
                         + forwardY * (SPRITE_HEIGHT * scale() / 2.0) + spreadY * sideOffset);
                 GamePanel.bullets.add(new Bullet(270.0 + 5 * offset + this.headingDegrees,
-                        spawnX, spawnY));
+                        spawnX, spawnY, progress));
             }
             if (this.gameMode.hasLimitedAmmo()) this.ammo -= projectileCount;
             if (projectileCount > 0) GamePanel.a_fire.playPolyphonic();

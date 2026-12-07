@@ -28,12 +28,19 @@ public final class ShipProgress {
     public static final int LEVELS_PER_MARK = 1 + SYSTEMS.stream().mapToInt(s -> s.limit - 1).sum();
     public static final int HIT = 25;
 
-    public record Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history) {
+    public record Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history,
+                           List<Integer> perks) {
+        public Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history) {
+            this(levels, xp, hp, single, history, java.util.Collections.nCopies(Perk.ALL.size(), 0));
+        }
         public Snapshot(List<Integer> levels, int xp, int hp, boolean single) {
             this(levels, xp, hp, single, List.of());
         }
         public Snapshot {
             history = List.copyOf(history);
+            perks = List.copyOf(perks);
+            if (perks.size() != Perk.ALL.size() || perks.stream().anyMatch(v -> v < 0 || v > Perk.LIMIT))
+                throw new IllegalArgumentException("Некорректный уровень бонуса");
             levels = List.copyOf(levels);
             if (levels.size() != SYSTEMS.size()) throw new IllegalArgumentException();
             int level = 1;
@@ -65,6 +72,22 @@ public final class ShipProgress {
 
     private final int[] levels = new int[SYSTEMS.size()];
     private final ArrayDeque<Upgrade> notices = new ArrayDeque<>();
+    private final int[] perks = new int[Perk.ALL.size()];
+
+    public int perk(Perk perk) { return perks[perk.ordinal()]; }
+
+    public boolean upgrade(Perk perk) {
+        if (perk(perk) >= Perk.LIMIT) return false;
+        perks[perk.ordinal()]++;
+        return true;
+    }
+
+    public int repairFromScrap() {
+        int before = hp;
+        if (hp > 0) hp = Math.min(maxHp(), hp + 5 * perk(Perk.SALVAGE));
+        return hp - before;
+    }
+
     private Evolution evolution;
     private int ticks;
     private int level;
@@ -77,6 +100,7 @@ public final class ShipProgress {
 
     public void reset(GameMode mode) {
         this.mode = mode;
+        Arrays.fill(perks, 0);
         evolution = new Evolution(List.of());
         Arrays.fill(levels, 1);
         level = 1;
@@ -88,7 +112,8 @@ public final class ShipProgress {
     }
 
     public Snapshot snapshot() {
-        return new Snapshot(Arrays.stream(levels).boxed().toList(), xp, hp, single, evolution.history());
+        return new Snapshot(Arrays.stream(levels).boxed().toList(), xp, hp, single, evolution.history(),
+                Arrays.stream(perks).boxed().toList());
     }
 
     public void restore(GameMode mode, Snapshot saved) {
@@ -98,6 +123,7 @@ public final class ShipProgress {
             level += levels[i] - 1;
         }
         evolution = new Evolution(saved.history());
+        for (int i = 0; i < perks.length; i++) perks[i] = saved.perks().get(i);
         hp = saved.hp();
         single = saved.single();
         xp = saved.xp();

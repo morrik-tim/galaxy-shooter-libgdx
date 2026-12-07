@@ -32,7 +32,7 @@ public class GamePanel
     public final static int HEIGHT = 600;
     /** Отдельные полосы интерфейса над и под игровым полем. */
     public static final int HUD_TOP_HEIGHT = 72;
-    public static final int HUD_BOTTOM_HEIGHT = 76;
+    public static final int HUD_BOTTOM_HEIGHT = 96;
     public static final int FRAME_HEIGHT = HEIGHT + HUD_TOP_HEIGHT + HUD_BOTTOM_HEIGHT;
     /** Последние координаты указателя и состояния одноразовых команд ввода. */
     public static int mouseX;

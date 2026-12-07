@@ -14,7 +14,7 @@ import java.nio.file.StandardCopyOption;
 
 /** Единый профиль игрока. Рекорд обновляется независимо от снимка на старте волны. */
 public final class ProgressSave {
-    private static final int CHECKPOINT_VERSION = 9;
+    private static final int CHECKPOINT_VERSION = 10;
     private static final String PROFILE_HEADER = "4|";
     private final Path file;
     private int bestScore;
@@ -157,7 +157,8 @@ public final class ProgressSave {
                     || (formatVersion == 6 && values.length == 16)
                     || (formatVersion == 7 && values.length == 25)
                     || (formatVersion == 8 && values.length == 26)
-                    || (formatVersion == CHECKPOINT_VERSION && values.length == 27)) {
+                    || (formatVersion == 9 && values.length == 27)
+                    || (formatVersion == CHECKPOINT_VERSION && values.length == 31)) {
                 boolean legacyMouse = formatVersion == 2 && "MOUSE_TEST".equals(values[7]);
                 GameMode mode = legacyMouse ? GameMode.NORMAL : GameMode.valueOf(values[7]);
                 int lives = Integer.parseInt(values[3]);
@@ -169,7 +170,9 @@ public final class ProgressSave {
                     ship = new ShipProgress.Snapshot(Arrays.stream(values, 19, 25).map(Integer::valueOf).toList(),
                             Integer.parseInt(values[16]), Integer.parseInt(values[17]), values[18].equals("1"),
                             formatVersion < 9 || values[26].equals("-") ? java.util.List.of()
-                                    : Arrays.stream(values[26].split(",", -1)).map(Evolution.Hull::valueOf).toList());
+                                    : Arrays.stream(values[26].split(",", -1)).map(Evolution.Hull::valueOf).toList(),
+                            formatVersion < 10 ? java.util.List.of(0, 0, 0, 0)
+                                    : Arrays.stream(values, 27, 31).map(Integer::valueOf).toList());
                 }
                 checkpoint = new Checkpoint(
                         Integer.parseInt(values[1]), Integer.parseInt(values[2]), lives,
@@ -210,7 +213,9 @@ public final class ProgressSave {
                 + "|" + checkpoint.ship().levels().stream().map(String::valueOf).collect(java.util.stream.Collectors.joining("|"))
                 + "|" + (rival == null ? "0" : rival.title().name())
                 + "|" + (checkpoint.ship().history().isEmpty() ? "-" : checkpoint.ship().history().stream()
-                        .map(Enum::name).collect(java.util.stream.Collectors.joining(",")));
+                        .map(Enum::name).collect(java.util.stream.Collectors.joining(",")))
+                + "|" + checkpoint.ship().perks().stream().map(String::valueOf)
+                        .collect(java.util.stream.Collectors.joining("|"));
     }
 
     /** Сначала пишем рядом с профилем, затем заменяем его целиком. */

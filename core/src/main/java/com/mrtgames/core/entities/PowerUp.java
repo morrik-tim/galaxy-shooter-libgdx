@@ -12,6 +12,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class PowerUp {
     public static final int TYPE_AMMO = 9;
     public static final int TYPE_ARMOR = 10;
+    public static final int TYPE_SCRAP = 15;
     private static final int TOKEN_RADIUS = 9;
     private static final int GLOW_RADIUS = 13;
     private static final double FLOAT_MARGIN = GLOW_RADIUS + 3.0;
@@ -61,7 +62,7 @@ public class PowerUp {
     private boolean destroyed;
 
     public PowerUp(int type, double x, double y) {
-        if (type < 1 || type > TYPE_ARMOR) {
+        if (type < 1 || type > TYPE_SCRAP) {
             throw new IllegalArgumentException("Неизвестный тип бонуса: " + type);
         }
         this.type = type;
@@ -114,6 +115,14 @@ public class PowerUp {
             }
             case TYPE_ARMOR -> {
                 this.color = UiTheme.GOLD;
+                this.r = 5;
+            }
+            case TYPE_SCRAP -> {
+                this.color = Perk.SALVAGE.color;
+                this.r = 4;
+            }
+            case 11, 12, 13, 14 -> {
+                this.color = Perk.fromToken(type).color;
                 this.r = 5;
             }
             default -> throw new IllegalArgumentException("Неизвестный тип бонуса: " + type);
@@ -301,6 +310,25 @@ public class PowerUp {
                 g.fillPolygon(this.iconX, this.iconY, 5);
                 g.setColor(this.color);
                 g.drawLine(centerX, centerY - 2, centerX, centerY + 2);
+            }
+            case 11 -> {
+                g.drawLine(centerX, centerY - 5, centerX, centerY + 5);
+                for (int dy = -2; dy <= 2; dy += 4)
+                    g.drawLine(centerX - 4, centerY + dy, centerX + 4, centerY + dy);
+            }
+            case 12 -> {
+                g.drawLine(centerX - 4, centerY + 4, centerX, centerY - 3);
+                g.drawLine(centerX, centerY - 3, centerX + 4, centerY + 4);
+                g.drawLine(centerX - 4, centerY - 5, centerX + 4, centerY - 5);
+            }
+            case 13, TYPE_SCRAP -> {
+                g.fillRect(centerX - 4, centerY - 1, 9, 3);
+                g.fillRect(centerX - 1, centerY - 4, 3, 9);
+                if (type != TYPE_SCRAP) g.drawOval(centerX - 5, centerY - 5, 10, 10);
+            }
+            case 14 -> {
+                g.drawOval(centerX - 5, centerY - 5, 10, 10);
+                g.drawOval(centerX - 2, centerY - 2, 4, 4);
             }
             default -> throw new IllegalStateException("Неизвестный тип бонуса: " + this.type);
         }

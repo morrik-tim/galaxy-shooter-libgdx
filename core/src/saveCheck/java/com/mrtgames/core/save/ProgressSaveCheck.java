@@ -3,6 +3,8 @@ package com.mrtgames.core.save;
 import com.mrtgames.core.main.GameMode;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.entities.Player;
+import com.mrtgames.core.entities.Perk;
+import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.ShipProgress;
 import com.mrtgames.core.entities.Evolution;
 import java.awt.image.BufferedImage;
@@ -58,6 +60,7 @@ public final class ProgressSaveCheck {
             checkEndlessWaves(file);
             checkShip(file);
             checkEvolution(file);
+            checkPerks(file);
             System.out.println("ProgressSave checks passed");
         } finally {
             Files.deleteIfExists(legacy);
@@ -65,6 +68,39 @@ public final class ProgressSaveCheck {
             Files.deleteIfExists(file);
             Files.delete(dir);
         }
+    }
+
+    private static void checkPerks(Path file) throws IOException {
+        Files.writeString(file, "4|420\n9|9|40|3|0|0|3|NORMAL|-1|1|MOUSE|0|0|0|121|0|0|75|0|1|1|1|1|1|1|0|-");
+        var ship = new ShipProgress();
+        ship.restore(GameMode.NORMAL, new ProgressSave(file).checkpoint().ship());
+        for (var perk : Perk.ALL) check(ship.perk(perk) == 0, "Старый профиль без бонусов");
+        var ordinary = new Bullet(0, 399, 200, ship);
+        check(ordinary.update(), "Без рикошета");
+        ship.upgrade(Perk.PIERCE);
+        ship.upgrade(Perk.BOUNCE);
+        var shot = new Bullet(0, 399, 200, ship);
+        var first = new Enemy(com.mrtgames.core.spawning.ShipSpec.drone(100), 1);
+        var second = new Enemy(com.mrtgames.core.spawning.ShipSpec.drone(200), 1);
+        check(shot.registerHit(first) && !shot.isConsumed(), "Пробитие");
+        check(!shot.update() && shot.getX() < 399 && !shot.registerHit(first), "Повтор после отскока");
+        check(shot.registerHit(second) && shot.isConsumed(), "Вторая цель");
+        for (var perk : Perk.ALL) {
+            for (int i = ship.perk(perk); i < Perk.LIMIT; i++) check(ship.upgrade(perk), "Улучшение");
+            check(!ship.upgrade(perk), "Лимит бонуса");
+        }
+        check(ship.repairFromScrap() == 15 && ship.repairFromScrap() == 10, "Ремонт без переполнения");
+        ship.earn(ship.xpToEvolution(), 121);
+        ship.evolve(ship.evolution().choices(121).get(0), 121);
+        var point = new Checkpoint(10, 9, (ship.hp()+24)/25, 0, 0, 3, GameMode.NORMAL,
+                -1, 1, false, null, 121, ship.snapshot());
+        new ProgressSave(file).save(point);
+        var saved = new ProgressSave(file).checkpoint();
+        check(point.equals(saved), "Профиль с бонусами");
+        ship.restore(GameMode.NORMAL, saved.ship());
+        for (var perk : Perk.ALL) check(ship.perk(perk) == Perk.LIMIT, "Бонусы после эволюции");
+        ship.reset(GameMode.NORMAL);
+        for (var perk : Perk.ALL) check(ship.perk(perk) == 0, "Сброс при новом забеге");
     }
 
     private static void checkEvolution(Path file) throws IOException {

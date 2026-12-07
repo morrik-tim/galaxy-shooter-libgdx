@@ -47,7 +47,8 @@ final class GitHubUpdateChecker {
      * Проверка выполняется только у установленной версии, не из IDE или Gradle.
      */
     static boolean checkAndUpdate() {
-        if (!isInstalledApplication()) return true;
+        // Переносная тестовая сборка не должна запускать установщик стабильной версии.
+        if (Boolean.getBoolean("galaxy.experimental") || !isInstalledApplication()) return true;
 
         Release release;
         try {

@@ -40,6 +40,8 @@ public final class GameSimulation {
     private long waveStartTimerDiff;
     private int waveNumber;
     private Rival rival;
+    private long runSeed;
+    public long runSeed() { return runSeed; }
     private int supplyTicks;
 
     public Rival rival() { return rival; }
@@ -69,6 +71,7 @@ public final class GameSimulation {
         waveStartTimer = 0L;
         waveStartTimerDiff = 0L;
         waveNumber = 0;
+        runSeed = ThreadLocalRandom.current().nextLong();
         rival = null;
         supplyTicks = 0;
         waveStart = true;
@@ -80,12 +83,13 @@ public final class GameSimulation {
     }
 
     /** Подготавливает новый забег так, чтобы первый шаг начался с указанной сохранённой волны. */
-    public void resumeAtWave(int wave, Rival savedRival) {
+    public void resumeAtWave(int wave, Rival savedRival, long seed) {
         if (wave < 1) {
             reset();
             return;
         }
         reset();
+        runSeed = seed;
         rival = savedRival;
         waveNumber = wave - 1;
     }
@@ -167,7 +171,7 @@ public final class GameSimulation {
             }
         }
         if (waveStart && GamePanel.enemies.isEmpty()) {
-            CreateNewEnemies.spawn(GamePanel.enemies, waveNumber, rival);
+            CreateNewEnemies.spawn(GamePanel.enemies, waveNumber, rival, runSeed);
         }
         GamePanel.player.update();
         // Если боец остался без патронов против крепкого врага, через 6 секунд появится один запас.
@@ -182,8 +186,8 @@ public final class GameSimulation {
             supplyTicks = 0;
         }
         GamePanel.bullets.removeIf(OUT_OF_BOUNDS_BULLET);
-        for (i2 = 0; i2 < GamePanel.enemies.size(); ++i2) {
-            GamePanel.enemies.get(i2).update();
+        for (int index = 0, size = GamePanel.enemies.size(); index < size; index++) {
+            GamePanel.enemies.get(index).update();
         }
         for (int powerUpIndex = 0; powerUpIndex < GamePanel.powerUps.size(); powerUpIndex++) {
             GamePanel.powerUps.get(powerUpIndex).update();
@@ -243,7 +247,7 @@ public final class GameSimulation {
                 rival = null;
             }
             this.tryDropPowerUp(e);
-            GamePanel.player.addScore((e.getType() + e.getRank()) / 2);
+            GamePanel.player.addScore(e.reward());
             GamePanel.a_dead.sound();
             e.explode();
             GamePanel.explosions.add(new Explosion(e.getX(), e.getY(), e.getR(), e.getR() + 30));

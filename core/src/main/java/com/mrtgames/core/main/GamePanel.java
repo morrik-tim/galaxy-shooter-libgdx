@@ -248,7 +248,7 @@ public class GamePanel
         player.restoreFromCheckpoint(checkpoint.lives(), checkpoint.score(), checkpoint.powerLevel(),
                 checkpoint.power(), checkpoint.speed(), checkpoint.gameMode(), checkpoint.ammo(),
                 checkpoint.armor());
-        activeSimulation.resumeAtWave(checkpoint.waveNumber(), checkpoint.rival());
+        activeSimulation.resumeAtWave(checkpoint.waveNumber(), checkpoint.rival(), checkpoint.runSeed());
         clearRunInput();
         states = STATES.PLAY;
         return true;
@@ -264,7 +264,7 @@ public class GamePanel
         }
         ProgressSave.Checkpoint checkpoint = new ProgressSave.Checkpoint(wave, player.getScore(), player.getLives(),
                 player.getPowerLevel(), player.getPower(), player.getSpeed(), gameMode,
-                player.getAmmo(), player.getArmor(), mouseAim, activeSimulation.rival());
+                player.getAmmo(), player.getArmor(), mouseAim, activeSimulation.rival(), activeSimulation.runSeed());
         profile.save(checkpoint);
     }
 

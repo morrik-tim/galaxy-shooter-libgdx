@@ -1,54 +1,102 @@
 package com.mrtgames.core.spawning;
 
 import com.mrtgames.core.entities.Enemy;
+import com.mrtgames.core.spawning.ShipSpec.*;
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Random;
 
-/** Состав воспроизводится по номеру волны. Направления входа меняются при каждом запуске. */
+/** У каждой волны свой поток случайных чисел. Загрузка и NumPad не сдвигают последовательность. */
 public final class CreateNewEnemies {
     private CreateNewEnemies() {}
 
-    public enum Group { PATROL, SWARM, HEAVY }
+    public enum Group { PATROL, SWARM, ELITE, MINIBOSS, DREADNOUGHT, FLAGSHIP }
 
     public static Group group(int wave) {
-        return switch (wave % 5) {
-            case 4 -> Group.SWARM;
-            case 0 -> Group.HEAVY;
-            default -> Group.PATROL;
-        };
+        if (wave % 100 == 0) return Group.FLAGSHIP;
+        if (wave % 25 == 0) return Group.DREADNOUGHT;
+        if (wave % 10 == 0) return Group.MINIBOSS;
+        if (wave % 5 == 0) return Group.ELITE;
+        return wave % 5 == 4 ? Group.SWARM : Group.PATROL;
     }
 
-    public static void spawn(List<Enemy> enemies, int wave, Rival rival) {
-        Random random = new Random(0x47414C415859L + 7919L * wave);
-        int types = Math.min(7, 1 + wave / 3);
-        boolean swarm = group(wave) == Group.SWARM;
-        boolean heavy = group(wave) == Group.HEAVY;
-        int offset = random.nextInt(types);
-        int count = 3 + Math.min(6, wave / 4) + (swarm ? 3 : heavy ? -1 : 0);
-        // Крупные враги распадаются дважды. Ограничиваем их число даже на поздних волнах.
-        int splitBudget = Math.min(4, wave / 3);
-        for (int i = 0; i < count; i++) {
-            if (i == 0 && rival != null) {
-                enemies.add(new Enemy(rival.type(), rival.rank(), wave, rival.level(), Enemy.Style.HUNTER));
-                continue;
-            }
-            int type = 1 + (offset + i) % types;
-            int rank = 1;
-            if (heavy && i == count - 1) {
-                type = 3 + random.nextInt(Math.max(1, types - 2));
-                rank = 3;
-            } else if (!swarm && splitBudget > 0 && (i == 0 || random.nextBoolean())) {
-                rank = 2;
-                splitBudget--;
-            }
-            Enemy.Style style = Enemy.Style.DRIFTER;
-            if (wave >= 5 && i == 1) style = Enemy.Style.DASHER;
-            else if (wave >= 3 && i == count - 1) style = Enemy.Style.HUNTER;
-            else if (wave >= 7 && i % 3 == 2) style = Enemy.Style.WEAVER;
-            else if (wave >= 12 && i > 1 && random.nextInt(4) == 0) {
-                style = random.nextBoolean() ? Enemy.Style.DASHER : Enemy.Style.HUNTER;
-            }
-            enemies.add(new Enemy(type, rank, wave, 0, style));
+    public static void spawn(List<Enemy> enemies, int wave, Rival rival, long seed) {
+        for (ShipSpec spec : plan(wave, rival, seed)) enemies.add(new Enemy(spec, wave));
+    }
+
+    public static List<ShipSpec> plan(int wave, Rival rival, long seed) {
+        Random rng = new Random(seed ^ (0x9E3779B97F4A7C15L * wave));
+        var ships = new ArrayList<ShipSpec>();
+        Group group = group(wave);
+        boolean swarm = group == Group.SWARM;
+        int count = 3 + Math.min(6, wave / 4) + (swarm ? 3 : group == Group.PATROL ? 0 : -1);
+        if (rival != null) {
+            int level = rival.level();
+            var mods = EnumSet.of(Mod.ARMOR);
+            if (level >= 2) mods.add(Mod.RESIST);
+            if (level >= 3) mods.add(Mod.AURA);
+            if (level >= 4) mods.add(Mod.SHIELD);
+            ships.add(new ShipSpec(Role.values()[rival.type()-1], rival.rank(), Rarity.values()[level],
+                    mods, level == 4 ? Boss.MINI : Boss.NONE, level, rival.shipSeed()));
         }
+        Boss boss = switch (group) {
+            case MINIBOSS -> Boss.MINI;
+            case DREADNOUGHT -> Boss.DREADNOUGHT;
+            case FLAGSHIP -> Boss.FLAGSHIP;
+            default -> Boss.NONE;
+        };
+        if (boss != Boss.NONE) {
+            Role hull = switch (boss) {
+                case FLAGSHIP -> Role.CARRIER;
+                case DREADNOUGHT -> Role.GUARDIAN;
+                default -> wave >= 12 ? Role.TANK : Role.FIGHTER;
+            };
+            ships.add(roll(rng, hull, 3, boss == Boss.MINI ? Rarity.ELITE : Rarity.LEGENDARY, boss));
+        }
+        if (rival != null && rival.level() >= 3) {
+            for (int i = 0; i < 2; i++) ships.add(ShipSpec.drone(rng.nextLong()));
+        }
+
+        var pool = new ArrayList<Role>();
+        Role debut = null;
+        for (Role role : Role.values()) {
+            if (wave >= role.unlock) pool.add(role);
+            if (wave == role.unlock) debut = role;
+        }
+        // Ограничиваем суммарное число усилений и тяжёлых корпусов в обычной группе.
+        int budget = Math.min(14, wave / 3);
+        int heavy = 0;
+        int initial = ships.size();
+        int total = Math.max(count, initial + 1);
+        for (int i = initial; i < total; i++) {
+            Role role = i == initial && debut != null ? debut : pool.get(rng.nextInt(pool.size()));
+            if (role.radius >= 20 && (swarm || heavy >= 2) && role != debut) role = Role.SCOUT;
+            if (role.radius >= 20) heavy++;
+            if (role == Role.SUPPORT || role == Role.GUARDIAN || role == Role.CARRIER) pool.remove(role);
+            int rank = swarm || wave < 3 ? 1 : 1 + rng.nextInt(wave < 10 ? 2 : 3);
+            int rarity = 0;
+            if (i == initial && group == Group.ELITE) rarity = 3;
+            else while (rarity < Math.min(budget, 4) && rng.nextDouble() < 0.28 + 0.28 * wave / (wave + 30.0)) rarity++;
+            budget = Math.max(0, budget - rarity);
+            ships.add(roll(rng, role, rank, Rarity.values()[rarity], Boss.NONE));
+        }
+        return ships;
+    }
+
+    private static ShipSpec roll(Random rng, Role role, int rank, Rarity rarity, Boss boss) {
+        var options = new ArrayList<>(EnumSet.allOf(Mod.class));
+        if (role == Role.SPLITTER || role == Role.CARRIER || boss != Boss.NONE) options.remove(Mod.SPLIT);
+        if (role == Role.INTERCEPTOR || role == Role.BERSERKER) options.remove(Mod.HASTE);
+        if (role == Role.PHANTOM || boss != Boss.NONE) options.remove(Mod.BLINK);
+        if (role == Role.SUPPORT || boss != Boss.NONE) options.remove(Mod.REGEN);
+        var mods = EnumSet.noneOf(Mod.class);
+        while (mods.size() < rarity.ordinal()) {
+            Mod mod = options.remove(rng.nextInt(options.size()));
+            mods.add(mod);
+            if (mod == Mod.BLINK) options.remove(Mod.HASTE);
+            if (mod == Mod.HASTE) options.remove(Mod.BLINK);
+        }
+        return new ShipSpec(role, rank, rarity, mods, boss, 0, rng.nextLong());
     }
 }

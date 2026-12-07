@@ -11,7 +11,7 @@ import java.nio.file.StandardCopyOption;
 
 /** Единый профиль игрока. Рекорд обновляется независимо от снимка на старте волны. */
 public final class ProgressSave {
-    private static final int CHECKPOINT_VERSION = 4;
+    private static final int CHECKPOINT_VERSION = 6;
     private static final String PROFILE_HEADER = "4|";
     private final Path file;
     private int bestScore;
@@ -34,10 +34,10 @@ public final class ProgressSave {
     }
 
     public record Checkpoint(int waveNumber, int score, int lives, int powerLevel, int power, int speed,
-            GameMode gameMode, int ammo, int armor, boolean mouseAim, Rival rival) {
+            GameMode gameMode, int ammo, int armor, boolean mouseAim, Rival rival, long runSeed) {
         public Checkpoint(int waveNumber, int score, int lives, int powerLevel, int power, int speed,
                 GameMode mode, int ammo, int armor, boolean mouseAim) {
-            this(waveNumber, score, lives, powerLevel, power, speed, mode, ammo, armor, mouseAim, null);
+            this(waveNumber, score, lives, powerLevel, power, speed, mode, ammo, armor, mouseAim, null, 0L);
         }
     }
 
@@ -142,7 +142,9 @@ public final class ProgressSave {
                         0, false);
             } else if ((formatVersion == 2 && values.length == 10)
                     || (formatVersion == 3 && values.length == 11)
-                    || (formatVersion == CHECKPOINT_VERSION && values.length == 14)) {
+                    || (formatVersion == 4 && values.length == 14)
+                    || (formatVersion == 5 && values.length == 15)
+                    || (formatVersion == CHECKPOINT_VERSION && values.length == 16)) {
                 boolean legacyMouse = formatVersion == 2 && "MOUSE_TEST".equals(values[7]);
                 checkpoint = new Checkpoint(
                         Integer.parseInt(values[1]),
@@ -155,9 +157,10 @@ public final class ProgressSave {
                         Integer.parseInt(values[8]),
                         Integer.parseInt(values[9]),
                         legacyMouse || (formatVersion >= 3 && "MOUSE".equals(values[10])),
-                        formatVersion == CHECKPOINT_VERSION && !"0".equals(values[11])
+                        formatVersion >= 4 && !"0".equals(values[11])
                                 ? new Rival(Integer.parseInt(values[11]), Integer.parseInt(values[12]),
-                                        Integer.parseInt(values[13])) : null);
+                                        Integer.parseInt(values[13]), formatVersion >= 6 ? Long.parseLong(values[15]) : 0L) : null,
+                        formatVersion >= 5 ? Long.parseLong(values[14]) : 0L);
             } else {
                 return null;
             }
@@ -173,7 +176,8 @@ public final class ProgressSave {
                 + "|" + checkpoint.lives() + "|" + checkpoint.powerLevel() + "|" + checkpoint.power()
                 + "|" + checkpoint.speed() + "|" + checkpoint.gameMode().name() + "|" + checkpoint.ammo()
                 + "|" + checkpoint.armor() + "|" + (checkpoint.mouseAim() ? "MOUSE" : "KEYBOARD")
-                + (rival == null ? "|0|0|0" : "|" + rival.type() + "|" + rival.rank() + "|" + rival.level());
+                + (rival == null ? "|0|0|0" : "|" + rival.type() + "|" + rival.rank() + "|" + rival.level())
+                + "|" + checkpoint.runSeed() + "|" + (rival == null ? 0L : rival.shipSeed());
     }
 
     /** Сначала пишем рядом с профилем, затем заменяем его целиком. */

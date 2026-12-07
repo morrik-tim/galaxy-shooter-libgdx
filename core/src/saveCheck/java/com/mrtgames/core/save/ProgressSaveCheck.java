@@ -150,22 +150,35 @@ public final class ProgressSaveCheck {
             names.add(name);
         }
         check(names.size() >= 980, "Разнообразие позывных одного типа");
-        Rival rival = new Rival(3, 2, 1, 81542L);
+        Files.writeString(file, "4|120\n7|22|80|2|3|1|5|HARDCORE|70|2|MOUSE|3|2|3|121|81542|0|50|0|1|1|1|1|1|1");
+        check(new ProgressSave(file).checkpoint().rival().title() == Rival.Title.ELUSIVE, "Три старых отступления");
+        var fighter = new com.mrtgames.core.spawning.ShipSpec(Role.FIGHTER, 1, Rarity.COMMON,
+                java.util.Set.of(), Boss.NONE, 0, 81542L);
+        Enemy survivor = new Enemy(fighter, 1);
+        survivor.hit();
+        check(survivor.retreatAfterHit(null, true).title() == Rival.Title.BREAKER, "Разбил пластину");
+        check(survivor.retreatAfterHit(null, false).title() == Rival.Title.RAIDER, "Повредил корпус");
+        for (int i = 0; i < 5; i++) survivor.hit();
+        Rival rival = survivor.retreatAfterHit(null, false);
+        check(rival.title() == Rival.Title.UNDYING, "Выжил с одной единицей прочности");
+        survivor.hit();
+        check(survivor.retreatAfterHit(null, false) == null, "Погибший не получает прозвище");
         String callsign = rival.name();
         var late = new Checkpoint(10000, 4000, 2, 3, 1, 5, GameMode.HARDCORE, 70, 2, true, rival, seed);
         new ProgressSave(file).save(late);
         check(late.equals(new ProgressSave(file).checkpoint()), "Возвращение соперника после загрузки");
         check(callsign.equals(new ProgressSave(file).checkpoint().rival().name()), "Позывной после загрузки");
         for (int level = 1; level <= Rival.MAX_LEVEL; level++) {
+            check(rival.title() == Rival.Title.UNDYING, "Прозвище сохраняется после возвращения");
             check(callsign.equals(rival.name()), "Позывной при повторной встрече");
             enemies.clear();
             CreateNewEnemies.spawn(enemies, 21 + level, rival, seed);
             Enemy captain = enemies.get(0);
             check(captain.spec().seed() == 81542L, "Постоянный облик соперника");
-            check(captain.rivalLevel() == level && captain.getType() == 3, "Уровень соперника");
-            check(enemies.get(1).retreatAfterHit(rival) == null, "Только один соперник");
+            check(captain.rivalLevel() == level && captain.getType() == fighter.role().ordinal() + 1, "Уровень соперника");
+            check(enemies.get(1).retreatAfterHit(rival, false) == null, "Только один соперник");
             captain.hit();
-            rival = captain.retreatAfterHit(rival);
+            rival = captain.retreatAfterHit(rival, false);
         }
         check(rival == null, "Предел отступлений");
         checkCombat(seed);

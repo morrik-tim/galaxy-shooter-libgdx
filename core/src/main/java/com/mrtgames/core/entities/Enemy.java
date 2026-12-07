@@ -65,9 +65,20 @@ public class Enemy {
     }
 
     /** Отступить может только выживший. Уже известный соперник удерживает своё место. */
-    public Rival retreatAfterHit(Rival current) {
+    public Rival retreatAfterHit(Rival current, boolean brokePlate) {
         if (dead || (spec.boss() != Boss.NONE && rivalLevel == 0) || rivalLevel >= Rival.MAX_LEVEL || (current != null && rivalLevel == 0)) return null;
-        return new Rival(type, rank, rivalLevel + 1, spec.seed());
+        // Редкое спасение при 15% прочности или меньше запоминается до конца дуэли.
+        Rival.Title title;
+        if (health <= maxHealth * 15 || (current != null && current.title() == Rival.Title.UNDYING)) {
+            title = Rival.Title.UNDYING;
+        } else if (rivalLevel + 1 >= 3) {
+            title = Rival.Title.ELUSIVE;
+        } else if (health == maxHealth * 100) {
+            title = Rival.Title.UNTOUCHED;
+        } else {
+            title = brokePlate ? Rival.Title.BREAKER : Rival.Title.RAIDER;
+        }
+        return new Rival(type, rank, rivalLevel + 1, spec.seed(), title);
     }
 
     /** Создаёт врага заданного типа и ранга, назначая ему размер, скорость и здоровье. */

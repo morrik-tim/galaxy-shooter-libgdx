@@ -1,7 +1,21 @@
 package com.mrtgames.core.spawning;
 
 /** Один соперник на забег одновременно. После четвёртого возвращения он сражается до конца. */
-public record Rival(int type, int rank, int level, long shipSeed) {
+public record Rival(int type, int rank, int level, long shipSeed, Title title) {
+    // В профиль записываем имена констант, чтобы порядок в списке не менял историю.
+    public enum Title {
+        BREAKER("PLATE BREAKER"), RAIDER("HULL RAIDER"), UNTOUCHED("THE UNTOUCHED"),
+        ELUSIVE("THE ELUSIVE"), UNDYING("THE UNDYING"), VETERAN("THE VETERAN");
+
+        public final String label;
+        Title(String label) { this.label = label; }
+    }
+
+    /** У старых профилей известны только число отступлений и позывной. */
+    public Rival(int type, int rank, int level, long shipSeed) {
+        this(type, rank, level, shipSeed, level >= 3 ? Title.ELUSIVE : Title.VETERAN);
+    }
+
     public static final int MAX_LEVEL = 4;
     private static final String[] LEGACY_NAMES = {"ASH", "FANG", "NOVA", "VEX", "ONYX", "ECHO", "VOID", "ARK", "WISP", "AEGIS", "MIRROR", "RAGE"};
 
@@ -18,7 +32,7 @@ public record Rival(int type, int rank, int level, long shipSeed) {
     };
 
     public Rival {
-        if (type < 1 || type > ROLE_COUNT || rank < 1 || rank > 3 || level < 1 || level > MAX_LEVEL)
+        if (title == null || type < 1 || type > ROLE_COUNT || rank < 1 || rank > 3 || level < 1 || level > MAX_LEVEL)
             throw new IllegalArgumentException("Некорректные параметры соперника");
     }
 

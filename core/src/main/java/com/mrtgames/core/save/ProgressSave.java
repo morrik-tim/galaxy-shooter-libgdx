@@ -13,7 +13,7 @@ import java.nio.file.StandardCopyOption;
 
 /** Единый профиль игрока. Рекорд обновляется независимо от снимка на старте волны. */
 public final class ProgressSave {
-    private static final int CHECKPOINT_VERSION = 7;
+    private static final int CHECKPOINT_VERSION = 8;
     private static final String PROFILE_HEADER = "4|";
     private final Path file;
     private int bestScore;
@@ -154,7 +154,8 @@ public final class ProgressSave {
                     || (formatVersion == 4 && values.length == 14)
                     || (formatVersion == 5 && values.length == 15)
                     || (formatVersion == 6 && values.length == 16)
-                    || (formatVersion == CHECKPOINT_VERSION && values.length == 25)) {
+                    || (formatVersion == 7 && values.length == 25)
+                    || (formatVersion == CHECKPOINT_VERSION && values.length == 26)) {
                 boolean legacyMouse = formatVersion == 2 && "MOUSE_TEST".equals(values[7]);
                 GameMode mode = legacyMouse ? GameMode.NORMAL : GameMode.valueOf(values[7]);
                 int lives = Integer.parseInt(values[3]);
@@ -172,9 +173,7 @@ public final class ProgressSave {
                         Integer.parseInt(values[8]),
                         Integer.parseInt(values[9]),
                         legacyMouse || (formatVersion >= 3 && "MOUSE".equals(values[10])),
-                        formatVersion >= 4 && !"0".equals(values[11])
-                                ? new Rival(Integer.parseInt(values[11]), Integer.parseInt(values[12]),
-                                        Integer.parseInt(values[13]), formatVersion >= 6 ? Long.parseLong(values[15]) : 0L) : null,
+                        decodeRival(values, formatVersion),
                         formatVersion >= 5 ? Long.parseLong(values[14]) : 0L, ship);
             } else {
                 return null;
@@ -183,6 +182,16 @@ public final class ProgressSave {
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    private static Rival decodeRival(String[] values, int version) {
+        if (version < 4 || "0".equals(values[11])) return null;
+        int type = Integer.parseInt(values[11]);
+        int rank = Integer.parseInt(values[12]);
+        int level = Integer.parseInt(values[13]);
+        long seed = version >= 6 ? Long.parseLong(values[15]) : 0L;
+        return version < 8 ? new Rival(type, rank, level, seed)
+                : new Rival(type, rank, level, seed, Rival.Title.valueOf(values[25]));
     }
 
     private static String encode(Checkpoint checkpoint) {
@@ -194,7 +203,8 @@ public final class ProgressSave {
                 + (rival == null ? "|0|0|0" : "|" + rival.type() + "|" + rival.rank() + "|" + rival.level())
                 + "|" + checkpoint.runSeed() + "|" + (rival == null ? 0L : rival.shipSeed())
                 + "|" + checkpoint.ship().xp() + "|" + checkpoint.ship().hp() + "|" + (checkpoint.ship().single() ? 1 : 0)
-                + "|" + checkpoint.ship().levels().stream().map(String::valueOf).collect(java.util.stream.Collectors.joining("|"));
+                + "|" + checkpoint.ship().levels().stream().map(String::valueOf).collect(java.util.stream.Collectors.joining("|"))
+                + "|" + (rival == null ? "0" : rival.title().name());
     }
 
     /** Сначала пишем рядом с профилем, затем заменяем его целиком. */

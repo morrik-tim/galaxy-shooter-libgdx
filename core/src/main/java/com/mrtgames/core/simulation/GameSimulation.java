@@ -270,8 +270,9 @@ public final class GameSimulation {
                 if (!(distanceSquared < radii * radii)) continue;
                 // При столкновении оба участника получают урон; броня и защита игрока работают как обычно.
                 e.hit();
+                boolean brokePlate = GamePanel.player.getArmor() > 0;
                 GamePanel.player.takeDamage();
-                Rival promoted = e.retreatAfterHit(rival);
+                Rival promoted = e.retreatAfterHit(rival, brokePlate);
                 if (promoted != null) {
                     // Отступление не считается победой: нет очков, распада и добычи.
                     rival = promoted;

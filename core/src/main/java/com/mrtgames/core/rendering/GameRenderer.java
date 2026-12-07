@@ -160,13 +160,17 @@ public final class GameRenderer {
             var rival = simulation.rival();
             String group = CreateNewEnemies.group(wave).name();
             int center = GamePanel.WIDTH / 2;
-            UiTheme.drawPanel(g, center, GamePanel.HEIGHT / 2, 280, rival == null ? 74 : 96);
-            UiTheme.drawCenteredText(g, "WAVE  " + wave, center, GamePanel.HEIGHT / 2 - 3,
-                    UiTheme.VALUE_FONT, WAVE_COLORS[alpha]);
-            UiTheme.drawCenteredText(g, group, center, GamePanel.HEIGHT / 2 + 16, UiTheme.LABEL_FONT, UiTheme.MUTED);
+            int mid = GamePanel.HEIGHT / 2;
+            int waveY = mid + (rival == null ? -3 : -29);
+            UiTheme.drawPanel(g, center, mid, 280, rival == null ? 74 : 128);
+            UiTheme.drawCenteredText(g, "WAVE  " + wave, center, waveY, UiTheme.VALUE_FONT, WAVE_COLORS[alpha]);
+            UiTheme.drawCenteredText(g, group, center, waveY + 19, UiTheme.LABEL_FONT, UiTheme.MUTED);
             if (rival != null) {
+                g.setColor(HUD_PANEL_BORDER);
+                g.drawLine(center - 99, mid + 1, center + 99, mid + 1);
                 UiTheme.drawCenteredText(g, rival.name() + " RETURNS  /  LV " + rival.level(), center,
-                        GamePanel.HEIGHT / 2 + 34, UiTheme.LABEL_FONT, UiTheme.GOLD);
+                        mid + 22, UiTheme.LABEL_FONT, UiTheme.CYAN);
+                UiTheme.drawCenteredText(g, rival.title().label, center, mid + 46, UiTheme.BUTTON_FONT, UiTheme.GOLD);
             }
         }
     }

@@ -4,6 +4,7 @@ import com.mrtgames.core.main.GameMode;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.entities.Player;
 import com.mrtgames.core.entities.ShipProgress;
+import com.mrtgames.core.entities.Evolution;
 import java.awt.image.BufferedImage;
 import com.mrtgames.core.entities.Enemy;
 import com.mrtgames.core.spawning.CreateNewEnemies;
@@ -55,6 +56,7 @@ public final class ProgressSaveCheck {
             check(profile.bestScore() == 210 && profile.checkpoint() == null, "Повреждённая волна");
             checkEndlessWaves(file);
             checkShip(file);
+            checkEvolution(file);
             System.out.println("ProgressSave checks passed");
         } finally {
             Files.deleteIfExists(legacy);
@@ -62,6 +64,58 @@ public final class ProgressSaveCheck {
             Files.deleteIfExists(file);
             Files.delete(dir);
         }
+    }
+
+    private static void checkEvolution(Path file) throws IOException {
+        long seed = 71924;
+        Files.writeString(file, "4|420\n8|9|40|3|0|0|3|NORMAL|-1|1|MOUSE|0|0|0|121|0|0|75|0|1|1|1|1|1|1|0");
+        check(new ProgressSave(file).checkpoint().ship().history().isEmpty(), "Переход с версии 8");
+        var seen = EnumSet.noneOf(Evolution.Hull.class);
+        for (var mode : GameMode.values()) {
+            var player = new Player();
+            player.resetForNewRun(mode);
+            var ship = player.progress();
+            for (int mark = 1; mark <= 50; mark++) {
+                ship.earn(ship.xpToEvolution() - 1, seed);
+                check(ship.level() == 35 * mark && !ship.ready(), "Порог эволюции");
+                ship.earn(8, seed);
+                var options = ship.evolution().choices(seed);
+                check(ship.ready() && options.stream().distinct().count() == 3, "Три разных корпуса");
+                check(mark == 1 || !options.contains(ship.evolution().current()), "Смена корпуса");
+                var next = ship.evolution().with(options.get(0));
+                int hp = ship.previewHp(next), armor = ship.previewArmor(next);
+                player.evolve(options.get(0), seed);
+                seen.add(options.get(0));
+                check(ship.level() == 35 * mark + 1 && ship.xp() == 7, "Перенос опыта");
+                check(ship.maxHp() == hp && ship.maxArmor() == armor, "Совпадение с предпросмотром");
+                check(ship.evolution().size() <= 1.25 && player.volleySize() == 5, "Ограничения размера и залпа");
+                var cp = new Checkpoint(mark, 1, player.getLives(), 0, 0, 3, mode,
+                        player.getAmmo(), player.getArmor(), false, null, seed, ship.snapshot());
+                new ProgressSave(file).save(cp);
+                var loaded = new ProgressSave(file).checkpoint();
+                check(cp.equals(loaded), "История корпусов после загрузки");
+                ship.restore(mode, loaded.ship());
+                check(ship.evolution().choices(seed).equals(next.choices(seed)), "Повторяемость вариантов");
+            }
+            player.resetForNewRun(mode);
+            check(ship.evolution().mark() == 1 && ship.level() == 1, "Сброс поколений");
+        }
+        check(seen.size() == Evolution.Hull.values().length, "Доступны все модификации");
+        var player = new Player();
+        var ship = player.progress();
+        var saved = new ShipProgress.Snapshot(java.util.List.of(1, 1, 1, 1, 1, 1), 0, 50, false,
+                java.util.List.of(Evolution.Hull.GUARDIAN, Evolution.Hull.REAPER, Evolution.Hull.SINGULARITY));
+        player.restoreFromCheckpoint(saved, 0, 0, 0, 3, GameMode.NORMAL, -1, 0);
+        ship.onKill();
+        check(ship.hp() == 51, "Ремонт за победу");
+        for (int i = 0; i < 1200; i++) player.update();
+        check(player.getArmor() == 1, "Восстановление пластины");
+        var token = new com.mrtgames.core.entities.PowerUp(1, 150, 150);
+        for (int tick = 0; tick < 24; tick++) {
+            token.attract(200, 150, ship.evolution().count(Evolution.Hull.SINGULARITY));
+            token.update();
+        }
+        check(token.getX() > 190, "Притяжение бонусов");
     }
 
     private static void checkShip(Path file) throws IOException {
@@ -94,7 +148,7 @@ public final class ProgressSaveCheck {
             check(ship.snapshot().equals(copy.snapshot()), "Повторяемость улучшений после загрузки");
             ship.earn(Integer.MAX_VALUE, 121);
             for (var system : ShipProgress.SYSTEMS) check(ship.rank(system) == system.limit, "Предел " + system);
-            check(ship.level() == ShipProgress.MAX_LEVEL && ship.xp() == 0, "Максимальный уровень");
+            check(ship.level() == ShipProgress.LEVELS_PER_MARK && ship.ready(), "Максимальный уровень");
             check(ship.hp() == start - 25 && player.getArmor() == 0, "Рост вместимости без лечения");
             for (int i = 0; i < 20; i++) player.gainLife();
             check(ship.hp() == ship.maxHp() && player.gainArmor(50) == ship.maxArmor(), "Лимиты ремонта");

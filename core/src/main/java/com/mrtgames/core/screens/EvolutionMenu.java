@@ -1,0 +1,70 @@
+package com.mrtgames.core.screens;
+
+import com.mrtgames.core.entities.Evolution;
+import com.mrtgames.core.entities.Player;
+import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.ui.UiTheme;
+import java.awt.*;
+import java.util.List;
+
+/** На экране выбора меняется только предпросмотр. Забег продолжается после подтверждения. */
+public final class EvolutionMenu {
+    private final List<Evolution.Hull> options;
+    private final long opened = System.nanoTime();
+    private int selected;
+    private final List<Evolution> previews;
+
+    public EvolutionMenu(long seed) {
+        var current = GamePanel.player.progress().evolution();
+        options = current.choices(seed);
+        previews = options.stream().map(current::with).toList();
+    }
+
+    public void select(int index) { selected = index; }
+    public void move(int step) { selected = Math.floorMod(selected + step, 3); }
+    public Evolution.Hull choice() { return options.get(selected); }
+    public long elapsed() { return System.nanoTime() - opened; }
+
+    public boolean draw(Graphics2D g) {
+        var player = GamePanel.player;
+        var ship = player.progress();
+        var model = ship.evolution();
+        int mx = GamePanel.mouseX, my = GamePanel.mouseY;
+        UiTheme.drawPanel(g, 200, 300, 376, 574);
+        UiTheme.drawCenteredText(g, "SHIP EVOLUTION", 200, 60, UiTheme.TITLE_FONT, UiTheme.TEXT);
+        UiTheme.drawCenteredText(g, model.label() + "   >   " + previews.get(selected).label()
+                + "     /     LEVEL " + (ship.level() + 1), 200, 86, UiTheme.BODY_FONT, UiTheme.CYAN);
+        for (int i = 0; i < options.size(); i++) {
+            if (GamePanel.leftMouse && UiTheme.contains(mx, my, 200, 150 + 108 * i, 338, 98)) select(i);
+        }
+        for (int i = 0; i < options.size(); i++) {
+            int y = 150 + 108 * i;
+            var hull = options.get(i);
+            boolean hover = UiTheme.contains(mx, my, 200, y, 338, 98);
+            var card = (Graphics2D) g.create();
+            card.setColor(i == selected ? new Color(0x113350) : new Color(0x091929));
+            card.fillRoundRect(31, y - 49, 338, 98, 18, 18);
+            card.setColor(i == selected ? hull.color : hover ? UiTheme.TEXT : new Color(0x285171));
+            card.setStroke(new BasicStroke(i == selected ? 2f : 1f));
+            card.drawRoundRect(31, y - 49, 338, 98, 18, 18);
+            card.translate(87, y);
+            double zoom = 2.45 * previews.get(i).size();
+            card.scale(zoom, zoom);
+            Player.drawHull(card, previews.get(i), player.img);
+            card.dispose();
+            UiTheme.drawCenteredText(g, (i + 1) + "   " + hull.name(), 247, y - 17, UiTheme.BUTTON_FONT, hull.color);
+            UiTheme.drawCenteredText(g, hull.bonus, 247, y + 7, UiTheme.BODY_FONT, UiTheme.TEXT);
+            UiTheme.drawCenteredText(g, hull.penalty, 247, y + 28, UiTheme.LABEL_FONT, UiTheme.DANGER);
+        }
+        var next = previews.get(selected);
+        int hp = ship.previewHp(next);
+        int armor = ship.previewArmor(next);
+        UiTheme.drawCenteredText(g, "MAX HP  " + ship.maxHp() + " > " + hp + "     ARMOR  "
+                + ship.maxArmor() + " > " + armor + "     SIZE  " + Math.round(next.size() * 100) + "%",
+                200, 451, UiTheme.LABEL_FONT, UiTheme.GOLD);
+        UiTheme.drawCenteredText(g, "1 / 2 / 3   SELECT      ENTER   CONFIRM", 200, 484, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        boolean apply = UiTheme.contains(mx, my, 200, 534, 306, 52);
+        UiTheme.drawButton(g, "INSTALL " + choice().name(), 200, 534, 306, 52, apply, true);
+        return apply && GamePanel.leftMouse;
+    }
+}

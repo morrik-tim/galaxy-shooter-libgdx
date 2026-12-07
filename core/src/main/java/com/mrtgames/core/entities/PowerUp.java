@@ -42,8 +42,8 @@ public class PowerUp {
 
     private double x;
     private double y;
-    private final double anchorX;
-    private final double anchorY;
+    private double anchorX;
+    private double anchorY;
     private double floatPhase;
     private final int r;
     private final int type;
@@ -179,7 +179,16 @@ public class PowerUp {
         return this.collected || this.destroyed;
     }
 
-    /** Покачивает бонус вокруг точки появления, не унося его через игровое поле. */
+    /** Магнит смещает центр покачивания только у ближайших бонусов. */
+    public void attract(int px, int py, int strength) {
+        if (strength == 0) return;
+        double distance = Math.hypot(px - anchorX, py - anchorY);
+        if (distance > Math.min(160, 60 + 20 * strength)) return;
+        double step = Math.min(1, 2.5 / Math.max(1, distance));
+        anchorX += (px - anchorX) * step;
+        anchorY += (py - anchorY) * step;
+    }
+
     public void update() {
         if (this.collected || this.destroyed) return;
         this.floatPhase += FLOAT_PHASE_STEP;

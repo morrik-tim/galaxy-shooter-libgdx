@@ -12,6 +12,7 @@ import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.rendering.GameRenderer;
 import com.mrtgames.core.screens.GameOver;
 import com.mrtgames.core.screens.Menu;
+import com.mrtgames.core.screens.EvolutionMenu;
 import com.mrtgames.core.screens.MainMenu;
 import com.mrtgames.core.save.ProgressSave;
 import com.mrtgames.core.simulation.GameSimulation;
@@ -76,6 +77,7 @@ public class GamePanel
     public static MainMenu mainMenu;
     public static Menu menu;
     public static GameOver gameOver;
+    static EvolutionMenu evolutionMenu;
     public static Audio a_fire;
     public static Audio a_dead;
     public static Audio a_hit;
@@ -158,7 +160,12 @@ public class GamePanel
         this.updateAccumulator += clampedDelta;
         while (this.updateAccumulator >= 1f / UPDATE_RATE) {
             if (states == STATES.PLAY) {
-                this.simulation.update();
+                if (!player.progress().ready()) this.simulation.update();
+                if (states == STATES.PLAY && player.progress().ready()) {
+                    clearRunInput();
+                    evolutionMenu = new EvolutionMenu(simulation.runSeed());
+                    states = STATES.EVOLUTION;
+                }
                 ++this.updates;
             }
             this.updateAccumulator -= 1f / UPDATE_RATE;
@@ -169,7 +176,7 @@ public class GamePanel
         }
 
         long damageEffectElapsed = this.getDamageEffectElapsedNanos();
-        boolean damageEffectActive = damageEffectElapsed >= 0L
+        boolean damageEffectActive = states == STATES.PLAY && damageEffectElapsed >= 0L
                 && damageEffectElapsed < DAMAGE_SCREEN_EFFECT_DURATION_NANOS;
         this.g.setTransform(this.baseTransform);
         this.g.setColor(DAMAGE_BACKGROUND_COLOR);
@@ -191,6 +198,8 @@ public class GamePanel
             menu.update();
             menu.draw(this.g);
             this.startMenuMusic();
+        } else if (states == STATES.EVOLUTION) {
+            if (evolutionMenu.draw(this.g)) confirmEvolution();
         } else if (states == STATES.GAMEOVER) {
             gameOver.update();
             gameOver.draw(this.g);
@@ -220,6 +229,17 @@ public class GamePanel
     /** Включает фоновую музыку экранов меню, если она ещё не играет. */
     private void startMenuMusic() {
         if (!a_msc.isPlaying()) a_msc.loop();
+    }
+
+    static long activeSeed() { return activeSimulation.runSeed(); }
+
+    public static void confirmEvolution() {
+        if (states != STATES.EVOLUTION) return;
+        player.evolve(evolutionMenu.choice(), activeSimulation.runSeed());
+        activeSimulation.resumeTimers(evolutionMenu.elapsed());
+        evolutionMenu = null;
+        clearRunInput();
+        states = STATES.PLAY;
     }
 
     /** Очищает текущий забег и возвращает игрока к первой волне. */
@@ -415,6 +435,7 @@ public class GamePanel
         MENUDEF,
         /** Активная игровая сессия. */
         PLAY,
+        EVOLUTION,
         /** Пауза. */
         MENU,
         /** Игрок потерял все жизни. */

@@ -41,13 +41,38 @@ public class Player {
     public ShipProgress progress() { return progress; }
 
     public int volleySize() {
-        int count = progress.single() ? 1 : progress.rank(VOLLEY);
+        int count = progress.single() ? 1 : Math.min(5, 1 + progress.upgrades(VOLLEY));
         return gameMode.hasLimitedAmmo() ? Math.min(count, ammo) : count;
     }
 
     // Подбираемые усилители добавляют урон и скорострельность независимо от размера залпа.
     public int damagePercent() {
-        return 100 + 15 * (progress.rank(POWER) - 1) + 10 * powerLevel;
+        return (int) Math.round((100 + 15 * progress.upgrades(POWER) + 10 * powerLevel)
+                * progress.evolution().damage());
+    }
+
+    public void evolve(Evolution.Hull hull, long seed) {
+        progress.evolve(hull, seed);
+        armor = Math.min(armor, progress.maxArmor());
+    }
+
+    private double scale() { return SHIP_SCALE * progress.evolution().size(); }
+
+    /** Сохраняем исходный баланс первого поколения, затем плавно приближаемся к пределу. */
+    private static double softLimit(double value, double start, double limit) {
+        if (value <= start) return value;
+        double extra = value - start;
+        return start + (limit - start) * extra / (limit - start + extra);
+    }
+
+    private double fireDelay() {
+        double rate = progress.evolution().rate() * (1 + .05 * Math.max(0, progress.upgrades(VOLLEY) - 4));
+        return (200 - 10 * powerLevel) / softLimit(rate, 1.5, 2.5);
+    }
+
+    public void resumeTimers(long elapsed) {
+        if (recovering) recoveryTimer += elapsed;
+        firingTimer += elapsed;
     }
 
     private double x;
@@ -77,6 +102,7 @@ public class Player {
     private GameMode gameMode = GameMode.NORMAL;
     /** В обычном режиме значение -1 означает бесконечный боезапас. */
     private int ammo = GameMode.NORMAL.getStartingAmmo();
+    private int regenTicks;
     private int armor = GameMode.NORMAL.getStartingArmor();
     /** Порог энергии, необходимый для перехода на каждый уровень оружия. */
     private final int[] requiredPower = DEFAULT_REQUIRED_POWER.clone();
@@ -100,7 +126,7 @@ public class Player {
     }
 
     public int getR() {
-        return COLLISION_RADIUS;
+        return (int) Math.round(COLLISION_RADIUS * progress.evolution().hitbox());
     }
 
     public int getScore() {
@@ -278,6 +304,7 @@ public class Player {
         this.power = 0;
         this.gameMode = mode == null ? GameMode.NORMAL : mode;
         progress.reset(this.gameMode);
+        regenTicks = 0;
         this.ammo = this.gameMode.getStartingAmmo();
         this.armor = this.gameMode.getStartingArmor();
         System.arraycopy(DEFAULT_REQUIRED_POWER, 0, this.requiredPower, 0, DEFAULT_REQUIRED_POWER.length);
@@ -310,12 +337,19 @@ public class Player {
     public void update() {
         this.updateRotation();
         progress.tick();
+        int guardians = progress.evolution().count(Evolution.Hull.GUARDIAN);
+        if (guardians > 0 && armor < progress.maxArmor()) {
+            if (++regenTicks >= Math.max(300, 1200 / guardians)) {
+                gainArmor(1);
+                regenTicks = 0;
+            }
+        } else regenTicks = 0;
         this.updateVelocity();
         this.updatePosition();
         this.updateRotation();
         this.flamePhase += 0.47;
 
-        if (this.firing && ((System.nanoTime() - this.firingTimer) / 1000000L) > 200L - 10L * powerLevel
+        if (this.firing && ((System.nanoTime() - this.firingTimer) / 1000000L) > fireDelay()
                 && (!this.gameMode.hasLimitedAmmo() || this.ammo > 0)) {
             this.firingTimer = System.nanoTime();
             int projectileCount = volleySize();
@@ -326,11 +360,11 @@ public class Player {
             double forwardY = -Math.cos(headingRadians);
             for (int projectile = 0; projectile < projectileCount; projectile++) {
                 double offset = projectile - (projectileCount - 1) / 2.0;
-                double sideOffset = SHIP_SCALE * 4 * offset;
-                int spawnX = (int) Math.round(this.x + forwardX * (SPRITE_HEIGHT * SHIP_SCALE / 2.0)
+                double sideOffset = scale() * 4 * offset;
+                int spawnX = (int) Math.round(this.x + forwardX * (SPRITE_HEIGHT * scale() / 2.0)
                         + spreadX * sideOffset);
                 int spawnY = (int) Math.round(this.y + SPRITE_CENTER_OFFSET_Y
-                        + forwardY * (SPRITE_HEIGHT * SHIP_SCALE / 2.0) + spreadY * sideOffset);
+                        + forwardY * (SPRITE_HEIGHT * scale() / 2.0) + spreadY * sideOffset);
                 GamePanel.bullets.add(new Bullet(270.0 + 5 * offset + this.headingDegrees,
                         spawnX, spawnY));
             }
@@ -348,9 +382,10 @@ public class Player {
         double boost = this.shifting ? BOOST_MULTIPLIER : 1.0;
         int horizontalInput = (this.right ? 1 : 0) - (this.left ? 1 : 0);
         int verticalInput = (this.down ? 1 : 0) - (this.up ? 1 : 0);
-        double handling = (progress.rank(HANDLING) - 1) * 0.10;
+        double handling = softLimit((1 + progress.upgrades(HANDLING) * .10)
+                * progress.evolution().handling(), 1.65, 2.2) - 1;
         if (horizontalInput == 0 && verticalInput == 0) {
-            double drag = Math.exp(-3 * handling * FIXED_STEP_SECONDS);
+            double drag = Math.exp(-3 * Math.max(0, handling) * FIXED_STEP_SECONDS);
             velocityX *= drag;
             velocityY *= drag;
             return;
@@ -365,7 +400,7 @@ public class Player {
         this.velocityY += (horizontalInput * sin + verticalInput * cos) * acceleration;
 
         double maxVelocity = (BASE_MAX_VELOCITY + (this.speed - 3) * SPEED_UPGRADE_BONUS)
-                * (1 + 0.05 * (progress.rank(THRUST) - 1)) * boost;
+                * softLimit((1 + .05 * progress.upgrades(THRUST)) * progress.evolution().speed(), 1.32, 1.55) * boost;
         double currentSpeed = Math.hypot(this.velocityX, this.velocityY);
         if (currentSpeed > maxVelocity) {
             double scale = maxVelocity / currentSpeed;
@@ -391,18 +426,19 @@ public class Player {
     private void updatePosition() {
         this.x += this.velocityX * FIXED_STEP_SECONDS;
         this.y += this.velocityY * FIXED_STEP_SECONDS;
-        if (this.x < MOVEMENT_MARGIN) {
-            this.x = MOVEMENT_MARGIN;
+        int margin = (int) Math.ceil(MOVEMENT_MARGIN * progress.evolution().size());
+        if (this.x < margin) {
+            this.x = margin;
             if (this.velocityX < 0.0) this.velocityX = 0.0;
-        } else if (this.x > GamePanel.WIDTH - MOVEMENT_MARGIN) {
-            this.x = GamePanel.WIDTH - MOVEMENT_MARGIN;
+        } else if (this.x > GamePanel.WIDTH - margin) {
+            this.x = GamePanel.WIDTH - margin;
             if (this.velocityX > 0.0) this.velocityX = 0.0;
         }
-        if (this.y < MOVEMENT_MARGIN) {
-            this.y = MOVEMENT_MARGIN;
+        if (this.y < margin) {
+            this.y = margin;
             if (this.velocityY < 0.0) this.velocityY = 0.0;
-        } else if (this.y > GamePanel.HEIGHT - MOVEMENT_MARGIN) {
-            this.y = GamePanel.HEIGHT - MOVEMENT_MARGIN;
+        } else if (this.y > GamePanel.HEIGHT - margin) {
+            this.y = GamePanel.HEIGHT - margin;
             if (this.velocityY > 0.0) this.velocityY = 0.0;
         }
     }
@@ -426,15 +462,69 @@ public class Player {
 
         Graphics2D shipGraphics = (Graphics2D) g.create();
         shipGraphics.translate(drawCenterX, drawCenterY);
-        shipGraphics.scale(SHIP_SCALE, SHIP_SCALE);
+        shipGraphics.scale(scale(), scale());
         shipGraphics.rotate(Math.toRadians(this.headingDegrees));
-        int spriteX = -SPRITE_WIDTH / 2;
-        int spriteY = -SPRITE_HEIGHT / 2;
-        BufferedImage sprite = recovering ? imgI : img;
-        if (sprite != null) {
-            shipGraphics.drawImage(sprite, spriteX, spriteY, SPRITE_WIDTH, SPRITE_HEIGHT, null);
-        }
+        drawHull(shipGraphics, progress.evolution(), recovering ? imgI : img);
         shipGraphics.dispose();
+    }
+
+    /** Превью и боевой спрайт собираются из одних и тех же деталей. */
+    public static void drawHull(Graphics2D g, Evolution model, BufferedImage sprite) {
+        var hull = model.current();
+        if (hull != null) {
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            for (int side : new int[]{-1, 1}) {
+                var wing = (Graphics2D) g.create();
+                wing.scale(side, 1);
+                // Контур правой консоли зеркально повторяется слева.
+                var outline = switch (hull) {
+                    case INTERCEPTOR -> new int[]{3,5, 9,-12, 10,3, 7,10};
+                    case DESTROYER -> new int[]{4,5, 8,-8, 10,-8, 10,-3, 13,-3, 12,8, 6,10};
+                    case FORTRESS -> new int[]{3,1, 6,-6, 10,-5, 13,1, 12,8, 5,10};
+                    case PHANTOM -> new int[]{4,3, 12,-8, 9,1, 13,10, 6,7};
+                    case VANGUARD -> new int[]{3,0, 11,-7, 10,0, 13,5, 8,10};
+                    case TITAN -> new int[]{4,2, 9,-2, 14,-2, 14,8, 11,11, 5,10};
+                    case REAPER -> new int[]{4,3, 11,-2, 13,-9, 14,2, 10,9, 5,9};
+                    case OVERDRIVE -> new int[]{4,3, 9,-3, 12,1, 12,10, 6,10};
+                    case GUARDIAN -> new int[]{3,1, 8,-5, 12,0, 13,6, 7,10};
+                    case SINGULARITY -> new int[]{4,2, 11,-4, 13,4, 9,10, 5,6};
+                };
+                var path = new Path2D.Double();
+                path.moveTo(outline[0], outline[1]);
+                for (int i = 2; i < outline.length; i += 2) path.lineTo(outline[i], outline[i + 1]);
+                path.closePath();
+                wing.setPaint(new java.awt.GradientPaint(6, -3, new Color(0xffc334), 11, 9, new Color(0xac3106)));
+                wing.fill(path);
+                wing.setColor(hull.color);
+                wing.setStroke(new java.awt.BasicStroke(.65f));
+                wing.draw(path);
+                var clip = wing.getClip();
+                wing.clip(path);
+                wing.setColor(new Color(0x142b46));
+                wing.fillPolygon(new int[]{7, 10, 13, 9}, new int[]{7, -5, 7, 10}, 4);
+                wing.setColor(hull.color);
+                wing.drawLine(9, 6, 10, -1);
+                wing.setClip(clip);
+                if (hull == Evolution.Hull.OVERDRIVE || hull == Evolution.Hull.TITAN) {
+                    wing.setColor(new Color(0x142b46));
+                    wing.fillRoundRect(7, 8, 5, 3, 2, 2);
+                    wing.setColor(hull.color);
+                    wing.fillRect(8, 10, 3, hull == Evolution.Hull.OVERDRIVE ? 4 : 1);
+                }
+                wing.dispose();
+            }
+        }
+        if (sprite != null) g.drawImage(sprite, -SPRITE_WIDTH / 2, -SPRITE_HEIGHT / 2, SPRITE_WIDTH, SPRITE_HEIGHT, null);
+        if (hull == null) return;
+        g.setColor(new Color(0x142b46));
+        g.fillOval(-3, -6, 6, 6);
+        g.setColor(hull.color);
+        g.fillOval(-2, -5, 4, 4);
+        for (int i = 0; i < Math.min(4, model.mark() - 1); i++) g.fillRect(-1, 1 + i * 2, 2, 1);
+        if (hull == Evolution.Hull.GUARDIAN || hull == Evolution.Hull.SINGULARITY) {
+            g.setStroke(new java.awt.BasicStroke(.5f));
+            g.drawOval(-13, -13, 26, 26);
+        }
     }
 
     /** Рисует короткое красно-оранжевое пламя основного двигателя при нажатом W. */
@@ -443,7 +533,7 @@ public class Player {
         float outerLength = (float) (7.0 + pulse * 4.0);
         Graphics2D flameGraphics = (Graphics2D) g.create();
         flameGraphics.translate(centerX, centerY);
-        flameGraphics.scale(SHIP_SCALE, SHIP_SCALE);
+        flameGraphics.scale(scale(), scale());
         flameGraphics.rotate(Math.toRadians(this.headingDegrees));
         drawFlameShape(flameGraphics, outerLength, 4.2f,
                 new Color(235, 43, 30, 210));
@@ -474,7 +564,7 @@ public class Player {
         double pulse = 0.5 + 0.5 * Math.sin(this.flamePhase * 1.7 + 0.8);
         Graphics2D puffGraphics = (Graphics2D) g.create();
         puffGraphics.translate(centerX, centerY);
-        puffGraphics.scale(SHIP_SCALE, SHIP_SCALE);
+        puffGraphics.scale(scale(), scale());
         puffGraphics.rotate(Math.toRadians(this.headingDegrees));
         for (int puff = 0; puff < 4; puff++) {
             double distance = 1.5 + puff * (1.7 + pulse * 0.5);
@@ -495,7 +585,7 @@ public class Player {
         double pulse = 0.5 + 0.5 * Math.sin(this.flamePhase * 1.4);
         Graphics2D puffGraphics = (Graphics2D) g.create();
         puffGraphics.translate(centerX, centerY);
-        puffGraphics.scale(SHIP_SCALE, SHIP_SCALE);
+        puffGraphics.scale(scale(), scale());
         puffGraphics.rotate(Math.toRadians(this.headingDegrees));
         for (int engineSide : new int[] {-1, 1}) {
             for (int puff = 0; puff < 3; puff++) {

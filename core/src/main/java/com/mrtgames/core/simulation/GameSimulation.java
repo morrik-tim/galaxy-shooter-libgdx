@@ -6,6 +6,7 @@ import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.Enemy;
+import com.mrtgames.core.entities.Evolution;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.spawning.Rival;
@@ -105,6 +106,14 @@ public final class GameSimulation {
         GamePanel.saveProgress();
     }
 
+    /** Ожидание выбора корпуса не расходует защиту, ускорение и замедление. */
+    public void resumeTimers(long elapsed) {
+        if (waveStartTimer != 0) waveStartTimer += elapsed;
+        if (slowDownTimer != 0) slowDownTimer += elapsed;
+        if (shiftTimer != 0) shiftTimer += elapsed;
+        GamePanel.player.resumeTimers(elapsed);
+    }
+
     public int getWaveNumber() {
         return waveNumber;
     }
@@ -189,7 +198,10 @@ public final class GameSimulation {
             GamePanel.enemies.get(index).update();
         }
         for (int powerUpIndex = 0; powerUpIndex < GamePanel.powerUps.size(); powerUpIndex++) {
-            GamePanel.powerUps.get(powerUpIndex).update();
+            var pickup = GamePanel.powerUps.get(powerUpIndex);
+            pickup.attract(GamePanel.player.getX(), GamePanel.player.getY(),
+                    GamePanel.player.progress().evolution().count(Evolution.Hull.SINGULARITY));
+            pickup.update();
         }
         // Проверяем попадание каждого снаряда во врагов; квадрат расстояния избавляет от корня.
         block2: for (i2 = 0; i2 < GamePanel.bullets.size(); ++i2) {
@@ -247,6 +259,7 @@ public final class GameSimulation {
             }
             this.tryDropPowerUp(e);
             GamePanel.player.addScore(e.reward());
+            GamePanel.player.progress().onKill();
             GamePanel.player.progress().earn(e.experience(), runSeed);
             GamePanel.a_dead.sound();
             e.explode();

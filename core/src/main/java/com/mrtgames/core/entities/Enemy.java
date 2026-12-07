@@ -98,7 +98,9 @@ public class Enemy {
         int tier = spec.boss().ordinal();
         r = spec.role().radius + (rank - 1) * 4 + tier * 9;
         double growth = (wave - 1.0) / (wave + 39.0);
-        maxHealth = (int) Math.round((r - 6) * (1 + 0.50 * growth) * spec.rarity().health)
+        // Новые противники растут вместе с поколением. Уже появившиеся сохраняют здоровье.
+        int mark = GamePanel.player == null ? 1 : GamePanel.player.progress().evolution().mark();
+        maxHealth = (int) Math.round((1 + .5 * (mark - 1)) * (r - 6) * (1 + 0.50 * growth) * spec.rarity().health)
                 + rivalLevel * 3 + tier * 8;
         health = maxHealth * 100;
         armor = has(Mod.ARMOR) ? 2 + rivalLevel : 0;

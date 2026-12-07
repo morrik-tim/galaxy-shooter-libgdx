@@ -1,0 +1,81 @@
+package com.mrtgames.core.entities;
+
+import java.awt.Color;
+import java.util.*;
+
+/** История корпусов хранится в порядке выбора. В бою используем уже подсчитанные модификаторы. */
+public final class Evolution {
+    public enum Hull {
+        INTERCEPTOR("+25% CONTROL", "-15% HULL", 0x56eaff),
+        DESTROYER("+30% DAMAGE", "-10% SPEED", 0xff7652),
+        FORTRESS("+40% HULL", "-20% CONTROL", 0xffc451),
+        PHANTOM("-15% HITBOX", "-20% ARMOR", 0xc09bff),
+        VANGUARD("+25% FIRE RATE", "-15% HULL", 0x71ffbf),
+        TITAN("+2 ARMOR", "+15% SIZE", 0xff9e4f),
+        REAPER("+HP ON KILL", "-15% DAMAGE", 0xff648e),
+        OVERDRIVE("+30% SPEED", "-20% ARMOR", 0x64afff),
+        GUARDIAN("ARMOR REGEN", "-15% FIRE RATE", 0x75f3df),
+        SINGULARITY("PICKUP MAGNET", "-10% SPEED", 0xda91ff);
+
+        public final String bonus, penalty;
+        public final Color color;
+        Hull(String bonus, String penalty, int rgb) {
+            this.bonus = bonus;
+            this.penalty = penalty;
+            color = new Color(rgb);
+        }
+    }
+
+    private final List<Hull> history;
+    private final int[] counts = new int[Hull.values().length];
+
+    public Evolution(List<Hull> hulls) {
+        history = List.copyOf(hulls);
+        for (Hull hull : history) counts[hull.ordinal()]++;
+    }
+
+    public List<Hull> history() { return history; }
+    public int count(Hull hull) { return counts[hull.ordinal()]; }
+    public int mark() { return history.size() + 1; }
+    public Hull current() { return history.isEmpty() ? null : history.get(history.size() - 1); }
+    public Evolution with(Hull hull) {
+        var next = new ArrayList<>(history);
+        next.add(hull);
+        return new Evolution(next);
+    }
+
+    public List<Hull> choices(long seed) {
+        var pool = new ArrayList<>(List.of(Hull.values()));
+        pool.remove(current());
+        Collections.shuffle(pool, new Random(seed ^ (0xD1B54A32D192ED03L * mark())));
+        return List.copyOf(pool.subList(0, 3));
+    }
+
+    public String label() {
+        return "MK " + switch (mark()) {
+            case 1 -> "I"; case 2 -> "II"; case 3 -> "III"; case 4 -> "IV"; case 5 -> "V";
+            case 6 -> "VI"; case 7 -> "VII"; case 8 -> "VIII"; case 9 -> "IX"; case 10 -> "X";
+            default -> Integer.toString(mark());
+        };
+    }
+
+    // Штрафы суммируются в процентных пунктах, но не могут отнять больше 40% базы.
+    public double size() { return Math.min(1.25, 1 + .05 * history.size() + .15 * count(Hull.TITAN)); }
+    public double hitbox() { return size() * Math.max(.6, 1 - .15 * count(Hull.PHANTOM)); }
+    public double damage() { return 1 + .30 * count(Hull.DESTROYER) - Math.min(.4, .15 * count(Hull.REAPER)); }
+    public double speed() {
+        return 1 + .30 * count(Hull.OVERDRIVE)
+                - Math.min(.4, .10 * (count(Hull.DESTROYER) + count(Hull.SINGULARITY)));
+    }
+    public double handling() { return 1 + .25 * count(Hull.INTERCEPTOR) - Math.min(.4, .20 * count(Hull.FORTRESS)); }
+    public double rate() { return 1 + .25 * count(Hull.VANGUARD) - Math.min(.4, .15 * count(Hull.GUARDIAN)); }
+    public int hp(int base) {
+        double factor = 1 + .40 * count(Hull.FORTRESS)
+                - Math.min(.4, .15 * (count(Hull.INTERCEPTOR) + count(Hull.VANGUARD)));
+        return (int) Math.round((base + 180.0 * history.size()) * factor);
+    }
+    public int armor(int base) {
+        double factor = 1 - Math.min(.4, .20 * (count(Hull.PHANTOM) + count(Hull.OVERDRIVE)));
+        return (int) Math.round((base + 4 * history.size()) * factor) + 2 * count(Hull.TITAN);
+    }
+}

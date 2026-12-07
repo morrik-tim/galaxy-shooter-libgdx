@@ -265,7 +265,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         }
         // Нажатие, начавшее очередь, не активирует паузу при перемещении мыши через HUD.
         // В меню учитываем только новый клик, чтобы удержание не переходило между экранами.
-        boolean clickOnly = GamePanel.states == GamePanel.STATES.GAMEOVER
+        boolean clickOnly = GamePanel.states == GamePanel.STATES.EVOLUTION
+                || GamePanel.states == GamePanel.STATES.GAMEOVER
                 || GamePanel.states == GamePanel.STATES.MENUDEF;
         GamePanel.leftMouse = leftDown && !firingWithMouse && (!clickOnly || !leftWasDown);
         leftWasDown = leftDown;
@@ -277,6 +278,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         @Override
         public boolean keyDown(int keycode) {
             if (GamePanel.player == null) return false;
+            if (GamePanel.states == GamePanel.STATES.EVOLUTION) return true;
             switch (keycode) {
                 case Keys.A, Keys.LEFT -> GamePanel.player.setLeft(true);
                 case Keys.D, Keys.RIGHT -> GamePanel.player.setRight(true);
@@ -312,6 +314,16 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         @Override
         public boolean keyUp(int keycode) {
             if (GamePanel.player == null) return false;
+            if (GamePanel.states == GamePanel.STATES.EVOLUTION) {
+                switch (keycode) {
+                    case Keys.NUM_1, Keys.NUM_2, Keys.NUM_3 -> GamePanel.evolutionMenu.select(keycode - Keys.NUM_1);
+                    case Keys.UP, Keys.W -> GamePanel.evolutionMenu.move(-1);
+                    case Keys.DOWN, Keys.S -> GamePanel.evolutionMenu.move(1);
+                    case Keys.ENTER -> GamePanel.confirmEvolution();
+                    default -> { }
+                }
+                return true;
+            }
             switch (keycode) {
                 case Keys.A, Keys.LEFT -> GamePanel.player.setLeft(false);
                 case Keys.D, Keys.RIGHT -> GamePanel.player.setRight(false);
@@ -337,6 +349,13 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 }
                 case Keys.F -> {
                     if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.player.progress().toggleFire();
+                }
+                case Keys.F8 -> {
+                    // Быстрая проверка эволюции доступна только в экспериментальной сборке.
+                    if (Boolean.getBoolean("galaxy.experimental") && isGameState()) {
+                        var ship = GamePanel.player.progress();
+                        ship.earn(ship.xpToEvolution(), GamePanel.activeSeed());
+                    }
                 }
                 case Keys.NUMPAD_ADD -> GamePanel.stepDebugWave(1);
                 case Keys.NUMPAD_SUBTRACT -> GamePanel.stepDebugWave(-1);

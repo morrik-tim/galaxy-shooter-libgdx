@@ -25,11 +25,15 @@ public final class ShipProgress {
     }
 
     public static final List<SystemType> SYSTEMS = List.of(SystemType.values());
-    public static final int MAX_LEVEL = 1 + SYSTEMS.stream().mapToInt(s -> s.limit - 1).sum();
+    public static final int LEVELS_PER_MARK = 1 + SYSTEMS.stream().mapToInt(s -> s.limit - 1).sum();
     public static final int HIT = 25;
 
-    public record Snapshot(List<Integer> levels, int xp, int hp, boolean single) {
+    public record Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history) {
+        public Snapshot(List<Integer> levels, int xp, int hp, boolean single) {
+            this(levels, xp, hp, single, List.of());
+        }
         public Snapshot {
+            history = List.copyOf(history);
             levels = List.copyOf(levels);
             if (levels.size() != SYSTEMS.size()) throw new IllegalArgumentException();
             int level = 1;
@@ -38,22 +42,30 @@ public final class ShipProgress {
                 if (value < 1 || value > system.limit) throw new IllegalArgumentException();
                 level += value - 1;
             }
-            if (hp < 1 || xp < 0 || xp >= threshold(level) || (level == MAX_LEVEL && xp != 0))
+            if (hp < 1 || xp < 0 || (level < LEVELS_PER_MARK && xp >= threshold(level)))
                 throw new IllegalArgumentException();
         }
 
-        public int maxHp(GameMode mode) { return capacity(mode, levels.get(SystemType.HULL.ordinal())); }
-        public int maxArmor(GameMode mode) { return mode.getMaxArmor() + levels.get(SystemType.ARMOR.ordinal()) - 1; }
+        public int maxHp(GameMode mode) { return new Evolution(history).hp(capacity(mode, levels.get(SystemType.HULL.ordinal()))); }
+        public int maxArmor(GameMode mode) { return new Evolution(history).armor(mode.getMaxArmor() + levels.get(SystemType.ARMOR.ordinal()) - 1); }
     }
 
-    public record Upgrade(SystemType system, int value) {
+    public record Upgrade(SystemType system, int value, boolean evolved) {
         public String message() {
-            return system.label + "  " + (value - 1) + " > " + value + "   /   " + system.effect;
+            return system.label + "  " + (value - 1) + " > " + value + "   /   " + (evolved ? switch (system) {
+                case VOLLEY -> "FIRE RATE";
+                case HULL -> "MAX HP";
+                case ARMOR -> "MAX ARMOR";
+                case HANDLING -> "CONTROL";
+                case THRUST -> "SPEED";
+                case POWER -> "DAMAGE";
+            } : system.effect);
         }
     }
 
     private final int[] levels = new int[SYSTEMS.size()];
     private final ArrayDeque<Upgrade> notices = new ArrayDeque<>();
+    private Evolution evolution;
     private int ticks;
     private int level;
     private int xp;
@@ -65,6 +77,7 @@ public final class ShipProgress {
 
     public void reset(GameMode mode) {
         this.mode = mode;
+        evolution = new Evolution(List.of());
         Arrays.fill(levels, 1);
         level = 1;
         xp = 0;
@@ -75,7 +88,7 @@ public final class ShipProgress {
     }
 
     public Snapshot snapshot() {
-        return new Snapshot(Arrays.stream(levels).boxed().toList(), xp, hp, single);
+        return new Snapshot(Arrays.stream(levels).boxed().toList(), xp, hp, single, evolution.history());
     }
 
     public void restore(GameMode mode, Snapshot saved) {
@@ -84,6 +97,7 @@ public final class ShipProgress {
             levels[i] = saved.levels().get(i);
             level += levels[i] - 1;
         }
+        evolution = new Evolution(saved.history());
         hp = saved.hp();
         single = saved.single();
         xp = saved.xp();
@@ -104,13 +118,46 @@ public final class ShipProgress {
     }
 
     private static int threshold(int level) { return 20 + (level - 1) * 10; }
-    public int level() { return level; }
+    public int level() { return level + LEVELS_PER_MARK * (evolution.mark() - 1); }
+    public Evolution evolution() { return evolution; }
+    public int xpToEvolution() {
+        int remaining = -xp;
+        for (int i = level; i <= LEVELS_PER_MARK; i++) remaining += threshold(i);
+        return Math.max(0, remaining);
+    }
+
+    public int previewHp(Evolution next) { return next.hp(capacity(mode, 1)); }
+    public int previewArmor(Evolution next) { return next.armor(mode.getMaxArmor()); }
+
+    public boolean ready() { return level == LEVELS_PER_MARK && xp >= required(); }
+
+    /** Переход расходует опыт ровно одного уровня. Повреждения остаются, лишний опыт переносится. */
+    public void evolve(Evolution.Hull choice, long seed) {
+        if (!ready() || !evolution.choices(seed).contains(choice)) throw new IllegalStateException();
+        int remaining = xp - required();
+        evolution = evolution.with(choice);
+        Arrays.fill(levels, 1);
+        hp = Math.min(hp, maxHp());
+        level = 1;
+        xp = 0;
+        ticks = 0;
+        notices.clear();
+        earn(remaining, seed);
+    }
+
+    public int upgrades(SystemType type) {
+        return (evolution.mark() - 1) * (type.limit - 1) + rank(type) - 1;
+    }
+
+    public void onKill() {
+        if (hp > 0) hp = Math.min(maxHp(), hp + evolution.count(Evolution.Hull.REAPER));
+    }
     public int rank(SystemType system) { return levels[system.ordinal()]; }
     public int xp() { return xp; }
     public int required() { return threshold(level); }
     public int hp() { return hp; }
-    public int maxHp() { return capacity(mode, rank(SystemType.HULL)); }
-    public int maxArmor() { return mode.getMaxArmor() + rank(SystemType.ARMOR) - 1; }
+    public int maxHp() { return evolution.hp(capacity(mode, rank(SystemType.HULL))); }
+    public int maxArmor() { return evolution.armor(mode.getMaxArmor() + rank(SystemType.ARMOR) - 1); }
     public void damage() { hp = Math.max(0, hp - HIT); }
     public void repair() { if (hp > 0) hp = Math.min(maxHp(), hp + HIT); }
     public boolean single() { return single; }
@@ -126,16 +173,16 @@ public final class ShipProgress {
 
     /** Номер уровня и ключ забега однозначно задают выбор даже после загрузки волны. */
     public void earn(int amount, long seed) {
-        if (amount <= 0 || level == MAX_LEVEL) return;
+        if (amount <= 0) return;
         long total = (long) xp + amount;
-        while (level < MAX_LEVEL && total >= required()) {
+        while (level < LEVELS_PER_MARK && total >= required()) {
             total -= required();
             var available = SYSTEMS.stream().filter(s -> rank(s) < s.limit).toList();
-            var random = new Random(seed ^ (0x9E3779B97F4A7C15L * level));
+            var random = new Random(seed ^ (0x9E3779B97F4A7C15L * level()));
             var chosen = available.get(random.nextInt(available.size()));
-            notices.add(new Upgrade(chosen, ++levels[chosen.ordinal()]));
+            notices.add(new Upgrade(chosen, ++levels[chosen.ordinal()], evolution.mark() > 1));
             level++;
         }
-        xp = level == MAX_LEVEL ? 0 : (int) total;
+        xp = (int) Math.min(Integer.MAX_VALUE, total);
     }
 }

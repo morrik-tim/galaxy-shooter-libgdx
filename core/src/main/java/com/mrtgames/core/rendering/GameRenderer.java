@@ -191,9 +191,8 @@ public final class GameRenderer {
         UiTheme.drawCenteredText(g, Integer.toString(wave), 200, 42,
                 wave < 100000 ? UiTheme.VALUE_FONT : UiTheme.SMALL_FONT, UiTheme.CYAN);
         UiTheme.drawCenteredText(g, "SCORE  " + player.getScore(), 200, 61, UiTheme.LABEL_FONT, UiTheme.TEXT);
-        boolean max = ship.level() == ShipProgress.MAX_LEVEL;
-        String xp = max ? "MAX" : ship.xp() + " / " + ship.required();
-        UiTheme.drawCenteredText(g, "LV " + ship.level() + "   " + xp, 326, 21, UiTheme.LABEL_FONT, UiTheme.CYAN);
+        boolean max = ship.ready();
+        UiTheme.drawCenteredText(g, ship.evolution().label() + "   LV " + ship.level(), 326, 21, UiTheme.LABEL_FONT, UiTheme.CYAN);
         UiTheme.drawProgressBar(g, 269, 28, 114, 7, max ? 1 : ship.xp() / (double) ship.required(), UiTheme.CYAN);
         String resource = GamePanel.isHardcoreRun() ? "AMMO  " + player.getAmmo()
                 : "BOOST  " + player.getPowerLevel() + " / 5";

@@ -3,6 +3,7 @@ package com.mrtgames.core.entities;
 import com.mrtgames.core.ui.UiTheme;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.main.GameMode;
+import static com.mrtgames.core.entities.ShipProgress.SystemType.*;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Path2D;
@@ -10,7 +11,7 @@ import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import javax.imageio.ImageIO;
 
-/** Игрок: хранит состояние корабля, управляет движением, стрельбой, жизнями и улучшениями. */
+/** Игрок: хранит состояние корабля, управляет движением, стрельбой, прочностью и улучшениями. */
 public class Player {
     /** Размер спрайта на игровом поле; сами PNG-файлы имеют повышенное разрешение. */
     private static final double SHIP_SCALE = 1.75;
@@ -34,16 +35,21 @@ public class Player {
     private static final double DAMAGE_SHAKE_ANGULAR_SPEED = 2.0 * Math.PI / 40_000_000.0;
     private static final int DAMAGE_SHAKE_X_AMPLITUDE = 3;
     private static final int DAMAGE_SHAKE_Y_AMPLITUDE = 2;
-    /** Рисунок очереди для каждого уровня оружия; в хардкоре каждый снаряд расходует патрон. */
-    private static final int[][] SHOT_OFFSETS = {
-            {0}, {0}, {5, -5}, {5, -5}, {0, 5, -5}, {0, 7, 5, -5, -7}
-    };
-    private static final double[][] SHOT_ANGLES = {
-            {270.0}, {270.0}, {270.0, 270.0}, {270.0, 270.0},
-            {270.0, 275.0, 265.0}, {270.0, 280.0, 275.0, 265.0, 260.0}
-    };
+    /** Уровни систем и прочность относятся только к текущему забегу. */
+    private final ShipProgress progress = new ShipProgress();
 
-    /** Положение, скорость и курс корабля; без тяги скорость сохраняется как в космосе. */
+    public ShipProgress progress() { return progress; }
+
+    public int volleySize() {
+        int count = progress.single() ? 1 : progress.rank(VOLLEY);
+        return gameMode.hasLimitedAmmo() ? Math.min(count, ammo) : count;
+    }
+
+    // Подбираемые усилители добавляют урон и скорострельность независимо от размера залпа.
+    public int damagePercent() {
+        return 100 + 15 * (progress.rank(POWER) - 1) + 10 * powerLevel;
+    }
+
     private double x;
     private double y;
     private double velocityX;
@@ -60,20 +66,18 @@ public class Player {
     /** Состояние стрельбы и время, когда был произведён последний выстрел. */
     private boolean firing = false;
     private long firingTimer;
-    private long firingDelay = 200L;
     /** Рывок удваивает перемещение до отпускания клавиши Shift. */
     private boolean shifting;
     private boolean recovering = false;
     private long recoveryTimer = 0L;
     /** Игровые показатели и накопленная энергия оружия. */
-    private int lives = 3;
     private int score = 0;
     private int powerLevel;
     private int power;
     private GameMode gameMode = GameMode.NORMAL;
     /** В обычном режиме значение -1 означает бесконечный боезапас. */
     private int ammo = GameMode.NORMAL.getStartingAmmo();
-    private int armor;
+    private int armor = GameMode.NORMAL.getStartingArmor();
     /** Порог энергии, необходимый для перехода на каждый уровень оружия. */
     private final int[] requiredPower = DEFAULT_REQUIRED_POWER.clone();
     public final BufferedImage img;
@@ -111,8 +115,9 @@ public class Player {
         this.score += 1 + (int)(Math.random() * 5.0);
     }
 
+    /** Эквивалент оставшихся попаданий для старого поля в файле профиля. */
     public int getLives() {
-        return this.lives;
+        return (progress.hp() + ShipProgress.HIT - 1) / ShipProgress.HIT;
     }
 
     public int getAmmo() {
@@ -124,23 +129,21 @@ public class Player {
     }
 
     public void gainLife() {
-        if (this.lives < 10) {
-            ++this.lives;
-        }
+        progress.repair();
     }
 
-    /** Снимает жизнь, уменьшает счёт на 3 очка и включает 1,3 секунды защиты и визуальной реакции на урон. */
+    /** Повреждает корпус, уменьшает счёт на 3 очка и включает 1,3 секунды защиты и визуальной реакции на урон. */
     public void loseLife() {
-        --this.lives;
+        progress.damage();
         if (this.score >= 3) {
             this.score -= 3;
         }
         this.startDamageRecovery();
     }
 
-    /** В хардкоре сначала расходует пластину брони и сохраняет обычную неуязвимость после удара. */
+    /** Во всех режимах сначала расходует пластину брони и сохраняет обычную неуязвимость после удара. */
     public void takeDamage() {
-        if (this.gameMode == GameMode.HARDCORE && this.armor > 0) {
+        if (this.armor > 0) {
             --this.armor;
             this.startDamageRecovery();
             return;
@@ -161,11 +164,11 @@ public class Player {
         return this.ammo - previousAmmo;
     }
 
-    /** Восстанавливает броню до предела, заданного хардкорным режимом. */
+    /** Восстанавливает броню до предела, заданного режимом и уровнем брони. */
     public int gainArmor(int amount) {
-        if (this.gameMode != GameMode.HARDCORE || amount <= 0) return 0;
+        if (amount <= 0) return 0;
         int previousArmor = this.armor;
-        this.armor = Math.min(this.gameMode.getMaxArmor(), this.armor + amount);
+        this.armor = Math.min(progress.maxArmor(), this.armor + amount);
         return this.armor - previousArmor;
     }
 
@@ -180,7 +183,7 @@ public class Player {
     }
 
     public boolean isDead() {
-        return this.lives <= 0;
+        return progress.hp() <= 0;
     }
 
     public boolean isVulnerable() {
@@ -192,12 +195,12 @@ public class Player {
         return this.recoveryTimer;
     }
 
-    /** A поворачивает корабль в NORMAL/HARDCORE и задаёт левую тягу в EASY. */
+    /** Включает боковую тягу влево. */
     public void setLeft(boolean b) {
         this.left = b;
     }
 
-    /** D поворачивает корабль в NORMAL/HARDCORE и задаёт правую тягу в EASY. */
+    /** Включает боковую тягу вправо. */
     public void setRight(boolean b) {
         this.right = b;
     }
@@ -207,7 +210,7 @@ public class Player {
         this.up = b;
     }
 
-    /** S тормозит дрейф в NORMAL/HARDCORE и задаёт движение вниз в EASY. */
+    /** Включает обратную тягу. */
     public void setDown(boolean b) {
         this.down = b;
     }
@@ -267,7 +270,6 @@ public class Player {
         this.down = false;
         this.firing = false;
         this.firingTimer = System.nanoTime();
-        this.firingDelay = 200L;
         this.shifting = false;
         this.recovering = false;
         this.recoveryTimer = 0L;
@@ -275,26 +277,24 @@ public class Player {
         this.powerLevel = 0;
         this.power = 0;
         this.gameMode = mode == null ? GameMode.NORMAL : mode;
-        this.lives = this.gameMode.getStartingLives();
+        progress.reset(this.gameMode);
         this.ammo = this.gameMode.getStartingAmmo();
         this.armor = this.gameMode.getStartingArmor();
         System.arraycopy(DEFAULT_REQUIRED_POWER, 0, this.requiredPower, 0, DEFAULT_REQUIRED_POWER.length);
     }
 
     /** Восстанавливает постоянные характеристики корабля из контрольного пункта волны. */
-    public void restoreFromCheckpoint(int lives, int score, int powerLevel, int power, int speed,
+    public void restoreFromCheckpoint(ShipProgress.Snapshot saved, int score, int powerLevel, int power, int speed,
             GameMode mode, int ammo, int armor) {
         this.resetForNewRun(mode);
-        this.lives = Math.max(1, Math.min(10, lives));
+        progress.restore(this.gameMode, saved);
         this.score = Math.max(0, score);
         this.powerLevel = Math.max(0, Math.min(MAX_POWER_LEVEL, powerLevel));
         this.speed = Math.max(3, Math.min(MAX_SPEED, speed));
         this.ammo = this.gameMode.hasLimitedAmmo()
                 ? Math.max(0, Math.min(this.gameMode.getMaxAmmo(), ammo))
                 : GameMode.NORMAL.getStartingAmmo();
-        this.armor = this.gameMode == GameMode.HARDCORE
-                ? Math.max(0, Math.min(this.gameMode.getMaxArmor(), armor))
-                : 0;
+        this.armor = Math.max(0, Math.min(progress.maxArmor(), armor));
         int maxStoredPower = this.powerLevel == MAX_POWER_LEVEL
                 ? 0
                 : this.requiredPower[this.powerLevel] - 1;
@@ -309,36 +309,32 @@ public class Player {
     /** Обновляет движение и стрельбу; этот метод вызывается фиксированным шагом симуляции. */
     public void update() {
         this.updateRotation();
+        progress.tick();
         this.updateVelocity();
         this.updatePosition();
         this.updateRotation();
         this.flamePhase += 0.47;
 
-        if (this.firing && ((System.nanoTime() - this.firingTimer) / 1000000L) > this.firingDelay
+        if (this.firing && ((System.nanoTime() - this.firingTimer) / 1000000L) > 200L - 10L * powerLevel
                 && (!this.gameMode.hasLimitedAmmo() || this.ammo > 0)) {
             this.firingTimer = System.nanoTime();
-            int patternIndex = Math.min(this.powerLevel, SHOT_OFFSETS.length - 1);
-            int projectileCount = SHOT_OFFSETS[patternIndex].length;
-            if (this.gameMode.hasLimitedAmmo()) {
-                projectileCount = Math.min(projectileCount, this.ammo);
-            }
+            int projectileCount = volleySize();
             double headingRadians = Math.toRadians(this.headingDegrees);
             double spreadX = Math.cos(headingRadians);
             double spreadY = Math.sin(headingRadians);
             double forwardX = Math.sin(headingRadians);
             double forwardY = -Math.cos(headingRadians);
             for (int projectile = 0; projectile < projectileCount; projectile++) {
-                double sideOffset = SHIP_SCALE * SHOT_OFFSETS[patternIndex][projectile];
+                double offset = projectile - (projectileCount - 1) / 2.0;
+                double sideOffset = SHIP_SCALE * 4 * offset;
                 int spawnX = (int) Math.round(this.x + forwardX * (SPRITE_HEIGHT * SHIP_SCALE / 2.0)
                         + spreadX * sideOffset);
                 int spawnY = (int) Math.round(this.y + SPRITE_CENTER_OFFSET_Y
                         + forwardY * (SPRITE_HEIGHT * SHIP_SCALE / 2.0) + spreadY * sideOffset);
-                GamePanel.bullets.add(new Bullet(SHOT_ANGLES[patternIndex][projectile] + this.headingDegrees,
+                GamePanel.bullets.add(new Bullet(270.0 + 5 * offset + this.headingDegrees,
                         spawnX, spawnY));
             }
             if (this.gameMode.hasLimitedAmmo()) this.ammo -= projectileCount;
-            if (this.powerLevel == 3) this.firingDelay = 180L;
-            if (this.powerLevel == 5) this.firingDelay = 150L;
             if (projectileCount > 0) GamePanel.a_fire.playPolyphonic();
         }
         if (this.recovering && System.nanoTime() - this.recoveryTimer >= DAMAGE_FEEDBACK_DURATION_NANOS) {
@@ -352,17 +348,24 @@ public class Player {
         double boost = this.shifting ? BOOST_MULTIPLIER : 1.0;
         int horizontalInput = (this.right ? 1 : 0) - (this.left ? 1 : 0);
         int verticalInput = (this.down ? 1 : 0) - (this.up ? 1 : 0);
-        if (horizontalInput == 0 && verticalInput == 0) return;
+        double handling = (progress.rank(HANDLING) - 1) * 0.10;
+        if (horizontalInput == 0 && verticalInput == 0) {
+            double drag = Math.exp(-3 * handling * FIXED_STEP_SECONDS);
+            velocityX *= drag;
+            velocityY *= drag;
+            return;
+        }
 
         double inputLength = Math.hypot(horizontalInput, verticalInput);
-        double acceleration = CLASSIC_ACCELERATION * boost * FIXED_STEP_SECONDS / inputLength;
+        double acceleration = CLASSIC_ACCELERATION * (1 + handling) * boost * FIXED_STEP_SECONDS / inputLength;
         double angle = Math.toRadians(this.headingDegrees);
         double cos = Math.cos(angle);
         double sin = Math.sin(angle);
         this.velocityX += (horizontalInput * cos - verticalInput * sin) * acceleration;
         this.velocityY += (horizontalInput * sin + verticalInput * cos) * acceleration;
 
-        double maxVelocity = (BASE_MAX_VELOCITY + (this.speed - 3) * SPEED_UPGRADE_BONUS) * boost;
+        double maxVelocity = (BASE_MAX_VELOCITY + (this.speed - 3) * SPEED_UPGRADE_BONUS)
+                * (1 + 0.05 * (progress.rank(THRUST) - 1)) * boost;
         double currentSpeed = Math.hypot(this.velocityX, this.velocityY);
         if (currentSpeed > maxVelocity) {
             double scale = maxVelocity / currentSpeed;

@@ -332,6 +332,9 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 case Keys.R -> {
                     if (GamePanel.states != GamePanel.STATES.MENUDEF) GamePanel.restartRun();
                 }
+                case Keys.F -> {
+                    if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.player.progress().toggleFire();
+                }
                 case Keys.NUMPAD_ADD -> GamePanel.stepDebugWave(1);
                 case Keys.NUMPAD_SUBTRACT -> GamePanel.stepDebugWave(-1);
                 case Keys.NUM_1 -> GamePanel.player.increasePower(1);

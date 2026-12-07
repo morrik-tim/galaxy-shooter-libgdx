@@ -2,7 +2,7 @@ package com.mrtgames.core.rendering;
 
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.spawning.CreateNewEnemies;
-import com.mrtgames.core.main.GameMode;
+import com.mrtgames.core.entities.ShipProgress;
 import com.mrtgames.core.simulation.GameSimulation;
 import com.mrtgames.core.ui.UiTheme;
 import java.awt.BasicStroke;
@@ -18,9 +18,7 @@ public final class GameRenderer {
     private static final Color BACKGROUND_COLOR = new Color(0, 0, 25);
     private static final Color SPACE_DARK_OVERLAY = new Color(0, 0, 25, 60);
     private static final Color SLOW_OVERLAY_COLOR = new Color(255, 255, 255, 30);
-    private static final Color LIFE_GLOW_COLOR = new Color(255, 117, 168, 70);
     private static final Color LIFE_COLOR = new Color(255, 127, 181);
-    private static final Color EMPTY_ARMOR_COLOR = new Color(62, 82, 107);
     private static final Color HUD_BAND_OVERLAY = new Color(1, 3, 10, 145);
     private static final Color HUD_PANEL_BACKGROUND = new Color(3, 6, 12, 150);
     private static final Color HUD_PANEL_BORDER = new Color(102, 188, 220, 100);
@@ -28,7 +26,6 @@ public final class GameRenderer {
     private static final Color HUD_BAND_SEPARATOR = new Color(92, 175, 215, 72);
     private static final BasicStroke HUD_PANEL_STROKE = new BasicStroke(1.0f);
     private static final Color[] WAVE_COLORS = createWaveColors();
-    private static final java.awt.Font AMMO_FONT = UiTheme.VALUE_FONT.deriveFont(16f);
     private static final int PAUSE_BUTTON_WIDTH = 32;
     private static final int PAUSE_BUTTON_HEIGHT = 32;
     private static final int STARFIELD_IMAGE_WIDTH = 400;
@@ -176,64 +173,47 @@ public final class GameRenderer {
 
     /** Отображает счётчики в полосах над и под игровым полем. */
     public void renderHud(Graphics2D g, GameSimulation simulation) {
-        int leftPanelX = 84;
-        int rightPanelX = GamePanel.WIDTH - leftPanelX;
-        boolean hardcore = GamePanel.isHardcoreRun();
-        int center = GamePanel.WIDTH / 2;
-        UiTheme.drawCenteredText(g, "WAVE", center, 18, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        var player = GamePanel.player;
+        var ship = player.progress();
         int wave = simulation.getWaveNumber();
-        UiTheme.drawCenteredText(g, Integer.toString(wave), center, 42,
+        int percent = (int) Math.ceil(100.0 * ship.hp() / ship.maxHp());
+        drawHudPanel(g, 74, 36, 138, 66);
+        drawHudPanel(g, 326, 36, 138, 66);
+        UiTheme.drawCenteredText(g, "HULL  " + percent + "%", 74, 21, UiTheme.LABEL_FONT, LIFE_COLOR);
+        UiTheme.drawProgressBar(g, 17, 28, 114, 7, ship.hp() / (double) ship.maxHp(), LIFE_COLOR);
+        UiTheme.drawCenteredText(g, "ARMOR  " + player.getArmor() + " / " + ship.maxArmor(),
+                74, 55, UiTheme.LABEL_FONT, UiTheme.GOLD);
+        UiTheme.drawCenteredText(g, "WAVE", 200, 18, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, Integer.toString(wave), 200, 42,
                 wave < 100000 ? UiTheme.VALUE_FONT : UiTheme.SMALL_FONT, UiTheme.CYAN);
-        var rival = simulation.rival();
-        if (rival != null) {
-            UiTheme.drawCenteredText(g, rival.name() + " L" + rival.level(), center, 61, UiTheme.SMALL_FONT, UiTheme.GOLD);
-        }
-        drawHudPanel(g, leftPanelX, GamePanel.HUD_TOP_HEIGHT / 2, 146, 68);
-        drawHudPanel(g, rightPanelX, GamePanel.HUD_TOP_HEIGHT / 2, 146, 68);
+        UiTheme.drawCenteredText(g, "SCORE  " + player.getScore(), 200, 61, UiTheme.LABEL_FONT, UiTheme.TEXT);
+        boolean max = ship.level() == ShipProgress.MAX_LEVEL;
+        String xp = max ? "MAX" : ship.xp() + " / " + ship.required();
+        UiTheme.drawCenteredText(g, "LV " + ship.level() + "   " + xp, 326, 21, UiTheme.LABEL_FONT, UiTheme.CYAN);
+        UiTheme.drawProgressBar(g, 269, 28, 114, 7, max ? 1 : ship.xp() / (double) ship.required(), UiTheme.CYAN);
+        String resource = GamePanel.isHardcoreRun() ? "AMMO  " + player.getAmmo()
+                : "BOOST  " + player.getPowerLevel() + " / 5";
+        UiTheme.drawCenteredText(g, resource, 326, 55, UiTheme.LABEL_FONT, UiTheme.TEXT);
 
-        UiTheme.drawCenteredText(g, "LIFE", leftPanelX, 18, UiTheme.LABEL_FONT, UiTheme.MUTED);
-        int visibleLives = Math.min(GamePanel.player.getLives(), 6);
-        int lifeGroupWidth = visibleLives == 0 ? 0 : (visibleLives - 1) * 16 + 11;
-        int lifeStartX = leftPanelX - lifeGroupWidth / 2;
-        for (int life = 0; life < visibleLives; life++) {
-            int lifeX = lifeStartX + life * 16;
-            g.setColor(LIFE_GLOW_COLOR);
-            g.fillRoundRect(lifeX - 2, 22, 15, 15, 7, 7);
-            g.setColor(LIFE_COLOR);
-            g.fillRoundRect(lifeX, 24, 11, 11, 6, 6);
-        }
-        if (GamePanel.player.getLives() > visibleLives) {
-            int extraLivesX = lifeStartX + lifeGroupWidth + 13;
-            UiTheme.drawCenteredText(g, "+" + (GamePanel.player.getLives() - visibleLives), extraLivesX, 34,
-                    UiTheme.SMALL_FONT, UiTheme.TEXT);
-        }
-
-        UiTheme.drawCenteredText(g, "POWERUPS", leftPanelX, 51, UiTheme.LABEL_FONT, UiTheme.MUTED);
-        double powerupProgress = GamePanel.player.isPowerMaxed() ? 1.0
-                : GamePanel.player.getRequiredPower() <= 0 ? 0.0
-                        : GamePanel.player.getPower() / (double) GamePanel.player.getRequiredPower();
-        UiTheme.drawProgressBar(g, 20, 57, 128, 9, powerupProgress, UiTheme.CYAN);
-
-        UiTheme.drawCenteredText(g, "SCORE", rightPanelX, 25, UiTheme.LABEL_FONT, UiTheme.MUTED);
-        UiTheme.drawCenteredText(g, Integer.toString(GamePanel.player.getScore()), rightPanelX, 56,
-                UiTheme.VALUE_FONT, UiTheme.TEXT);
         int bottomCenterY = GamePanel.HUD_TOP_HEIGHT + GamePanel.HEIGHT + GamePanel.HUD_BOTTOM_HEIGHT / 2;
-        drawHudPanel(g, GamePanel.WIDTH / 2, bottomCenterY, GamePanel.WIDTH - 16, 40);
-        if (hardcore) drawBottomResources(g, bottomCenterY);
-
-        boolean slowActive = simulation.isSlowDownActive();
-        boolean dashActive = simulation.isShiftActive();
-        if (slowActive && dashActive) {
-            drawStatusBar(g, "SLOW", simulation.getSlowDownTimerDiff(),
-                    simulation.getSlowDownLength(), 150, bottomCenterY, UiTheme.BLUE);
-            drawStatusBar(g, "DASH", simulation.getShiftDiffTimer(),
-                    simulation.getShiftLength(), 250, bottomCenterY, UiTheme.GOLD);
-        } else if (slowActive) {
-            drawStatusBar(g, "SLOW", simulation.getSlowDownTimerDiff(),
-                    simulation.getSlowDownLength(), 200, bottomCenterY, UiTheme.BLUE);
-        } else if (dashActive) {
-            drawStatusBar(g, "DASH", simulation.getShiftDiffTimer(),
-                    simulation.getShiftLength(), 200, bottomCenterY, UiTheme.GOLD);
+        drawHudPanel(g, 200, bottomCenterY, 390, 70);
+        var notice = ship.notice();
+        for (var system : ShipProgress.SYSTEMS) {
+            int x = 36 + 57 * system.ordinal();
+            boolean highlight = notice != null && notice.system() == system;
+            Color accent = highlight ? UiTheme.GOLD : UiTheme.CYAN;
+            UiTheme.drawCenteredText(g, system.label, x, bottomCenterY - 17, UiTheme.LABEL_FONT,
+                    highlight ? accent : UiTheme.MUTED);
+            drawSystemIcon(g, system, x - 9, bottomCenterY - 4, accent);
+            UiTheme.drawCenteredText(g, Integer.toString(ship.rank(system)), x + 8, bottomCenterY + 2,
+                    UiTheme.BODY_FONT, accent);
+        }
+        int statusY = bottomCenterY + 21;
+        if (notice != null) {
+            UiTheme.drawCenteredText(g, "LV UP   /   " + notice.message(), 178, statusY + 4,
+                    UiTheme.LABEL_FONT, UiTheme.GOLD);
+        } else {
+            drawRunStatus(g, simulation, statusY);
         }
 
         int pauseX = GamePanel.WIDTH - 24;
@@ -242,6 +222,20 @@ public final class GameRenderer {
         g.setColor(UiTheme.CYAN);
         g.fillRoundRect(pauseX - 6, bottomCenterY - 7, 4, 14, 3, 3);
         g.fillRoundRect(pauseX + 2, bottomCenterY - 7, 4, 14, 3, 3);
+    }
+
+    private static void drawRunStatus(Graphics2D g, GameSimulation simulation, int statusY) {
+        var player = GamePanel.player;
+        var ship = player.progress();
+        if (simulation.isSlowDownActive()) drawStatusBar(g, "SLOW", simulation.getSlowDownTimerDiff(),
+                simulation.getSlowDownLength(), 50, statusY, UiTheme.BLUE);
+        if (simulation.isShiftActive()) drawStatusBar(g, "DASH", simulation.getShiftDiffTimer(),
+                simulation.getShiftLength(), 306, statusY, UiTheme.GOLD);
+        var rival = simulation.rival();
+        String status = GamePanel.isHardcoreRun() ? "F   /   " + (ship.single() ? "SINGLE" : "VOLLEY")
+                : "DMG  " + player.damagePercent() + "%   /   x" + player.volleySize();
+        if (rival != null && !GamePanel.isHardcoreRun()) status = rival.name() + " L" + rival.level();
+        UiTheme.drawCenteredText(g, status, 178, statusY + 4, UiTheme.LABEL_FONT, UiTheme.MUTED);
     }
 
     /** Рисует затемнённую стеклянную подложку, через которую видны звёзды на фоне. */
@@ -261,25 +255,40 @@ public final class GameRenderer {
         g.setColor(oldColor);
     }
 
-    /** Симметрично размещает запас патронов слева и броню справа в нижней панели. */
-    private static void drawBottomResources(Graphics2D g, int centerY) {
-        int leftCenterX = 80;
-        int rightCenterX = GamePanel.WIDTH - leftCenterX;
-        UiTheme.drawCenteredText(g, "AMMO", leftCenterX, centerY - 6,
-                UiTheme.LABEL_FONT, UiTheme.MUTED);
-        UiTheme.drawCenteredText(g, Integer.toString(GamePanel.player.getAmmo()), leftCenterX,
-                centerY + 13, AMMO_FONT, UiTheme.CYAN);
-        UiTheme.drawCenteredText(g, "ARMOR", rightCenterX, centerY - 6,
-                UiTheme.LABEL_FONT, UiTheme.MUTED);
-        int segmentWidth = 8;
-        int segmentGap = 4;
-        int totalWidth = GameMode.HARDCORE.getMaxArmor() * segmentWidth
-                + (GameMode.HARDCORE.getMaxArmor() - 1) * segmentGap;
-        int startX = rightCenterX - totalWidth / 2;
-        for (int armor = 0; armor < GameMode.HARDCORE.getMaxArmor(); armor++) {
-            g.setColor(armor < GamePanel.player.getArmor() ? UiTheme.GOLD : EMPTY_ARMOR_COLOR);
-            g.fillRoundRect(startX + armor * (segmentWidth + segmentGap), centerY + 7,
-                    segmentWidth, 8, 3, 3);
+    private static void drawSystemIcon(Graphics2D g, ShipProgress.SystemType system, int x, int y, Color color) {
+        g.setColor(color);
+        switch (system) {
+            case POWER -> {
+                g.drawOval(x - 5, y - 5, 10, 10);
+                g.fillOval(x - 2, y - 2, 4, 4);
+            }
+            case VOLLEY -> {
+                for (int i = -1; i <= 1; i++) g.drawLine(x + i * 2, y + 5, x + i * 5, y - 5);
+            }
+            case THRUST -> {
+                for (int d = -1; d <= 4; d += 5) {
+                    g.drawLine(x - 5, y + d, x, y + d - 4);
+                    g.drawLine(x, y + d - 4, x + 5, y + d);
+                }
+            }
+            case HANDLING -> {
+                g.drawLine(x - 5, y, x + 5, y);
+                for (int i = -1; i <= 1; i += 2) {
+                    g.drawLine(x + 5 * i, y, x + 2 * i, y - 4);
+                    g.drawLine(x + 5 * i, y, x + 2 * i, y + 4);
+                }
+            }
+            case HULL -> {
+                g.fillRect(x - 5, y - 1, 11, 3);
+                g.fillRect(x - 1, y - 5, 3, 11);
+            }
+            case ARMOR -> {
+                g.drawLine(x - 5, y - 5, x + 5, y - 5);
+                for (int i = -1; i <= 1; i += 2) {
+                    g.drawLine(x + 5 * i, y - 5, x + 4 * i, y + 2);
+                    g.drawLine(x + 4 * i, y + 2, x, y + 5);
+                }
+            }
         }
     }
 
@@ -288,7 +297,7 @@ public final class GameRenderer {
             int centerX, int bottomCenterY, Color accent) {
         UiTheme.drawCenteredText(g, label, centerX, bottomCenterY - 2, UiTheme.LABEL_FONT, accent);
         double progress = duration <= 0L ? 0.0 : 1.0 - elapsed / (double) duration;
-        UiTheme.drawProgressBar(g, centerX - 34, bottomCenterY + 5, 68, 8, progress, accent);
+        UiTheme.drawProgressBar(g, centerX - 34, bottomCenterY + 2, 68, 6, progress, accent);
     }
 
     private static Color[] createWaveColors() {

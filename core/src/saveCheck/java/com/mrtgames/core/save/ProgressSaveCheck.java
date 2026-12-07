@@ -3,6 +3,7 @@ package com.mrtgames.core.save;
 import com.mrtgames.core.main.GameMode;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.entities.Player;
+import com.mrtgames.core.entities.ShipProgress;
 import java.awt.image.BufferedImage;
 import com.mrtgames.core.entities.Enemy;
 import com.mrtgames.core.spawning.CreateNewEnemies;
@@ -53,6 +54,7 @@ public final class ProgressSaveCheck {
             profile = new ProgressSave(file);
             check(profile.bestScore() == 210 && profile.checkpoint() == null, "Повреждённая волна");
             checkEndlessWaves(file);
+            checkShip(file);
             System.out.println("ProgressSave checks passed");
         } finally {
             Files.deleteIfExists(legacy);
@@ -60,6 +62,54 @@ public final class ProgressSaveCheck {
             Files.deleteIfExists(file);
             Files.delete(dir);
         }
+    }
+
+    private static void checkShip(Path file) throws IOException {
+        Files.writeString(file, "4|420\n6|9|40|10|0|0|3|NORMAL|-1|0|MOUSE|0|0|0|121|0");
+        var old = new ProgressSave(file).checkpoint();
+        check(old.ship().hp() == 250 && old.ship().maxHp(GameMode.NORMAL) >= 250, "Старые бонусные жизни");
+        var player = new Player();
+        var ship = player.progress();
+        for (GameMode mode : GameMode.values()) {
+            player.resetForNewRun(mode);
+            int start = ship.hp();
+            check(ship.level() == 1 && ship.xp() == 0 && ship.notice() == null && !ship.single(), "Сброс");
+            for (int i = 0; i < mode.getStartingArmor(); i++) player.takeDamage();
+            check(ship.hp() == start && player.getArmor() == 0, "Броня до корпуса");
+            player.takeDamage();
+            check(ship.hp() == start - 25, "Урон корпусу");
+            ship.earn(53, 121);
+            check(ship.level() == 3 && ship.xp() == 3 && ship.notice() != null, "Два уровня за победу");
+            ship.toggleFire();
+            check(ship.single() == mode.hasLimitedAmmo(), "Одиночный огонь");
+            var point = new Checkpoint(11, 90, player.getLives(), 0, 0, 3, mode,
+                    player.getAmmo(), 0, true, null, 121, ship.snapshot());
+            new ProgressSave(file).save(point);
+            var restored = new ProgressSave(file).checkpoint();
+            check(point.equals(restored), "Загрузка всех систем");
+            var copy = new ShipProgress();
+            copy.restore(mode, restored.ship());
+            ship.earn(1000, 121);
+            copy.earn(1000, restored.runSeed());
+            check(ship.snapshot().equals(copy.snapshot()), "Повторяемость улучшений после загрузки");
+            ship.earn(Integer.MAX_VALUE, 121);
+            for (var system : ShipProgress.SYSTEMS) check(ship.rank(system) == system.limit, "Предел " + system);
+            check(ship.level() == ShipProgress.MAX_LEVEL && ship.xp() == 0, "Максимальный уровень");
+            check(ship.hp() == start - 25 && player.getArmor() == 0, "Рост вместимости без лечения");
+            for (int i = 0; i < 20; i++) player.gainLife();
+            check(ship.hp() == ship.maxHp() && player.gainArmor(50) == ship.maxArmor(), "Лимиты ремонта");
+            check(player.damagePercent() == 235, "Мощность");
+            if (mode.hasLimitedAmmo()) {
+                check(player.volleySize() == 1, "Экономия патронов");
+                ship.toggleFire();
+                check(player.volleySize() == 5, "Полный залп");
+                player.restoreFromCheckpoint(ship.snapshot(), 0, 0, 0, 3, mode, 2, 0);
+                check(player.volleySize() == 2, "Осталось два патрона");
+            }
+        }
+        Files.writeString(file, "4|420\n7|9|40|1|0|0|3|NORMAL|-1|0|MOUSE|0|0|0|121|0|0|25|0|99|1|1|1|1|1");
+        var broken = new ProgressSave(file);
+        check(broken.checkpoint() == null && broken.bestScore() == 420, "Некорректный уровень системы");
     }
 
     private static void checkEndlessWaves(Path file) throws IOException {

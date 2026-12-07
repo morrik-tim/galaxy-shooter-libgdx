@@ -31,7 +31,7 @@ public class GamePanel
     public final static int HEIGHT = 600;
     /** Отдельные полосы интерфейса над и под игровым полем. */
     public static final int HUD_TOP_HEIGHT = 72;
-    public static final int HUD_BOTTOM_HEIGHT = 48;
+    public static final int HUD_BOTTOM_HEIGHT = 76;
     public static final int FRAME_HEIGHT = HEIGHT + HUD_TOP_HEIGHT + HUD_BOTTOM_HEIGHT;
     /** Последние координаты указателя и состояния одноразовых команд ввода. */
     public static int mouseX;
@@ -245,7 +245,7 @@ public class GamePanel
         clearRunObjects();
         gameMode = checkpoint.gameMode();
         selectedMode = gameMode;
-        player.restoreFromCheckpoint(checkpoint.lives(), checkpoint.score(), checkpoint.powerLevel(),
+        player.restoreFromCheckpoint(checkpoint.ship(), checkpoint.score(), checkpoint.powerLevel(),
                 checkpoint.power(), checkpoint.speed(), checkpoint.gameMode(), checkpoint.ammo(),
                 checkpoint.armor());
         activeSimulation.resumeAtWave(checkpoint.waveNumber(), checkpoint.rival(), checkpoint.runSeed());
@@ -258,13 +258,13 @@ public class GamePanel
     public static void saveProgress() {
         if (player == null || activeSimulation == null) return;
         int wave = activeSimulation.getWaveNumber();
-        if (wave < 1) {
+        if (wave < 1 || player.isDead()) {
             clearSavedProgress();
             return;
         }
         ProgressSave.Checkpoint checkpoint = new ProgressSave.Checkpoint(wave, player.getScore(), player.getLives(),
                 player.getPowerLevel(), player.getPower(), player.getSpeed(), gameMode,
-                player.getAmmo(), player.getArmor(), mouseAim, activeSimulation.rival(), activeSimulation.runSeed());
+                player.getAmmo(), player.getArmor(), mouseAim, activeSimulation.rival(), activeSimulation.runSeed(), player.progress().snapshot());
         profile.save(checkpoint);
     }
 

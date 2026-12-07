@@ -2,8 +2,8 @@ package com.mrtgames.core.main;
 
 /** Сложность забега, схема управления и ограничения на боезапас и броню. */
 public enum GameMode {
-    EASY("EASY", 4, 0.8, -1, 0, 0, 0, 0),
-    NORMAL("NORMAL", 3, 1.0, -1, 0, 0, 0, 0),
+    EASY("EASY", 4, 0.8, -1, 2, 0, 0, 3),
+    NORMAL("NORMAL", 3, 1.0, -1, 1, 0, 0, 2),
     HARDCORE("HARDCORE", 2, 1.08, 160, 1, 240, 40, 3);
 
     private final String displayName;

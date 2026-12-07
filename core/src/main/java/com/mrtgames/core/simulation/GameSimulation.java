@@ -6,7 +6,6 @@ import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.Enemy;
-import com.mrtgames.core.entities.Player;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.spawning.Rival;
@@ -208,7 +207,7 @@ public final class GameSimulation {
                 double radii = br + er;
                 double distanceSquared = dx2 * dx2 + dy2 * dy2;
                 if (!(distanceSquared < radii * radii)) continue;
-                e.hit();
+                e.hit(GamePanel.player.damagePercent());
                 b.consume();
                 GamePanel.a_hit.sound();
                 continue block2;
@@ -248,6 +247,7 @@ public final class GameSimulation {
             }
             this.tryDropPowerUp(e);
             GamePanel.player.addScore(e.reward());
+            GamePanel.player.progress().earn(e.experience(), runSeed);
             GamePanel.a_dead.sound();
             e.explode();
             GamePanel.explosions.add(new Explosion(e.getX(), e.getY(), e.getR(), e.getR() + 30));
@@ -301,7 +301,7 @@ public final class GameSimulation {
             int type = p.getType();
             if (type == 1) {
                 GamePanel.player.gainLife();
-                showPickupFeedback(p, "EXTRA LIFE");
+                showPickupFeedback(p, "HULL REPAIR");
                 GamePanel.a_pickup.sound();
             }
             if (type == 2) {
@@ -361,7 +361,7 @@ public final class GameSimulation {
             p.markCollected();
         }
         GamePanel.powerUps.removeIf(REMOVED_POWER_UP);
-        // Даём игроку подобрать жизнь в тот же шаг, в котором он получил смертельный удар.
+        // После разрушения корпуса ремонт уже не может вернуть корабль в бой.
         if (GamePanel.player.isDead()) {
             GamePanel.clearSavedProgress();
             GamePanel.a_dead.sound();
@@ -413,8 +413,8 @@ public final class GameSimulation {
         }
         if (random.nextDouble() >= ENEMY_POWER_UP_DROP_CHANCE) return;
 
-        boolean canDropLife = GamePanel.player.getLives() < 10;
-        boolean canDropPower = GamePanel.player.getPowerLevel() < Player.MAX_POWER_LEVEL
+        boolean canDropLife = GamePanel.player.progress().hp() < GamePanel.player.progress().maxHp();
+        boolean canDropPower = !GamePanel.player.isPowerMaxed()
                 && GamePanel.player.getPower() < GamePanel.player.getRequiredPower();
         boolean canDropDoubleDamage = defeatedEnemy.canDropDoubleDamage();
         boolean canDropTripleDamage = defeatedEnemy.canDropTripleDamage();
@@ -422,8 +422,7 @@ public final class GameSimulation {
         boolean canDropAmmo = GamePanel.isHardcoreRun()
                 && GamePanel.player.getAmmo() < GamePanel.getGameMode().getMaxAmmo();
         int ammoWeight = canDropAmmo ? getAmmoDropWeight() : 0;
-        boolean canDropArmor = GamePanel.isHardcoreRun()
-                && GamePanel.player.getArmor() < GamePanel.getGameMode().getMaxArmor();
+        boolean canDropArmor = GamePanel.player.getArmor() < GamePanel.player.progress().maxArmor();
 
         // Суммируем только доступные категории, чтобы выбранный интервал всегда соответствовал бонусу.
         int totalWeight = (canDropLife ? EXTRA_LIFE_WEIGHT : 0)

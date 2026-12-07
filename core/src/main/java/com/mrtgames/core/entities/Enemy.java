@@ -37,7 +37,7 @@ public class Enemy {
     private static final Color[] MARKS = {UiTheme.TEXT, UiTheme.CYAN, new Color(0x619aff),
             new Color(0xce87ff), UiTheme.GOLD};
     private final double speed;
-    private int health;
+    private int health; // В сотых долях, чтобы дробный урон не терялся.
     private final int type;
     private final int rank;
     /** Флаги анимации, смерти, временного замедления и усиленного урона. */
@@ -89,7 +89,7 @@ public class Enemy {
         double growth = (wave - 1.0) / (wave + 39.0);
         maxHealth = (int) Math.round((r - 6) * (1 + 0.50 * growth) * spec.rarity().health)
                 + rivalLevel * 3 + tier * 8;
-        health = maxHealth;
+        health = maxHealth * 100;
         armor = has(Mod.ARMOR) ? 2 + rivalLevel : 0;
         shields = has(Mod.SHIELD) ? 2 : 0;
         speed = Math.max(0.72, 3.55 - 0.075 * r) * GamePanel.getGameMode().getEnemySpeedMultiplier()
@@ -145,12 +145,20 @@ public class Enemy {
     }
 
     /** Наносит 3 урона при двойном усилении, 6 при тройном, иначе 1; запускает вспышку попадания. */
-    public void hit() {
+    public void hit() { hit(100); }
+
+    private void repair() { health = Math.min(maxHealth * 100, health + 100); }
+
+    public int experience() {
+        return 2 * rank + 2 * spec.rarity().ordinal() + 15 * spec.boss().ordinal() + 5 * rivalLevel;
+    }
+
+    public void hit(int damagePercent) {
         int damage = this.tripleDamage ? 6 : this.doubDamage ? 3 : 1;
         if (shields > 0) shields--;
         else if (protection > 0) protection = 0;
         else if (armor > 0) armor--;
-        else health -= damage;
+        else health -= damage * damagePercent;
         if (this.health <= 0) {
             this.dead = true;
         }
@@ -183,7 +191,7 @@ public class Enemy {
             if (other == this || other.dead || !other.ready) continue;
             double vx = x - other.x, vy = y - other.y;
             if (vx * vx + vy * vy > 105 * 105) continue;
-            if (spec.role() == Role.SUPPORT && other.health < other.maxHealth) other.health++;
+            if (spec.role() == Role.SUPPORT && other.health < other.maxHealth * 100) other.repair();
             if (spec.role() == Role.GUARDIAN) other.protection = 90;
             if (has(Mod.AURA)) other.boosted = 90;
         }
@@ -196,7 +204,7 @@ public class Enemy {
         if (protection > 0) protection--;
         cloaked = spec.role() == Role.PHANTOM && ticks % 210 >= 130;
         if (ticks % 180 == 0) {
-            if (has(Mod.REGEN) && health < maxHealth) health++;
+            if (has(Mod.REGEN) && health < maxHealth * 100) repair();
             if (spec.role() == Role.SUPPORT || spec.role() == Role.GUARDIAN || has(Mod.AURA)) support();
             if (spec.role() == Role.CARRIER && drones < (spec.boss() == Boss.FLAGSHIP ? 12 : 4)) {
                 launchDrone(rng.nextDouble() * Math.PI * 2);
@@ -222,7 +230,7 @@ public class Enemy {
         int px = GamePanel.player.getX(), py = GamePanel.player.getY();
         double movement = slow ? (has(Mod.RESIST) ? 0.7 : 0.3) : 1;
         if (has(Mod.HASTE) || boosted > 0) movement *= 1.15;
-        if (spec.role() == Role.BERSERKER) movement *= 1 + 0.65 * (1 - health / (double)maxHealth);
+        if (spec.role() == Role.BERSERKER) movement *= 1 + 0.65 * (1 - health / (100.0 * maxHealth));
         if (ready) {
             if (style == Style.HUNTER && maneuverTick % 60 == 0) {
                 double target = Math.atan2(py - y, px - x);
@@ -331,7 +339,7 @@ public class Enemy {
         for (int i = 0; i < marks; i++) g.fillOval(5*i - (marks-1)*5/2 - 2, r+2, 4, 4);
         if (spec.boss() != Boss.NONE || rivalLevel > 0) {
             g.setColor(UiTheme.GOLD);
-            g.fillRect(-r, -r-7, (int)Math.ceil(2.0*r*health/maxHealth), 3);
+            g.fillRect(-r, -r-7, (int)Math.ceil(2.0*r*health/(100.0*maxHealth)), 3);
         }
         g.setTransform(transform);
         g.setStroke(oldStroke);

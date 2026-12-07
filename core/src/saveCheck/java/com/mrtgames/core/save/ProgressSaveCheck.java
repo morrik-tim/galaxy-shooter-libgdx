@@ -142,11 +142,22 @@ public final class ProgressSaveCheck {
         check(roles.size() == 12 && rarities.size() == 5 && traits.size() == 8, "Полнота генерации");
         Files.writeString(file, "4|120\n4|22|80|2|3|1|5|HARDCORE|70|2|MOUSE|3|2|1");
         check(new ProgressSave(file).checkpoint().rival().level() == 1, "Старый профиль соперника");
+        check(new ProgressSave(file).checkpoint().rival().name().equals("NOVA-2"), "Позывной без ключа");
+        var names = new java.util.HashSet<String>();
+        for (int key = 1; key <= 1000; key++) {
+            String name = new Rival(3, 2, 1, key).name();
+            check(name.matches("[A-Z]{3,6}-[0-9]{2}"), "Формат позывного");
+            names.add(name);
+        }
+        check(names.size() >= 980, "Разнообразие позывных одного типа");
         Rival rival = new Rival(3, 2, 1, 81542L);
+        String callsign = rival.name();
         var late = new Checkpoint(10000, 4000, 2, 3, 1, 5, GameMode.HARDCORE, 70, 2, true, rival, seed);
         new ProgressSave(file).save(late);
         check(late.equals(new ProgressSave(file).checkpoint()), "Возвращение соперника после загрузки");
+        check(callsign.equals(new ProgressSave(file).checkpoint().rival().name()), "Позывной после загрузки");
         for (int level = 1; level <= Rival.MAX_LEVEL; level++) {
+            check(callsign.equals(rival.name()), "Позывной при повторной встрече");
             enemies.clear();
             CreateNewEnemies.spawn(enemies, 21 + level, rival, seed);
             Enemy captain = enemies.get(0);

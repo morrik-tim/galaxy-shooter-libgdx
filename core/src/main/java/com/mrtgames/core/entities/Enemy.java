@@ -21,6 +21,8 @@ public class Enemy {
     private double dy;
     private final ShipSpec spec;
     private final Random rng;
+    private final BossEncounter boss;
+    public BossEncounter boss() { return boss; }
     private final int maxHealth;
     private int shields;
     private int armor;
@@ -103,6 +105,7 @@ public class Enemy {
         maxHealth = (int) Math.round((1 + .5 * (mark - 1)) * (r - 6) * (1 + 0.50 * growth) * spec.rarity().health)
                 + rivalLevel * 3 + tier * 8;
         health = maxHealth * 100;
+        boss = spec.boss() == Boss.NONE ? null : new BossEncounter(spec, maxHealth);
         armor = has(Mod.ARMOR) ? 2 + rivalLevel : 0;
         shields = has(Mod.SHIELD) ? 2 : 0;
         speed = Math.max(0.72, 3.55 - 0.075 * r) * GamePanel.getGameMode().getEnemySpeedMultiplier()
@@ -166,12 +169,26 @@ public class Enemy {
         return 2 * rank + 2 * spec.rarity().ordinal() + 15 * spec.boss().ordinal() + 5 * rivalLevel;
     }
 
-    public void hit(int damagePercent) {
+    public BossEncounter.Part contact(double px, double py, double radius) {
+        if (dead) return BossEncounter.Part.MISS;
+        if (boss != null) return boss.contact((px - x) / r, (py - y) / r, radius / r);
+        double vx = px - x, vy = py - y;
+        return vx * vx + vy * vy < (r + radius) * (r + radius)
+                ? BossEncounter.Part.CORE : BossEncounter.Part.MISS;
+    }
+
+    public void hit(int damagePercent) { hit(damagePercent, BossEncounter.Part.CORE); }
+
+    public void hit(int damagePercent, BossEncounter.Part part) {
+        if (dead || part == BossEncounter.Part.MISS) return;
         int damage = this.tripleDamage ? 6 : this.doubDamage ? 3 : 1;
         if (shields > 0) shields--;
         else if (protection > 0) protection = 0;
         else if (armor > 0) armor--;
-        else health -= damage * damagePercent;
+        else {
+            health -= damage * damagePercent;
+            if (boss != null) boss.damage(part, damage * damagePercent);
+        }
         if (this.health <= 0) {
             this.dead = true;
         }
@@ -205,7 +222,7 @@ public class Enemy {
             double vx = x - other.x, vy = y - other.y;
             if (vx * vx + vy * vy > 105 * 105) continue;
             if (spec.role() == Role.SUPPORT && other.health < other.maxHealth * 100) other.repair();
-            if (spec.role() == Role.GUARDIAN) other.protection = 90;
+            if (spec.role() == Role.GUARDIAN && (boss == null || boss.signatureEnabled())) other.protection = 90;
             if (has(Mod.AURA)) other.boosted = 90;
         }
     }
@@ -219,7 +236,7 @@ public class Enemy {
         if (ticks % 180 == 0) {
             if (has(Mod.REGEN) && health < maxHealth * 100) repair();
             if (spec.role() == Role.SUPPORT || spec.role() == Role.GUARDIAN || has(Mod.AURA)) support();
-            if (spec.role() == Role.CARRIER && drones < (spec.boss() == Boss.FLAGSHIP ? 12 : 4)) {
+            if (spec.role() == Role.CARRIER && spec.boss() != Boss.FLAGSHIP && drones < 4) {
                 launchDrone(rng.nextDouble() * Math.PI * 2);
                 drones++;
             }
@@ -237,6 +254,31 @@ public class Enemy {
         }
     }
 
+    private double bossStep(int px, int py) {
+        boolean trigger = boss.tick(health / (100.0 * maxHealth), Math.atan2(py - y, px - x));
+        if (trigger) {
+            switch (boss.move()) {
+                case RUSH -> steer(boss.angle());
+                case NOVA -> {
+                    if (Math.hypot(px - x, py - y) <= BossEncounter.NOVA_RADIUS && GamePanel.player.isVulnerable())
+                        GamePanel.player.takeDamage();
+                }
+                case HANGAR -> {
+                    for (int i = 0; i < 3 && drones < 12 && GamePanel.enemies.size() < 24; i++) {
+                        launchDrone(boss.angle() + i * Math.PI * 2 / 3);
+                        drones++;
+                    }
+                }
+                case BARRIER -> shields = Math.max(shields, 3);
+                case OVERDRIVE -> steer(boss.angle());
+                case GRAVITY -> { /* Тяга действует каждый такт активной фазы. */ }
+            }
+        }
+        if (boss.active() && boss.move() == BossEncounter.Move.GRAVITY)
+            GamePanel.player.pullTowards(x, y, BossEncounter.GRAVITY_RADIUS);
+        return boss.movement();
+    }
+
     public void update() {
         if (dead) return;
         if (ready) abilities();
@@ -244,7 +286,9 @@ public class Enemy {
         double movement = slow ? (has(Mod.RESIST) ? 0.7 : 0.3) : 1;
         if (has(Mod.HASTE) || boosted > 0) movement *= 1.15;
         if (spec.role() == Role.BERSERKER) movement *= 1 + 0.65 * (1 - health / (100.0 * maxHealth));
-        if (ready) {
+        if (ready && boss != null) {
+            movement *= bossStep(px, py);
+        } else if (ready) {
             if (style == Style.HUNTER && maneuverTick % 60 == 0) {
                 double target = Math.atan2(py - y, px - x);
                 double angle = Math.atan2(dy, dx);
@@ -295,6 +339,11 @@ public class Enemy {
     }
 
     public void draw(Graphics2D g) {
+        if (boss != null) {
+            BossArt.draw(g, spec.boss(), boss, x, y, r, health / (maxHealth * 100.0), hit,
+                    shields > 0 || protection > 0, rivalLevel);
+            return;
+        }
         var transform = g.getTransform();
         var oldColor = g.getColor();
         var oldStroke = g.getStroke();
@@ -350,7 +399,7 @@ public class Enemy {
         int marks = spec.rarity().ordinal();
         g.setColor(MARKS[marks]);
         for (int i = 0; i < marks; i++) g.fillOval(5*i - (marks-1)*5/2 - 2, r+2, 4, 4);
-        if (spec.boss() != Boss.NONE || rivalLevel > 0) {
+        if (rivalLevel > 0) {
             g.setColor(UiTheme.GOLD);
             g.fillRect(-r, -r-7, (int)Math.ceil(2.0*r*health/(100.0*maxHealth)), 3);
         }

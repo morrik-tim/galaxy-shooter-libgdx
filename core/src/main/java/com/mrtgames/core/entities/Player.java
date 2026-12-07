@@ -422,6 +422,14 @@ public class Player {
         }
     }
 
+    /** Поле притяжения сдвигает корабль плавно, оставляя возможность выйти из зоны. */
+    void pullTowards(double cx, double cy, double radius) {
+        double distance = Math.hypot(cx - x, cy - y);
+        if (distance < 1 || distance > radius) return;
+        x += (cx - x) * .8 / distance;
+        y += (cy - y) * .8 / distance;
+    }
+
     /** Перемещает корабль по накопленной скорости и останавливает его у границы поля. */
     private void updatePosition() {
         this.x += this.velocityX * FIXED_STEP_SECONDS;

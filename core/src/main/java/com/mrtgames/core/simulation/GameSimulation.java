@@ -6,6 +6,7 @@ import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.Enemy;
+import com.mrtgames.core.entities.BossEncounter;
 import com.mrtgames.core.entities.Evolution;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.spawning.CreateNewEnemies;
@@ -211,15 +212,9 @@ public final class GameSimulation {
             double br = b.getR();
             for (int j = 0; j < GamePanel.enemies.size(); ++j) {
                 Enemy e = GamePanel.enemies.get(j);
-                double ex = e.getX();
-                double ey = e.getY();
-                double er = e.getR();
-                double dx2 = bx - ex;
-                double dy2 = by - ey;
-                double radii = br + er;
-                double distanceSquared = dx2 * dx2 + dy2 * dy2;
-                if (!(distanceSquared < radii * radii)) continue;
-                e.hit(GamePanel.player.damagePercent());
+                var part = e.contact(bx, by, br);
+                if (part == BossEncounter.Part.MISS) continue;
+                e.hit(GamePanel.player.damagePercent(), part);
                 b.consume();
                 GamePanel.a_hit.sound();
                 continue block2;
@@ -257,6 +252,7 @@ public final class GameSimulation {
                 GamePanel.texts.add(new Text(e.getX(), e.getY(), 1800, rival.name() + "  +" + bounty, UiTheme.GOLD));
                 rival = null;
             }
+            if (e.boss() != null) rewardBoss(e);
             this.tryDropPowerUp(e);
             GamePanel.player.addScore(e.reward());
             GamePanel.player.progress().onKill();
@@ -275,14 +271,9 @@ public final class GameSimulation {
                 Enemy e = GamePanel.enemies.get(i);
                 double ex = e.getX();
                 double ey = e.getY();
-                double er = e.getR();
-                dx = (double)px - ex;
-                dy = (double)py - ey;
-                double radii = (double) pr + er;
-                double distanceSquared = dx * dx + dy * dy;
-                if (!(distanceSquared < radii * radii)) continue;
-                // При столкновении оба участника получают урон; броня и защита игрока работают как обычно.
-                e.hit();
+                var part = e.contact(px, py, pr);
+                if (part == BossEncounter.Part.MISS) continue;
+                e.hit(100, part);
                 boolean brokePlate = GamePanel.player.getArmor() > 0;
                 GamePanel.player.takeDamage();
                 Rival promoted = e.retreatAfterHit(rival, brokePlate);
@@ -416,6 +407,22 @@ public final class GameSimulation {
         GamePanel.pickupEffects.add(new PickupEffect(powerUp.getX(), powerUp.getY(), powerUp.getColor()));
         GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(),
                 1_700L, message, powerUp.getColor()));
+    }
+
+    /** Гарантированная награда начисляется при удалении босса, отдельно от случайной добычи. */
+    private void rewardBoss(Enemy enemy) {
+        var player = GamePanel.player;
+        int tier = enemy.spec().boss().ordinal();
+        int bonus = tier * 30;
+        int before = player.progress().hp();
+        for (int i = 0; i < tier; i++) player.gainLife();
+        int repaired = player.progress().hp() - before;
+        int plates = player.gainArmor(tier - 1);
+        int ammo = player.gainAmmo(20 * tier);
+        player.progress().earn(bonus, runSeed);
+        String text = "BOSS +" + bonus + " XP" + (repaired > 0 ? "  +" + repaired + " HP" : "")
+                + (plates > 0 ? "  +" + plates + " ARM" : "") + (ammo > 0 ? "  +" + ammo + " AMMO" : "");
+        GamePanel.texts.add(new Text(GamePanel.WIDTH / 2, 100, 2200, text, UiTheme.GOLD));
     }
 
     /** С вероятностью 22% выбирает бонус по весам, исключая уже достигнутые пределы игрока. */

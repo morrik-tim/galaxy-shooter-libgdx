@@ -7,6 +7,7 @@ import com.mrtgames.core.entities.ShipProgress;
 import com.mrtgames.core.entities.Evolution;
 import java.awt.image.BufferedImage;
 import com.mrtgames.core.entities.Enemy;
+import com.mrtgames.core.entities.BossEncounter;
 import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.spawning.Rival;
 import com.mrtgames.core.spawning.ShipSpec.*;
@@ -236,6 +237,53 @@ public final class ProgressSaveCheck {
         }
         check(rival == null, "Предел отступлений");
         checkCombat(seed);
+        checkBosses(seed);
+    }
+
+    /** Проверяем реальное появление на поле, время предупреждения, переходы и отключение секций. */
+    private static void checkBosses(long seed) {
+        for (int wave : new int[]{10, 25, 100}) {
+            var plans = new java.util.HashSet<java.util.List<BossEncounter.Phase>>();
+            for (int i = 0; i < 12; i++) {
+                var spec = CreateNewEnemies.plan(wave, null, seed + i).get(0);
+                var enemy = new Enemy(spec, wave);
+                var fight = enemy.boss();
+                plans.add(fight.phases());
+                check(fight.phases().equals(new Enemy(spec, wave).boss().phases()), "Повторяемость фаз");
+                check(fight.phases().size() == spec.boss().ordinal() + 1, "Число фаз");
+                GamePanel.player = new Player();
+                GamePanel.enemies.clear();
+                GamePanel.enemies.add(enemy);
+                for (int t = 0; t < 800 && fight.clock() == 0; t++) enemy.update();
+                check(fight.warning(), "Вход в бой");
+                for (int phase = 0; phase < fight.phases().size(); phase++) {
+                    check(fight.phase() == phase && fight.clock() == 1, "Начало фазы");
+                    for (int tick = 0; tick < BossEncounter.WARNING; tick++) {
+                        check(fight.warning() && !fight.active(), "Время на реакцию");
+                        enemy.update();
+                    }
+                    check(fight.active() && !fight.warning(), "Приём после предупреждения");
+                    if (phase == 0 && wave == 100) check(GamePanel.enemies.size() == 4, "Группа дронов");
+                    for (int hit = 0; hit < 500 && !enemy.isDead() && fight.phase() == phase; hit++) {
+                        enemy.hit();
+                        enemy.update();
+                    }
+                }
+                check(enemy.isDead(), "Победа через центральный корпус");
+                enemy = new Enemy(spec, wave);
+                fight = enemy.boss();
+                for (int side : new int[]{-1, 1}) {
+                    double x = enemy.getX() + side * .7 * enemy.getR();
+                    var part = enemy.contact(x, enemy.getY(), 2);
+                    check(part == (side < 0 ? BossEncounter.Part.ENGINE : BossEncounter.Part.REACTOR), "Борт");
+                    for (int n = 0; n < 500 && enemy.contact(x, enemy.getY(), 2) == part; n++) enemy.hit(100, part);
+                    check(!enemy.isDead() && enemy.contact(x, enemy.getY(), 2) == BossEncounter.Part.MISS,
+                            "Разрушенный модуль больше не участвует в столкновении");
+                }
+                check(!fight.signatureEnabled() && fight.engine() == 0, "Обе секции отключены");
+            }
+            check(plans.size() > 1, "Разные забеги дают разные фазы");
+        }
     }
 
     /** Прогоняем поведение и отрисовку без окна и аудиоустройства. */

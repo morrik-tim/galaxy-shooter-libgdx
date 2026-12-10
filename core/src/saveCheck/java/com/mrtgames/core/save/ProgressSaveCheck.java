@@ -64,6 +64,7 @@ public final class ProgressSaveCheck {
             checkPerks(file);
             checkFaults();
             checkGunJam();
+            checkHullLinksAndBreach(file);
             System.out.println("ProgressSave checks passed");
         } finally {
             Files.deleteIfExists(legacy);
@@ -114,6 +115,58 @@ public final class ProgressSaveCheck {
             }
             check(player.getY() > reference.getY(), "Влияние неисправности на движение");
         }
+    }
+
+    private static void checkHullLinksAndBreach(Path file) throws IOException {
+        var player = new Player();
+        var ship = player.progress();
+        for (var hull : Evolution.Hull.values()) {
+            var profile = new ShipProgress.Snapshot(java.util.List.of(1,1,1,1,1,1), 0, 60, false,
+                    java.util.List.of(hull, hull));
+            ship.restore(GameMode.NORMAL, profile);
+            for (var perk : Perk.ALL) {
+                check(ship.effectivePerk(perk) == 0, "Связь требует подбора");
+                while (ship.upgrade(perk)) { }
+                check(ship.effectivePerk(perk) == (hull.affinity() == perk ? 4 : 3), "Предел связи");
+            }
+        }
+        player.resetForNewRun(GameMode.NORMAL);
+        var ram = new com.mrtgames.core.spawning.ShipSpec(Role.BERSERKER, 3, Rarity.COMMON,
+                java.util.Set.of(), Boss.NONE, 0, 15);
+        player.takeImpact(ram, 35);
+        check(ship.scars() == 0 && ship.breachThroughWave() == 0, "Броня защитила обшивку");
+        player.takeImpact(ram, 35);
+        int hp = ship.hp();
+        for (int i = 0; i < 120; i++) player.update();
+        check(ship.hp() == hp - 1 && ship.scars() == 1, "Утечка и след на корпусе");
+        ship.beginWave(36);
+        var point = new Checkpoint(36, 0, player.getLives(), 0, 0, 3, GameMode.NORMAL,
+                -1, 0, false, null, 123, ship.snapshot());
+        new ProgressSave(file).save(point);
+        var loaded = new ProgressSave(file).checkpoint();
+        check(point.equals(loaded), "Повреждения в контрольной точке");
+        player.restoreFromCheckpoint(loaded.ship(), 0, 0, 0, 3, GameMode.NORMAL, -1, 0);
+        ship.beginWave(36);
+        check(ship.breachThroughWave() == 36 && ship.scars() == 1, "Продолжение той же волны");
+        for (int i = 0; i < hp * 120; i++) ship.tick();
+        check(ship.hp() == 1, "Утечка оставляет шанс спастись");
+        ship.beginWave(37);
+        check(ship.breachThroughWave() == 0, "Герметизация после второй волны");
+        ship.breach(38);
+        player.gainLife();
+        check(ship.breachThroughWave() == 0 && ship.scars() == 1, "Ремонт сохраняет боевой шрам");
+        player.setShifting(true);
+        player.takeDamage(ShipFault.from(Role.PHANTOM));
+        player.setShifting(true);
+        check(!player.getShifting(), "ЭМИ отключает текущий и новый рывок");
+        for (int i = 0; i < ShipFault.EMP.duration; i++) player.update();
+        player.setShifting(true);
+        check(player.getShifting(), "Рывок доступен после ЭМИ");
+        player.resetForNewRun(GameMode.NORMAL);
+        check(ship.scars() == 0 && ship.breachThroughWave() == 0, "Целая обшивка в новом забеге");
+        Files.writeString(file, "4|420\n11|9|40|3|0|0|3|NORMAL|-1|1|MOUSE|0|0|0|121|0|0|75|0|1|1|1|1|1|1|0|-|1|2|3|0|5|1");
+        var old = new ProgressSave(file).checkpoint().ship();
+        check(old.breachThroughWave() == 0 && old.scars() == 0 && old.kills() == 5, "Перенос версии 11");
     }
 
     private static void checkGunJam() {

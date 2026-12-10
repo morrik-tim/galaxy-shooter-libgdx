@@ -20,8 +20,8 @@ public class Bullet {
 
     /** Создаёт снаряд в точке выстрела; угол задаётся в градусах. */
     public Bullet(double angle, int x, int y, ShipProgress ship) {
-        bounces = ship.perk(Perk.BOUNCE);
-        int extra = ship.perk(Perk.PIERCE);
+        bounces = ship.effectivePerk(Perk.BOUNCE);
+        int extra = ship.effectivePerk(Perk.PIERCE);
         pierced = extra == 0 ? null : new Enemy[extra];
         this.x = x;
         this.y = y;

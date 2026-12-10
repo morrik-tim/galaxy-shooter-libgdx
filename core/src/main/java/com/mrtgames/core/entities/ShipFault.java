@@ -8,7 +8,8 @@ public enum ShipFault {
     DRIVE(ShipProgress.SystemType.THRUST, 8, "THRUST -30%"),
     MANEUVER(ShipProgress.SystemType.HANDLING, 10, "AGILITY -25%"),
     OVERHEAT(ShipProgress.SystemType.POWER, 6, "OVERHEAT / RATE -40%"),
-    GUN_JAM(ShipProgress.SystemType.VOLLEY, 8, "GUN JAM");
+    GUN_JAM(ShipProgress.SystemType.VOLLEY, 8, "GUN JAM"),
+    EMP(ShipProgress.SystemType.THRUST, 5, "EMP / BOOST OFF");
 
     public final ShipProgress.SystemType system;
     public final int duration;
@@ -23,7 +24,8 @@ public enum ShipFault {
     public static ShipFault from(ShipSpec.Role role) {
         return switch (role) {
             case TANK, GUARDIAN, BERSERKER -> DRIVE;
-            case HUNTER, INTERCEPTOR, PHANTOM -> MANEUVER;
+            case HUNTER, INTERCEPTOR -> MANEUVER;
+            case PHANTOM -> EMP;
             case MIMIC, SUPPORT -> OVERHEAT;
             case SPLITTER, CARRIER -> GUN_JAM;
             default -> null;

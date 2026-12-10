@@ -3,6 +3,7 @@ package com.mrtgames.core.entities;
 import com.mrtgames.core.ui.UiTheme;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.main.GameMode;
+import com.mrtgames.core.spawning.ShipSpec;
 import static com.mrtgames.core.entities.ShipProgress.SystemType.*;
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -14,6 +15,7 @@ import javax.imageio.ImageIO;
 /** Игрок: хранит состояние корабля, управляет движением, стрельбой, прочностью и улучшениями. */
 public class Player {
     /** Размер спрайта на игровом поле; сами PNG-файлы имеют повышенное разрешение. */
+    private static final Color SCAR_COLOR = new Color(0x592f28);
     private static final double SHIP_SCALE = 1.75;
     private static final int SPRITE_WIDTH = 23;
     private static final int SPRITE_HEIGHT = 22;
@@ -163,6 +165,7 @@ public class Player {
 
     public void gainLife() {
         progress.repair();
+        progress.sealBreach();
         clearFault();
     }
 
@@ -177,6 +180,17 @@ public class Player {
 
     /** Во всех режимах сначала расходует пластину брони и сохраняет обычную неуязвимость после удара. */
     public void takeDamage() { takeDamage(null); }
+
+    /** Тяжёлый таран может вскрыть обшивку только при прямом попадании по корпусу. */
+    public void takeImpact(ShipSpec enemy, int wave) {
+        boolean exposed = armor == 0;
+        takeDamage(ShipFault.from(enemy.role()));
+        if (exposed && (enemy.role() == ShipSpec.Role.BERSERKER || enemy.boss() != ShipSpec.Boss.NONE)) {
+            progress.breach(wave);
+        }
+    }
+
+    public boolean needsSystemRepair() { return fault != null || progress.breachThroughWave() > 0; }
 
     public ShipFault fault() { return fault; }
     public int faultTicks() { return faultTicks; }
@@ -197,6 +211,7 @@ public class Player {
         if (isDead()) clearFault();
         else if (incoming != null && fault == null) {
             fault = incoming;
+            if (fault == ShipFault.EMP) shifting = false;
             faultTicks = incoming.duration;
         }
     }
@@ -270,7 +285,7 @@ public class Player {
     }
 
     public void setShifting(boolean b) {
-        this.shifting = b;
+        this.shifting = b && fault != ShipFault.EMP;
     }
 
     public boolean getShifting() {
@@ -511,6 +526,19 @@ public class Player {
         shipGraphics.scale(scale(), scale());
         shipGraphics.rotate(Math.toRadians(this.headingDegrees));
         drawHull(shipGraphics, progress.evolution(), recovering ? imgI : img);
+        // Три фиксированные отметины растут с числом попаданий в корпус.
+        shipGraphics.setColor(SCAR_COLOR);
+        for (int i = 0; i < progress.scars(); i++) {
+            int x = i == 1 ? 5 : -5 + i;
+            int y = i * 4 - 5;
+            shipGraphics.drawLine(x, y, x + 2, y + 3);
+            shipGraphics.drawLine(x + 2, y + 3, x + 1, y + 5);
+        }
+        if (progress.breachThroughWave() > 0) {
+            shipGraphics.setColor(UiTheme.CYAN);
+            int drift = (int) (flamePhase * 2) % 7;
+            shipGraphics.drawLine(-6 - drift, 3 + drift, -9 - drift, 5 + drift);
+        }
         if (fault != null) {
             // Искры привязаны к месту поломки на повёрнутом корпусе.
             int side = fault == ShipFault.DRIVE ? 0 : (faultTicks / 18 % 2 == 0 ? -1 : 1);
@@ -519,6 +547,7 @@ public class Player {
                 case DRIVE -> 10;
                 case MANEUVER -> 8;
                 case OVERHEAT, GUN_JAM -> -5;
+                case EMP -> 0;
             };
             for (int i = 0; i < 3; i++) {
                 int age = (fault.duration - faultTicks + 5 * i) % 15;

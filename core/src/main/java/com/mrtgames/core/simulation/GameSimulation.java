@@ -6,7 +6,6 @@ import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.Enemy;
-import com.mrtgames.core.entities.ShipFault;
 import com.mrtgames.core.entities.Perk;
 import com.mrtgames.core.entities.BossEncounter;
 import com.mrtgames.core.entities.Evolution;
@@ -103,6 +102,7 @@ public final class GameSimulation {
         int excess = GamePanel.powerUps.size() - CARRIED_PICKUPS;
         if (excess > 0) GamePanel.powerUps.subList(0, excess).clear();
         GamePanel.player.clearFault();
+        GamePanel.player.progress().beginWave(number);
         waveNumber = number;
         waveStart = false;
         waveStartTimer = System.nanoTime();
@@ -279,7 +279,7 @@ public final class GameSimulation {
                 if (part == BossEncounter.Part.MISS) continue;
                 e.hit(100, part);
                 boolean brokePlate = GamePanel.player.getArmor() > 0;
-                GamePanel.player.takeDamage(ShipFault.from(e.spec().role()));
+                GamePanel.player.takeImpact(e.spec(), waveNumber);
                 Rival promoted = e.retreatAfterHit(rival, brokePlate);
                 if (promoted != null) {
                     // Отступление не считается победой: нет очков, распада и добычи.
@@ -309,7 +309,7 @@ public final class GameSimulation {
             if (!(distanceSquared < radii * radii)) continue;
             int type = p.getType();
             if (type == 1) {
-                boolean damaged = GamePanel.player.fault() != null;
+                boolean damaged = GamePanel.player.needsSystemRepair();
                 GamePanel.player.gainLife();
                 showPickupFeedback(p, damaged ? "SYSTEMS REPAIRED" : "HULL REPAIR");
                 GamePanel.a_pickup.sound();
@@ -445,7 +445,7 @@ public final class GameSimulation {
             GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_SCRAP, x, scrapY));
         }
         // Волна задевает только что отделившиеся фрагменты. Их гибель обработает следующий такт.
-        int shock = ship.perk(Perk.SHOCK);
+        int shock = ship.effectivePerk(Perk.SHOCK);
         if (shock > 0 && firstFragment < GamePanel.enemies.size()) {
             for (int i = firstFragment; i < GamePanel.enemies.size(); i++) {
                 GamePanel.enemies.get(i).hit(100 * shock);
@@ -481,7 +481,7 @@ public final class GameSimulation {
         }
         if (random.nextDouble() >= ENEMY_POWER_UP_DROP_CHANCE) return;
 
-        boolean canDropLife = GamePanel.player.fault() != null || GamePanel.player.progress().hp() < GamePanel.player.progress().maxHp();
+        boolean canDropLife = GamePanel.player.needsSystemRepair() || GamePanel.player.progress().hp() < GamePanel.player.progress().maxHp();
         boolean canDropPower = !GamePanel.player.isPowerMaxed()
                 && GamePanel.player.getPower() < GamePanel.player.getRequiredPower();
         boolean canDropDoubleDamage = defeatedEnemy.canDropDoubleDamage();

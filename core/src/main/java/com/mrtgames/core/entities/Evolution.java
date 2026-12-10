@@ -17,6 +17,15 @@ public final class Evolution {
         GUARDIAN("ARMOR REGEN", "-15% FIRE RATE", 0x75f3df),
         SINGULARITY("PICKUP MAGNET", "-10% SPEED", 0xda91ff);
 
+        /** Специализация добавляет один эффективный уровень уже открытого бонуса. */
+        public Perk affinity() {
+            return switch (this) {
+                case DESTROYER, VANGUARD -> Perk.PIERCE;
+                case INTERCEPTOR, PHANTOM, OVERDRIVE -> Perk.BOUNCE;
+                case REAPER, GUARDIAN, FORTRESS -> Perk.SALVAGE;
+                case TITAN, SINGULARITY -> Perk.SHOCK;
+            };
+        }
         public final String bonus, penalty;
         public final Color color;
         Hull(String bonus, String penalty, int rgb) {
@@ -29,9 +38,15 @@ public final class Evolution {
     private final List<Hull> history;
     private final int[] counts = new int[Hull.values().length];
 
+    private final EnumSet<Perk> affinities = EnumSet.noneOf(Perk.class);
+    public boolean supports(Perk perk) { return affinities.contains(perk); }
+
     public Evolution(List<Hull> hulls) {
         history = List.copyOf(hulls);
-        for (Hull hull : history) counts[hull.ordinal()]++;
+        for (Hull hull : history) {
+            counts[hull.ordinal()]++;
+            affinities.add(hull.affinity());
+        }
     }
 
     public List<Hull> history() { return history; }

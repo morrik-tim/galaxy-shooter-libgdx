@@ -184,7 +184,9 @@ public final class GameRenderer {
         int percent = (int) Math.ceil(100.0 * ship.hp() / ship.maxHp());
         drawHudPanel(g, 74, 36, 138, 66);
         drawHudPanel(g, 326, 36, 138, 66);
-        UiTheme.drawCenteredText(g, "HULL  " + percent + "%", 74, 21, UiTheme.LABEL_FONT, LIFE_COLOR);
+        boolean leaking = ship.breachThroughWave() > 0;
+        String hullLabel = leaking ? "LEAK  " + percent + "%" : "HULL  " + percent + "%";
+        UiTheme.drawCenteredText(g, hullLabel, 74, 21, UiTheme.LABEL_FONT, leaking ? UiTheme.DANGER : LIFE_COLOR);
         UiTheme.drawProgressBar(g, 17, 28, 114, 7, ship.hp() / (double) ship.maxHp(), LIFE_COLOR);
         UiTheme.drawCenteredText(g, "ARMOR  " + player.getArmor() + " / " + ship.maxArmor(),
                 74, 55, UiTheme.LABEL_FONT, UiTheme.GOLD);
@@ -226,7 +228,7 @@ public final class GameRenderer {
         int perkX = 178 - (active - 1) * 43;
         for (var perk : Perk.ALL) {
             if (ship.perk(perk) == 0) continue;
-            UiTheme.drawCenteredText(g, perk.name() + " " + ship.perk(perk), perkX, bottomCenterY + 12,
+            UiTheme.drawCenteredText(g, perk.name() + " " + ship.perk(perk) + (ship.effectivePerk(perk) > ship.perk(perk) ? "+1" : ""), perkX, bottomCenterY + 12,
                     UiTheme.LABEL_FONT, perk.color);
             perkX += 86;
         }

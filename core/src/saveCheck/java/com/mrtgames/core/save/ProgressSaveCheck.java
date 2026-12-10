@@ -187,6 +187,8 @@ public final class ProgressSaveCheck {
                 check(ship.level() == 35 * mark + 1 && ship.xp() == 7, "Перенос опыта");
                 check(ship.maxHp() == hp && ship.maxArmor() == armor, "Совпадение с предпросмотром");
                 check(ship.evolution().size() <= 1.25 && player.volleySize() == 5, "Ограничения размера и залпа");
+                ship.onKill(true);
+                ship.onKill(false);
                 var cp = new Checkpoint(mark, 1, player.getLives(), 0, 0, 3, mode,
                         player.getAmmo(), player.getArmor(), false, null, seed, ship.snapshot());
                 new ProgressSave(file).save(cp);
@@ -196,7 +198,7 @@ public final class ProgressSaveCheck {
                 check(ship.evolution().choices(seed).equals(next.choices(seed)), "Повторяемость вариантов");
             }
             player.resetForNewRun(mode);
-            check(ship.evolution().mark() == 1 && ship.level() == 1, "Сброс поколений");
+            check(ship.evolution().mark() == 1 && ship.level() == 1 && ship.kills() == 0 && ship.bosses() == 0, "Сброс поколений и статистики");
         }
         check(seen.size() == Evolution.Hull.values().length, "Доступны все модификации");
         var player = new Player();
@@ -204,7 +206,8 @@ public final class ProgressSaveCheck {
         var saved = new ShipProgress.Snapshot(java.util.List.of(1, 1, 1, 1, 1, 1), 0, 50, false,
                 java.util.List.of(Evolution.Hull.GUARDIAN, Evolution.Hull.REAPER, Evolution.Hull.SINGULARITY));
         player.restoreFromCheckpoint(saved, 0, 0, 0, 3, GameMode.NORMAL, -1, 0);
-        ship.onKill();
+        ship.onKill(true);
+        check(ship.bosses() == 1 && ship.kills() == 1, "Учёт уничтоженного босса");
         check(ship.hp() == 51, "Ремонт за победу");
         for (int i = 0; i < 1200; i++) player.update();
         check(player.getArmor() == 1, "Восстановление пластины");

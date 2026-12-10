@@ -1,7 +1,6 @@
 package com.mrtgames.core.screens;
 
 import com.badlogic.gdx.Gdx;
-import com.mrtgames.core.main.GameVersion;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
 import java.awt.Graphics2D;
@@ -19,6 +18,7 @@ public class GameOver {
 
     /** Обрабатывает перезапуск, возврат в меню или выход после завершения забега. */
     public void update() {
+        if (GamePanel.shipReport.openIfClicked(494)) return;
         int centerX = GamePanel.WIDTH / 2;
         restartHovered = GamePanel.enter || GamePanel.res
                 || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, RESTART_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
@@ -42,18 +42,21 @@ public class GameOver {
     public void draw(Graphics2D g) {
         int centerX = GamePanel.WIDTH / 2;
         int centerY = GamePanel.HEIGHT / 2;
-        UiTheme.drawPanel(g, centerX, centerY, 340, 420);
+        UiTheme.drawPanel(g, centerX, centerY, 340, 460);
         UiTheme.drawTitle(g, "GAME OVER", centerX, 145, UiTheme.DANGER);
         UiTheme.drawStatCard(g, "FINAL SCORE", Integer.toString(GamePanel.player.getScore()),
                 centerX, 204, 220, 66, UiTheme.DANGER);
         UiTheme.drawCenteredText(g, "BEST SCORE  " + GamePanel.getBestScore(), centerX, 263,
                 UiTheme.BODY_FONT, UiTheme.GOLD);
+        UiTheme.drawCenteredText(g, "WAVE " + GamePanel.getWaveNumber() + "   ·   LV " + GamePanel.player.progress().level()
+                + "   ·   " + GamePanel.player.progress().evolution().label() + "   ·   BOSSES " + GamePanel.player.progress().bosses(),
+                centerX, 282, UiTheme.LABEL_FONT, UiTheme.CYAN);
         UiTheme.drawButton(g, "TRY AGAIN", centerX, RESTART_Y, BUTTON_WIDTH, BUTTON_HEIGHT,
                 restartHovered, true);
         UiTheme.drawButton(g, "MAIN MENU", centerX, MENU_Y, BUTTON_WIDTH, BUTTON_HEIGHT,
                 mainMenuHovered, false);
         UiTheme.drawButton(g, "EXIT TO DESKTOP", centerX, EXIT_Y, BUTTON_WIDTH, BUTTON_HEIGHT,
                 exitHovered, false);
-        UiTheme.drawBadge(g, "GALAXY SHOOTER  ·  " + GameVersion.VERSION, centerX, GamePanel.HEIGHT - 74);
+        GamePanel.shipReport.drawOpenButton(g, 494);
     }
 }

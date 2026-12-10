@@ -265,7 +265,9 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         }
         // Нажатие, начавшее очередь, не активирует паузу при перемещении мыши через HUD.
         // В меню учитываем только новый клик, чтобы удержание не переходило между экранами.
-        boolean clickOnly = GamePanel.states == GamePanel.STATES.EVOLUTION
+        boolean clickOnly = GamePanel.states == GamePanel.STATES.MENU
+                || GamePanel.states == GamePanel.STATES.REPORT
+                || GamePanel.states == GamePanel.STATES.EVOLUTION
                 || GamePanel.states == GamePanel.STATES.GAMEOVER
                 || GamePanel.states == GamePanel.STATES.MENUDEF;
         GamePanel.leftMouse = leftDown && !firingWithMouse && (!clickOnly || !leftWasDown);
@@ -295,6 +297,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 }
                 case Keys.ESCAPE -> {
                     if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.states = GamePanel.STATES.MENU;
+                    else if (GamePanel.states == GamePanel.STATES.REPORT) GamePanel.shipReport.close();
                     else if (GamePanel.states == GamePanel.STATES.MENU) GamePanel.states = GamePanel.STATES.PLAY;
                 }
                 case Keys.ENTER -> {
@@ -340,6 +343,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     GamePanel.enter = false;
                     if (GamePanel.states == GamePanel.STATES.MENUDEF) {
                         GamePanel.startFromMenu();
+                    } else if (GamePanel.states == GamePanel.STATES.REPORT) {
+                        GamePanel.shipReport.close();
                     } else if (GamePanel.states != GamePanel.STATES.GAMEOVER) {
                         GamePanel.states = GamePanel.STATES.PLAY;
                     }

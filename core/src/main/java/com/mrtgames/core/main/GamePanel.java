@@ -78,6 +78,7 @@ public class GamePanel
     public static Menu menu;
     public static GameOver gameOver;
     static EvolutionMenu evolutionMenu;
+    public static final com.mrtgames.core.screens.ShipReport shipReport = new com.mrtgames.core.screens.ShipReport();
     public static Audio a_fire;
     public static Audio a_dead;
     public static Audio a_hit;
@@ -197,6 +198,9 @@ public class GamePanel
         } else if (states == STATES.MENU) {
             menu.update();
             menu.draw(this.g);
+            this.startMenuMusic();
+        } else if (states == STATES.REPORT) {
+            shipReport.draw(this.g);
             this.startMenuMusic();
         } else if (states == STATES.EVOLUTION) {
             if (evolutionMenu.draw(this.g)) confirmEvolution();
@@ -436,6 +440,7 @@ public class GamePanel
         /** Активная игровая сессия. */
         PLAY,
         EVOLUTION,
+        REPORT,
         /** Пауза. */
         MENU,
         /** Игрок потерял все жизни. */

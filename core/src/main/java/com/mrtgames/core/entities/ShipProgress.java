@@ -29,7 +29,10 @@ public final class ShipProgress {
     public static final int HIT = 25;
 
     public record Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history,
-                           List<Integer> perks) {
+                           List<Integer> perks, int kills, int bosses) {
+        public Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history, List<Integer> perks) {
+            this(levels, xp, hp, single, history, perks, 0, 0);
+        }
         public Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history) {
             this(levels, xp, hp, single, history, java.util.Collections.nCopies(Perk.ALL.size(), 0));
         }
@@ -37,6 +40,7 @@ public final class ShipProgress {
             this(levels, xp, hp, single, List.of());
         }
         public Snapshot {
+            if (bosses < 0 || kills < bosses) throw new IllegalArgumentException("Некорректная статистика побед");
             history = List.copyOf(history);
             perks = List.copyOf(perks);
             if (perks.size() != Perk.ALL.size() || perks.stream().anyMatch(v -> v < 0 || v > Perk.LIMIT))
@@ -93,6 +97,10 @@ public final class ShipProgress {
     private int level;
     private int xp;
     private int hp;
+    private int kills;
+    private int bosses;
+    public int kills() { return kills; }
+    public int bosses() { return bosses; }
     private boolean single;
     private GameMode mode;
 
@@ -100,6 +108,7 @@ public final class ShipProgress {
 
     public void reset(GameMode mode) {
         this.mode = mode;
+        kills = bosses = 0;
         Arrays.fill(perks, 0);
         evolution = new Evolution(List.of());
         Arrays.fill(levels, 1);
@@ -113,7 +122,7 @@ public final class ShipProgress {
 
     public Snapshot snapshot() {
         return new Snapshot(Arrays.stream(levels).boxed().toList(), xp, hp, single, evolution.history(),
-                Arrays.stream(perks).boxed().toList());
+                Arrays.stream(perks).boxed().toList(), kills, bosses);
     }
 
     public void restore(GameMode mode, Snapshot saved) {
@@ -127,6 +136,8 @@ public final class ShipProgress {
         hp = saved.hp();
         single = saved.single();
         xp = saved.xp();
+        kills = saved.kills();
+        bosses = saved.bosses();
     }
 
     // Старые бонусные жизни сохраняем, поднимая вместимость корпуса при необходимости.
@@ -175,7 +186,9 @@ public final class ShipProgress {
         return (evolution.mark() - 1) * (type.limit - 1) + rank(type) - 1;
     }
 
-    public void onKill() {
+    public void onKill(boolean boss) {
+        if (kills < Integer.MAX_VALUE) kills++;
+        if (boss && bosses < Integer.MAX_VALUE) bosses++;
         if (hp > 0) hp = Math.min(maxHp(), hp + evolution.count(Evolution.Hull.REAPER));
     }
     public int rank(SystemType system) { return levels[system.ordinal()]; }

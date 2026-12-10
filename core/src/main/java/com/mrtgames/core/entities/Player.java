@@ -66,6 +66,8 @@ public class Player {
         return start + (limit - start) * extra / (limit - start + extra);
     }
 
+    public double volleysPerSecond() { return 1000 / fireDelay(); }
+
     private double fireDelay() {
         double rate = progress.evolution().rate() * (1 + .05 * Math.max(0, progress.upgrades(VOLLEY) - 4));
         double shotsPerInterval = softLimit(rate, 1.5, 2.5);
@@ -428,10 +430,15 @@ public class Player {
         limitSpeed(boost);
     }
 
-    private void limitSpeed(double boost) {
+    public double cruiseSpeed() {
         double maxVelocity = (BASE_MAX_VELOCITY + (this.speed - 3) * SPEED_UPGRADE_BONUS)
-                * softLimit((1 + .05 * progress.upgrades(THRUST)) * progress.evolution().speed(), 1.32, 1.55) * boost;
+                * softLimit((1 + .05 * progress.upgrades(THRUST)) * progress.evolution().speed(), 1.32, 1.55);
         if (fault == ShipFault.DRIVE) maxVelocity *= .70;
+        return maxVelocity;
+    }
+
+    private void limitSpeed(double boost) {
+        double maxVelocity = cruiseSpeed() * boost;
         double currentSpeed = Math.hypot(this.velocityX, this.velocityY);
         if (currentSpeed > maxVelocity) {
             double scale = maxVelocity / currentSpeed;

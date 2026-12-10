@@ -16,6 +16,7 @@ public class Menu {
 
     /** Обрабатывает кнопки паузы и возврат в главное меню, сохраняя контрольную точку. */
     public void update() {
+        if (GamePanel.shipReport.openIfClicked(493)) return;
         int centerX = GamePanel.WIDTH / 2;
         int resumeY = GamePanel.HEIGHT / 2 - 63;
         int restartY = GamePanel.HEIGHT / 2 + 1;
@@ -46,7 +47,8 @@ public class Menu {
         int centerX = GamePanel.WIDTH / 2;
         int centerY = GamePanel.HEIGHT / 2;
         UiTheme.drawPanel(g, centerX, centerY, 360, 460);
-        UiTheme.drawTitle(g, "PAUSED", centerX, 122, UiTheme.CYAN);
+        UiTheme.drawTitle(g, "PAUSED", centerX, 119, UiTheme.CYAN);
+        UiTheme.drawCenteredText(g, "BEST  " + GamePanel.getBestScore(), centerX, 134, UiTheme.SMALL_FONT, UiTheme.GOLD);
         UiTheme.drawStatCard(g, "SCORE", Integer.toString(GamePanel.player.getScore()),
                 centerX - 76, 165, 136, 58, UiTheme.CYAN);
         UiTheme.drawStatCard(g, "WAVE", Integer.toString(GamePanel.getWaveNumber()),
@@ -59,7 +61,7 @@ public class Menu {
                 BUTTON_WIDTH, BUTTON_HEIGHT, mainMenuHovered, false);
         UiTheme.drawButton(g, "EXIT TO DESKTOP", centerX, GamePanel.HEIGHT / 2 + 129,
                 BUTTON_WIDTH, BUTTON_HEIGHT, exitHovered, false);
-        UiTheme.drawBadge(g, "BEST  " + GamePanel.getBestScore(), centerX, GamePanel.HEIGHT - 91);
+        GamePanel.shipReport.drawOpenButton(g, 493);
     }
 
 }

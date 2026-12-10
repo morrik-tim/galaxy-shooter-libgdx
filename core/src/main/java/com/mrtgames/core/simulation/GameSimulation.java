@@ -257,7 +257,7 @@ public final class GameSimulation {
             if (e.boss() != null) rewardBoss(e);
             this.tryDropPowerUp(e);
             GamePanel.player.addScore(e.reward());
-            GamePanel.player.progress().onKill();
+            GamePanel.player.progress().onKill(e.boss() != null);
             GamePanel.player.progress().earn(e.experience(), runSeed);
             GamePanel.a_dead.sound();
             int firstFragment = GamePanel.enemies.size();

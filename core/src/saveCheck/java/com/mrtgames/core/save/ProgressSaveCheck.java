@@ -9,7 +9,7 @@ import com.mrtgames.core.entities.ShipProgress;
 import com.mrtgames.core.entities.Evolution;
 import java.awt.image.BufferedImage;
 import com.mrtgames.core.entities.Enemy;
-import com.mrtgames.core.entities.EngineFault;
+import com.mrtgames.core.entities.ShipFault;
 import com.mrtgames.core.entities.BossEncounter;
 import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.spawning.Rival;
@@ -63,6 +63,7 @@ public final class ProgressSaveCheck {
             checkEvolution(file);
             checkPerks(file);
             checkFaults();
+            checkGunJam();
             System.out.println("ProgressSave checks passed");
         } finally {
             Files.deleteIfExists(legacy);
@@ -74,11 +75,11 @@ public final class ProgressSaveCheck {
 
     private static void checkFaults() {
         var player = new Player();
-        check(EngineFault.from(Role.SCOUT) == null, "Разведчик не повреждает системы");
-        check(EngineFault.from(Role.TANK) == EngineFault.DRIVE, "Повреждение двигателя");
-        check(EngineFault.from(Role.INTERCEPTOR) == EngineFault.MANEUVER, "Повреждение манёвровых систем");
+        check(ShipFault.from(Role.SCOUT) == null, "Разведчик не повреждает системы");
+        check(ShipFault.from(Role.TANK) == ShipFault.DRIVE, "Повреждение двигателя");
+        check(ShipFault.from(Role.INTERCEPTOR) == ShipFault.MANEUVER, "Повреждение манёвровых систем");
         for (var mode : GameMode.values()) {
-            for (var fault : EngineFault.values()) {
+            for (var fault : ShipFault.values()) {
                 player.resetForNewRun(mode);
                 for (int i = 0; i < mode.getStartingArmor(); i++) player.takeDamage(fault);
                 check(player.fault() == null && player.progress().hp() == player.progress().maxHp(), "Защита бронёй");
@@ -86,7 +87,7 @@ public final class ProgressSaveCheck {
                 check(player.fault() == fault, "Удар по корпусу");
                 for (int i = 1; i < fault.duration; i++) player.update();
                 check(player.faultTicks() == 1, "Таймер повреждения");
-                player.takeDamage(EngineFault.DRIVE);
+                player.takeDamage(ShipFault.DRIVE);
                 check(player.fault() == fault && player.faultTicks() == 1, "Без продления и замены");
                 player.update();
                 check(player.fault() == null, "Автовосстановление");
@@ -99,19 +100,34 @@ public final class ProgressSaveCheck {
                 check(player.fault() == null, "Сброс в новом забеге");
             }
         }
-        for (var fault : EngineFault.values()) {
+        for (var fault : java.util.List.of(ShipFault.DRIVE, ShipFault.MANEUVER)) {
             player.resetForNewRun(GameMode.NORMAL);
             player.takeDamage();
             player.takeDamage(fault);
             player.setUp(true);
             var reference = new Player();
             reference.setUp(true);
-            int frames = fault == EngineFault.DRIVE ? 100 : 35;
+            int frames = fault == ShipFault.DRIVE ? 100 : 35;
             for (int i = 0; i < frames; i++) {
                 reference.update();
                 player.update();
             }
             check(player.getY() > reference.getY(), "Влияние неисправности на движение");
+        }
+    }
+
+    private static void checkGunJam() {
+        var player = new Player();
+        var ship = new ShipProgress.Snapshot(java.util.List.of(1, 5, 1, 1, 1, 1), 0, 75, false);
+        for (int ammo = 0; ammo <= 6; ammo++) {
+            player.restoreFromCheckpoint(ship, 0, 0, 0, 3, GameMode.HARDCORE, ammo, 0);
+            player.takeDamage(ShipFault.GUN_JAM);
+            check(player.volleySize() == Math.min(ammo, 4), "Повреждённый залп и доступные патроны");
+            player.progress().toggleFire();
+            check(player.volleySize() == Math.min(ammo, 1), "Одиночный выстрел при повреждении");
+            player.progress().toggleFire();
+            player.gainLife();
+            check(player.volleySize() == Math.min(ammo, 5), "Восстановление залпа");
         }
     }
 

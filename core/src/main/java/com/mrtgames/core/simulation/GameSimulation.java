@@ -6,7 +6,7 @@ import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.Enemy;
-import com.mrtgames.core.entities.EngineFault;
+import com.mrtgames.core.entities.ShipFault;
 import com.mrtgames.core.entities.Perk;
 import com.mrtgames.core.entities.BossEncounter;
 import com.mrtgames.core.entities.Evolution;
@@ -279,7 +279,7 @@ public final class GameSimulation {
                 if (part == BossEncounter.Part.MISS) continue;
                 e.hit(100, part);
                 boolean brokePlate = GamePanel.player.getArmor() > 0;
-                GamePanel.player.takeDamage(EngineFault.from(e.spec().role()));
+                GamePanel.player.takeDamage(ShipFault.from(e.spec().role()));
                 Rival promoted = e.retreatAfterHit(rival, brokePlate);
                 if (promoted != null) {
                     // Отступление не считается победой: нет очков, распада и добычи.

@@ -42,6 +42,7 @@ public class Player {
 
     public int volleySize() {
         int count = progress.single() ? 1 : Math.min(5, 1 + progress.upgrades(VOLLEY));
+        if (fault == ShipFault.GUN_JAM) count = Math.max(1, count - 1);
         return gameMode.hasLimitedAmmo() ? Math.min(count, ammo) : count;
     }
 
@@ -67,7 +68,9 @@ public class Player {
 
     private double fireDelay() {
         double rate = progress.evolution().rate() * (1 + .05 * Math.max(0, progress.upgrades(VOLLEY) - 4));
-        return (200 - 10 * powerLevel) / softLimit(rate, 1.5, 2.5);
+        double shotsPerInterval = softLimit(rate, 1.5, 2.5);
+        if (fault == ShipFault.OVERHEAT) shotsPerInterval *= .60;
+        return (200 - 10 * powerLevel) / shotsPerInterval;
     }
 
     public void resumeTimers(long elapsed) {
@@ -102,7 +105,7 @@ public class Player {
     private GameMode gameMode = GameMode.NORMAL;
     /** В обычном режиме значение -1 означает бесконечный боезапас. */
     private int ammo = GameMode.NORMAL.getStartingAmmo();
-    private EngineFault fault;
+    private ShipFault fault;
     private int faultTicks;
     private int regenTicks;
     private int armor = GameMode.NORMAL.getStartingArmor();
@@ -173,7 +176,7 @@ public class Player {
     /** Во всех режимах сначала расходует пластину брони и сохраняет обычную неуязвимость после удара. */
     public void takeDamage() { takeDamage(null); }
 
-    public EngineFault fault() { return fault; }
+    public ShipFault fault() { return fault; }
     public int faultTicks() { return faultTicks; }
 
     public void clearFault() {
@@ -182,7 +185,7 @@ public class Player {
     }
 
     /** Броня поглощает и удар, и неисправность. Повторный удар не продлевает таймер. */
-    public void takeDamage(EngineFault incoming) {
+    public void takeDamage(ShipFault incoming) {
         if (this.armor > 0) {
             --this.armor;
             this.startDamageRecovery();
@@ -365,7 +368,6 @@ public class Player {
             }
         } else regenTicks = 0;
         this.updateVelocity();
-        if (faultTicks > 0 && --faultTicks == 0) clearFault();
         this.updatePosition();
         this.updateRotation();
         this.flamePhase += 0.47;
@@ -392,6 +394,7 @@ public class Player {
             if (this.gameMode.hasLimitedAmmo()) this.ammo -= projectileCount;
             if (projectileCount > 0) GamePanel.a_fire.playPolyphonic();
         }
+        if (faultTicks > 0 && --faultTicks == 0) clearFault();
         if (this.recovering && System.nanoTime() - this.recoveryTimer >= DAMAGE_FEEDBACK_DURATION_NANOS) {
             this.recovering = false;
             this.recoveryTimer = 0L;
@@ -405,12 +408,12 @@ public class Player {
         int verticalInput = (this.down ? 1 : 0) - (this.up ? 1 : 0);
         double handling = softLimit((1 + progress.upgrades(HANDLING) * .10)
                 * progress.evolution().handling(), 1.65, 2.2) - 1;
-        double response = fault == EngineFault.MANEUVER ? .75 : 1;
+        double response = fault == ShipFault.MANEUVER ? .75 : 1;
         if (horizontalInput == 0 && verticalInput == 0) {
             double drag = Math.exp(-3 * Math.max(0, handling) * response * FIXED_STEP_SECONDS);
             velocityX *= drag;
             velocityY *= drag;
-            if (fault == EngineFault.DRIVE) limitSpeed(boost);
+            if (fault == ShipFault.DRIVE) limitSpeed(boost);
             return;
         }
 
@@ -428,7 +431,7 @@ public class Player {
     private void limitSpeed(double boost) {
         double maxVelocity = (BASE_MAX_VELOCITY + (this.speed - 3) * SPEED_UPGRADE_BONUS)
                 * softLimit((1 + .05 * progress.upgrades(THRUST)) * progress.evolution().speed(), 1.32, 1.55) * boost;
-        if (fault == EngineFault.DRIVE) maxVelocity *= .70;
+        if (fault == ShipFault.DRIVE) maxVelocity *= .70;
         double currentSpeed = Math.hypot(this.velocityX, this.velocityY);
         if (currentSpeed > maxVelocity) {
             double scale = maxVelocity / currentSpeed;
@@ -502,9 +505,14 @@ public class Player {
         shipGraphics.rotate(Math.toRadians(this.headingDegrees));
         drawHull(shipGraphics, progress.evolution(), recovering ? imgI : img);
         if (fault != null) {
-            // Искры следуют за повреждённым соплом и поворачиваются вместе с корпусом.
-            int side = fault == EngineFault.DRIVE ? 0 : (faultTicks / 18 % 2 == 0 ? -1 : 1);
-            int x0 = side * 9, y0 = side == 0 ? 10 : 8;
+            // Искры привязаны к месту поломки на повёрнутом корпусе.
+            int side = fault == ShipFault.DRIVE ? 0 : (faultTicks / 18 % 2 == 0 ? -1 : 1);
+            int x0 = side * 9;
+            int y0 = switch (fault) {
+                case DRIVE -> 10;
+                case MANEUVER -> 8;
+                case OVERHEAT, GUN_JAM -> -5;
+            };
             for (int i = 0; i < 3; i++) {
                 int age = (fault.duration - faultTicks + 5 * i) % 15;
                 shipGraphics.setColor(i == 0 ? UiTheme.GOLD : UiTheme.DANGER);

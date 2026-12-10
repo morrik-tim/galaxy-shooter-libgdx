@@ -13,6 +13,7 @@ import com.mrtgames.core.entities.ShipFault;
 import com.mrtgames.core.entities.BossEncounter;
 import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.spawning.Rival;
+import com.mrtgames.core.spawning.RivalFleet;
 import com.mrtgames.core.spawning.ShipSpec.*;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -59,6 +60,7 @@ public final class ProgressSaveCheck {
             profile = new ProgressSave(file);
             check(profile.bestScore() == 210 && profile.checkpoint() == null, "Повреждённая волна");
             checkEndlessWaves(file);
+            checkFleet(file);
             checkShip(file);
             checkEvolution(file);
             checkPerks(file);
@@ -72,6 +74,41 @@ public final class ProgressSaveCheck {
             Files.deleteIfExists(file);
             Files.delete(dir);
         }
+    }
+
+    private static void checkFleet(Path file) {
+        var fleet = RivalFleet.EMPTY;
+        var ram = new RivalFleet.Meeting(9, RivalFleet.Outcome.RAM, true);
+        var shot = new RivalFleet.Meeting(10, RivalFleet.Outcome.GUNFIRE, false);
+        var loss = new RivalFleet.Meeting(11, RivalFleet.Outcome.DESTROYED, false);
+        for (int id = 1; id <= 3; id++) {
+            fleet = fleet.record(new Rival(id, 1, 1, id), id == 1 ? ram : shot);
+        }
+        fleet = fleet.record(new Rival(1, 1, 2, 1), ram);
+        fleet = fleet.record(new Rival(2, 1, 2, 2), shot);
+        check(fleet.find(1).trait() == RivalFleet.Trait.EVASIVE &&
+                fleet.find(2).trait() == RivalFleet.Trait.PLATED, "Адаптация к истории боёв");
+        var point = new Checkpoint(11, 0, 3, 0, 0, 3, GameMode.NORMAL, -1, 0, false,
+                44, ShipProgress.legacy(GameMode.NORMAL, 3), fleet);
+        new ProgressSave(file).save(point);
+        check(point.equals(new ProgressSave(file).checkpoint()), "Сохранение списка и шрамов");
+        var enemies = new ArrayList<Enemy>();
+        CreateNewEnemies.spawnFleet(enemies, 11, fleet, 44);
+        check(enemies.stream().filter(e -> e.rivalLevel() > 0).count() == 3, "Три капитана в бою");
+        var armored = enemies.stream().filter(e -> e.spec().seed() == 2).findFirst().orElseThrow();
+        var reference = new Enemy(armored.spec(), 11);
+        int delta = 0;
+        while (!reference.isDead()) { reference.hit(); armored.hit(); }
+        while (!armored.isDead()) { armored.hit(); delta++; }
+        check(delta == 3, "Дополнительные бронепластины после обстрела");
+        fleet = fleet.record(fleet.leader(), loss);
+        check(fleet.active().size() == 2 && fleet.find(2).dead() && fleet.leader().shipSeed() == 1,
+                "Гибель лидера и преемник");
+        for (int id = 4; id < 20; id++) {
+            var next = new Rival(1, 1, 1, id);
+            fleet = fleet.record(next, ram).record(next, loss);
+        }
+        check(fleet.entries().size() == 10 && fleet.active().size() == 2, "Ограниченный архив");
     }
 
     private static void checkFaults() {

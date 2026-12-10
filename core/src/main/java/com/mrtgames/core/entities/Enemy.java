@@ -2,6 +2,7 @@ package com.mrtgames.core.entities;
 
 import com.mrtgames.core.ui.UiTheme;
 import com.mrtgames.core.spawning.Rival;
+import com.mrtgames.core.spawning.RivalFleet;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.spawning.ShipSpec.*;
@@ -56,6 +57,26 @@ public class Enemy {
     private final Style style;
     private int maneuverTick;
     private static final BasicStroke MARKER = new BasicStroke(1.5f);
+
+    private RivalFleet.Entry dossier;
+    private RivalFleet.Trait tactic = RivalFleet.Trait.STANDARD;
+    private int bulletHits;
+    private String callsign;
+
+    public void restoreRival(RivalFleet.Entry entry) {
+        dossier = entry;
+        callsign = entry.rival().name();
+        tactic = entry.trait();
+        if (tactic == RivalFleet.Trait.PLATED) armor += 3;
+    }
+    public void hitByShot(int damage, BossEncounter.Part part) {
+        bulletHits++;
+        hit(damage, part);
+    }
+    public RivalFleet.Meeting escapeRecord(int wave) {
+        var outcome = bulletHits >= 2 ? RivalFleet.Outcome.GUNFIRE : RivalFleet.Outcome.RAM;
+        return new RivalFleet.Meeting(wave, outcome, health <= (long)maxHealth * 50);
+    }
 
     public int rivalLevel() { return rivalLevel; }
     public Style style() { return style; }
@@ -302,6 +323,10 @@ public class Enemy {
             }
             if (dashes() && maneuverTick >= 156) movement *= 1.8;
         }
+        if (ready && tactic == RivalFleet.Trait.EVASIVE && maneuverTick % 45 == 0
+                && Math.hypot(px - x, py - y) < r + 80) {
+            steer(Math.atan2(py-y, px-x) + ((spec.seed() & 1) == 0 ? 1 : -1) * Math.PI / 2);
+        }
         previousX = px;
         previousY = py;
         double step = Math.min(5.0 / speed, movement);
@@ -338,10 +363,44 @@ public class Enemy {
         dy = Math.sin(angle) * speed;
     }
 
+    /** Номер встречи и ключ корабля закрепляют место заплаты на корпусе. */
+    private void drawRepairs(Graphics2D g) {
+        if (dossier == null) return;
+        for (int i = 0; i < dossier.history().size(); i++) {
+            if (!dossier.history().get(i).scar()) continue;
+            int side = ((spec.seed() + i) & 1) == 0 ? 1 : -1;
+            int px = side*r/3, py = (i-1)*r/5;
+            g.setColor(UiTheme.MUTED);
+            g.fillRect(px-3, py-2, 7, 5);
+            g.setColor(Color.DARK_GRAY);
+            g.drawLine(px-2,py+1,px+2,py-1);
+        }
+        if (tactic != RivalFleet.Trait.STANDARD) {
+            g.setColor(tactic == RivalFleet.Trait.EVASIVE ? UiTheme.CYAN : UiTheme.GOLD);
+            for (int side : new int[]{-1, 1}) g.fillRect(side*r/2-2, 0, 4,
+                    tactic == RivalFleet.Trait.EVASIVE ? r/2 : r/4);
+        }
+    }
+
+    private void drawCallsign(Graphics2D g) {
+        if (callsign == null) return;
+        int cx = (int) Math.max(50, Math.min(GamePanel.WIDTH-50, x));
+        int baseline = (int) (y+r+18);
+        if (baseline > GamePanel.HEIGHT-3) baseline = (int)y-r-15;
+        UiTheme.drawCenteredText(g, callsign, cx, baseline, UiTheme.SMALL_FONT, UiTheme.GOLD);
+    }
+
     public void draw(Graphics2D g) {
         if (boss != null) {
             BossArt.draw(g, spec.boss(), boss, x, y, r, health / (maxHealth * 100.0), hit,
                     shields > 0 || protection > 0, rivalLevel);
+            if (dossier != null) {
+                var overlay = (Graphics2D) g.create();
+                overlay.translate(x,y);
+                drawRepairs(overlay);
+                overlay.dispose();
+                drawCallsign(g);
+            }
             return;
         }
         var transform = g.getTransform();
@@ -362,6 +421,7 @@ public class Enemy {
         if (cloaked) g.setComposite(AlphaComposite.SrcOver.derive(0.32f));
         g.rotate(Math.atan2(dy, dx) + Math.PI / 2);
         g.drawImage(EnemySprites.image(spec, hit), -r, -r, 2 * r, 2 * r, null);
+        drawRepairs(g);
         g.setComposite(composite);
         g.setStroke(MARKER);
         if (shields > 0 || protection > 0) {
@@ -406,5 +466,6 @@ public class Enemy {
         g.setTransform(transform);
         g.setStroke(oldStroke);
         g.setColor(oldColor);
+        drawCallsign(g);
     }
 }

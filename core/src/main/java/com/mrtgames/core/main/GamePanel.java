@@ -1,5 +1,7 @@
 package com.mrtgames.core.main;
 
+import com.mrtgames.core.spawning.RivalFleet;
+
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.audio.Audio;
 import com.mrtgames.core.effects.Explosion;
@@ -272,7 +274,7 @@ public class GamePanel
         player.restoreFromCheckpoint(checkpoint.ship(), checkpoint.score(), checkpoint.powerLevel(),
                 checkpoint.power(), checkpoint.speed(), checkpoint.gameMode(), checkpoint.ammo(),
                 checkpoint.armor());
-        activeSimulation.resumeAtWave(checkpoint.waveNumber(), checkpoint.rival(), checkpoint.runSeed());
+        activeSimulation.resumeAtWave(checkpoint.waveNumber(), checkpoint.fleet(), checkpoint.runSeed());
         clearRunInput();
         states = STATES.PLAY;
         return true;
@@ -288,7 +290,7 @@ public class GamePanel
         }
         ProgressSave.Checkpoint checkpoint = new ProgressSave.Checkpoint(wave, player.getScore(), player.getLives(),
                 player.getPowerLevel(), player.getPower(), player.getSpeed(), gameMode,
-                player.getAmmo(), player.getArmor(), mouseAim, activeSimulation.rival(), activeSimulation.runSeed(), player.progress().snapshot());
+                player.getAmmo(), player.getArmor(), mouseAim, activeSimulation.runSeed(), player.progress().snapshot(), activeSimulation.fleet());
         profile.save(checkpoint);
     }
 
@@ -417,6 +419,8 @@ public class GamePanel
     }
 
     /** Методы ниже сохраняют старый интерфейс для экранов и обработчиков ввода. */
+    public static RivalFleet rivalFleet() { return activeSimulation == null ? RivalFleet.EMPTY : activeSimulation.fleet(); }
+
     public static int getWaveNumber() {
         return activeSimulation == null ? 0 : activeSimulation.getWaveNumber();
     }

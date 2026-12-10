@@ -1,5 +1,7 @@
 package com.mrtgames.core.save;
 
+import com.mrtgames.core.spawning.RivalFleet;
+
 import com.mrtgames.core.main.GameDataDirectory;
 import com.mrtgames.core.main.GameMode;
 import com.mrtgames.core.spawning.Rival;
@@ -14,7 +16,7 @@ import java.nio.file.StandardCopyOption;
 
 /** Единый профиль игрока. Рекорд обновляется независимо от снимка на старте волны. */
 public final class ProgressSave {
-    private static final int CHECKPOINT_VERSION = 12;
+    private static final int CHECKPOINT_VERSION = 13;
     private static final String PROFILE_HEADER = "4|";
     private final Path file;
     private int bestScore;
@@ -37,8 +39,13 @@ public final class ProgressSave {
     }
 
     public record Checkpoint(int waveNumber, int score, int lives, int powerLevel, int power, int speed,
-            GameMode gameMode, int ammo, int armor, boolean mouseAim, Rival rival, long runSeed,
-            ShipProgress.Snapshot ship) {
+            GameMode gameMode, int ammo, int armor, boolean mouseAim, long runSeed,
+            ShipProgress.Snapshot ship, RivalFleet fleet) {
+        public Rival rival() { return fleet.leader(); }
+        public Checkpoint(int waveNumber, int score, int lives, int powerLevel, int power, int speed,
+                GameMode mode, int ammo, int armor, boolean mouseAim, Rival rival, long seed, ShipProgress.Snapshot ship) {
+            this(waveNumber, score, lives, powerLevel, power, speed, mode, ammo, armor, mouseAim, seed, ship, RivalFleet.legacy(rival));
+        }
         public Checkpoint(int waveNumber, int score, int lives, int powerLevel, int power, int speed,
                 GameMode mode, int ammo, int armor, boolean mouseAim, Rival rival, long seed) {
             this(waveNumber, score, lives, powerLevel, power, speed, mode, ammo, armor, mouseAim, rival,
@@ -160,7 +167,8 @@ public final class ProgressSave {
                     || (formatVersion == 9 && values.length == 27)
                     || (formatVersion == 10 && values.length == 31)
                     || (formatVersion == 11 && values.length == 33)
-                    || (formatVersion == CHECKPOINT_VERSION && values.length == 35)) {
+                    || (formatVersion == 12 && values.length == 35)
+                    || (formatVersion == CHECKPOINT_VERSION && values.length == 36)) {
                 boolean legacyMouse = formatVersion == 2 && "MOUSE_TEST".equals(values[7]);
                 GameMode mode = legacyMouse ? GameMode.NORMAL : GameMode.valueOf(values[7]);
                 int lives = Integer.parseInt(values[3]);
@@ -186,8 +194,8 @@ public final class ProgressSave {
                         Integer.parseInt(values[8]),
                         Integer.parseInt(values[9]),
                         legacyMouse || (formatVersion >= 3 && "MOUSE".equals(values[10])),
-                        decodeRival(values, formatVersion),
-                        formatVersion >= 5 ? Long.parseLong(values[14]) : 0L, ship);
+                        formatVersion >= 5 ? Long.parseLong(values[14]) : 0L, ship,
+                        formatVersion >= 13 ? RivalFleet.decode(values[35]) : RivalFleet.legacy(decodeRival(values, formatVersion)));
             } else {
                 return null;
             }
@@ -223,7 +231,7 @@ public final class ProgressSave {
                 + "|" + checkpoint.ship().perks().stream().map(String::valueOf)
                         .collect(java.util.stream.Collectors.joining("|"))
                 + "|" + checkpoint.ship().kills() + "|" + checkpoint.ship().bosses()
-                + "|" + checkpoint.ship().breachThroughWave() + "|" + checkpoint.ship().scars();
+                + "|" + checkpoint.ship().breachThroughWave() + "|" + checkpoint.ship().scars() + "|" + checkpoint.fleet().encode();
     }
 
     /** Сначала пишем рядом с профилем, затем заменяем его целиком. */

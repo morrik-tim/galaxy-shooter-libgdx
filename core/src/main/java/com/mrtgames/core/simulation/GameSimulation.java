@@ -1,5 +1,7 @@
 package com.mrtgames.core.simulation;
 
+import com.mrtgames.core.spawning.RivalFleet;
+
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.effects.Explosion;
 import com.mrtgames.core.effects.PickupEffect;
@@ -41,12 +43,13 @@ public final class GameSimulation {
     private long waveStartTimer;
     private long waveStartTimerDiff;
     private int waveNumber;
-    private Rival rival;
+    private RivalFleet fleet = RivalFleet.EMPTY;
+    public RivalFleet fleet() { return fleet; }
     private long runSeed;
     public long runSeed() { return runSeed; }
     private int supplyTicks;
 
-    public Rival rival() { return rival; }
+    public Rival rival() { return fleet.leader(); }
 
     private boolean waveStart = true;
     private static final int WAVE_DELAY = 3000;
@@ -74,7 +77,7 @@ public final class GameSimulation {
         waveStartTimerDiff = 0L;
         waveNumber = 0;
         runSeed = ThreadLocalRandom.current().nextLong();
-        rival = null;
+        fleet = RivalFleet.EMPTY;
         supplyTicks = 0;
         waveStart = true;
         slowDownTimer = 0L;
@@ -85,14 +88,14 @@ public final class GameSimulation {
     }
 
     /** Подготавливает новый забег так, чтобы первый шаг начался с указанной сохранённой волны. */
-    public void resumeAtWave(int wave, Rival savedRival, long seed) {
+    public void resumeAtWave(int wave, RivalFleet savedFleet, long seed) {
         if (wave < 1) {
             reset();
             return;
         }
         reset();
         runSeed = seed;
-        rival = savedRival;
+        fleet = savedFleet;
         waveNumber = wave - 1;
     }
 
@@ -183,7 +186,7 @@ public final class GameSimulation {
             }
         }
         if (waveStart && GamePanel.enemies.isEmpty()) {
-            CreateNewEnemies.spawn(GamePanel.enemies, waveNumber, rival, runSeed);
+            CreateNewEnemies.spawnFleet(GamePanel.enemies, waveNumber, fleet, runSeed);
         }
         GamePanel.player.update();
         // Если боец остался без патронов против крепкого врага, через 6 секунд появится один запас.
@@ -217,7 +220,7 @@ public final class GameSimulation {
                 Enemy e = GamePanel.enemies.get(j);
                 var part = e.contact(bx, by, br);
                 if (part == BossEncounter.Part.MISS || !b.registerHit(e)) continue;
-                e.hit(GamePanel.player.damagePercent(), part);
+                e.hitByShot(GamePanel.player.damagePercent(), part);
                 GamePanel.a_hit.sound();
                 if (b.isConsumed()) continue block2;
             }
@@ -248,11 +251,13 @@ public final class GameSimulation {
         GamePanel.enemies.removeIf(DEAD_ENEMY);
         for (i2 = 0; i2 < defeatedEnemies.size(); ++i2) {
             Enemy e = defeatedEnemies.get(i2);
-            if (e.rivalLevel() > 0 && rival != null) {
+            var entry = e.rivalLevel() > 0 ? fleet.find(e.spec().seed()) : null;
+            if (entry != null && !entry.dead()) {
+                var rival = entry.rival();
                 int bounty = 25 * rival.level();
                 GamePanel.player.addScore(bounty);
                 GamePanel.texts.add(new Text(e.getX(), e.getY(), 1800, rival.name() + "  +" + bounty, UiTheme.GOLD));
-                rival = null;
+                fleet = fleet.record(rival, new RivalFleet.Meeting(waveNumber, RivalFleet.Outcome.DESTROYED, false));
             }
             if (e.boss() != null) rewardBoss(e);
             this.tryDropPowerUp(e);
@@ -280,12 +285,15 @@ public final class GameSimulation {
                 e.hit(100, part);
                 boolean brokePlate = GamePanel.player.getArmor() > 0;
                 GamePanel.player.takeImpact(e.spec(), waveNumber);
-                Rival promoted = e.retreatAfterHit(rival, brokePlate);
+                var known = fleet.find(e.spec().seed());
+                boolean eligible = e.rivalLevel() > 0 ? known != null && !known.dead()
+                        : known == null && fleet.active().size() < 3;
+                Rival promoted = eligible ? e.retreatAfterHit(known == null ? null : known.rival(), brokePlate) : null;
                 if (promoted != null) {
                     // Отступление не считается победой: нет очков, распада и добычи.
-                    rival = promoted;
+                    fleet = fleet.record(promoted, e.escapeRecord(waveNumber));
                     GamePanel.enemies.remove(i);
-                    GamePanel.texts.add(new Text(ex, ey, 1700, rival.name() + " ESCAPED", UiTheme.GOLD));
+                    GamePanel.texts.add(new Text(ex, ey, 1700, promoted.name() + " ESCAPED", UiTheme.GOLD));
                 }
                 GamePanel.a_hit.sound();
                 break;

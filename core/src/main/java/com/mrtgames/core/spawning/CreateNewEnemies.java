@@ -26,12 +26,25 @@ public final class CreateNewEnemies {
     }
 
     public static List<ShipSpec> plan(int wave, Rival rival, long seed) {
+        return planFleet(wave, RivalFleet.legacy(rival), seed);
+    }
+
+    public static void spawnFleet(List<Enemy> enemies, int wave, RivalFleet fleet, long seed) {
+        for (var spec : planFleet(wave, fleet, seed)) {
+            var enemy = new Enemy(spec, wave);
+            if (spec.rivalLevel() > 0) enemy.restoreRival(fleet.find(spec.seed()));
+            enemies.add(enemy);
+        }
+    }
+
+    private static List<ShipSpec> planFleet(int wave, RivalFleet fleet, long seed) {
         Random rng = new Random(seed ^ (0x9E3779B97F4A7C15L * wave));
         var ships = new ArrayList<ShipSpec>();
         Group group = group(wave);
         boolean swarm = group == Group.SWARM;
         int count = 3 + Math.min(6, wave / 4) + (swarm ? 3 : group == Group.PATROL ? 0 : -1);
-        if (rival != null) {
+        for (var officer : fleet.active()) {
+            var rival = officer.rival();
             int level = rival.level();
             var mods = EnumSet.of(Mod.ARMOR);
             if (level >= 2) mods.add(Mod.RESIST);
@@ -54,7 +67,7 @@ public final class CreateNewEnemies {
             };
             ships.add(roll(rng, hull, 3, boss == Boss.MINI ? Rarity.ELITE : Rarity.LEGENDARY, boss));
         }
-        if (rival != null && rival.level() >= 3) {
+        if (fleet.leader() != null && fleet.leader().level() >= 3) {
             for (int i = 0; i < 2; i++) ships.add(ShipSpec.drone(rng.nextLong()));
         }
 

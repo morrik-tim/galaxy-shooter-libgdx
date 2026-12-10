@@ -13,6 +13,8 @@ public final class ShipReport {
     private static final int PAGE_SIZE = 3;
     private GamePanel.STATES source;
     private int page;
+    private boolean dossier;
+    private int officer;
 
     private boolean hover(int x, int y, int width) {
         return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, x, y, width, 32);
@@ -25,16 +27,20 @@ public final class ShipReport {
     public boolean openIfClicked(int y) {
         if (!GamePanel.leftMouse || !hover(CENTER, y, 270)) return false;
         source = GamePanel.states;
+        dossier = false;
+        officer = 0;
         page = Math.max(0, (GamePanel.player.progress().evolution().history().size() - 1) / PAGE_SIZE);
         GamePanel.states = GamePanel.STATES.REPORT;
         return true;
     }
 
     public void close() {
-        GamePanel.states = source;
+        if (dossier) dossier = false;
+        else GamePanel.states = source;
     }
 
     public void draw(Graphics2D g) {
+        if (dossier) { drawDossier(g); return; }
         var player = GamePanel.player;
         var ship = player.progress();
         var history = ship.evolution().history();
@@ -64,6 +70,41 @@ public final class ShipReport {
         }
         if (page > 0 && button(g, "PREV", 118, 485, 96)) page--;
         if (start + PAGE_SIZE < history.size() && button(g, "NEXT", 282, 485, 96)) page++;
+        if (button(g, "RIVALS", 120, 540, 144)) dossier = true;
+        if (button(g, "BACK", 280, 540, 144)) close();
+    }
+
+    /** Журнал открывается из сводки как во время забега, так и после поражения. */
+    private void drawDossier(Graphics2D g) {
+        var fleet = GamePanel.rivalFleet();
+        UiTheme.drawPanel(g, CENTER, 300, 360, 554);
+        UiTheme.drawTitle(g, "RIVAL DOSSIER", CENTER, 74, UiTheme.CYAN);
+        if (fleet.entries().isEmpty()) {
+            line(g, "NO KNOWN RIVALS", 245);
+            line(g, "Survivors of a collision can return.", 275);
+        } else {
+            var entry = fleet.entries().get(officer);
+            var rival = entry.rival();
+            line(g, (officer+1) + " / " + fleet.entries().size(), 104);
+            UiTheme.drawCenteredText(g, rival.name(), CENTER, 146, UiTheme.VALUE_FONT, UiTheme.GOLD);
+            line(g, rival.title().label, 171);
+            line(g, entry.grade() + "   /   " + (entry.dead() ? "DESTROYED" :
+                    officer == 0 ? "FLEET LEADER" : "ACTIVE"), 203);
+            line(g, "ADAPTATION   /   " + entry.trait().name(), 231);
+            line(g, "ENCOUNTERS", 274);
+            if (entry.history().isEmpty()) line(g, "Earlier encounters were not recorded.", 310);
+            for (int i = 0; i < entry.history().size(); i++) {
+                var m = entry.history().get(i);
+                String result = switch (m.outcome()) {
+                    case RAM -> "RAM / ESCAPED";
+                    case GUNFIRE -> "UNDER FIRE / ESCAPED";
+                    case DESTROYED -> "DESTROYED";
+                };
+                line(g, "W" + m.wave() + "   " + result + (m.scar() ? "   / SCAR" : ""), 306 + 26*i);
+            }
+            if (officer > 0 && button(g, "PREV", 118, 485, 96)) officer--;
+            if (officer+1 < fleet.entries().size() && button(g, "NEXT", 282, 485, 96)) officer++;
+        }
         if (button(g, "BACK", CENTER, 540, 240)) close();
     }
 

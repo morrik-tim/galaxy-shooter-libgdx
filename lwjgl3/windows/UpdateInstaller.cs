@@ -15,6 +15,12 @@ internal static class UpdateInstaller {
         new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         if (args.Length == 3 && args[0] == "offer") {
             var ui = new GameWindow("Доступно обновление", "Установлена версия " + args[1] + ". Обновить до " + args[2] + "?");
+            using (var input = new StreamReader(Console.OpenStandardInput(), System.Text.Encoding.UTF8)) {
+                string notes = input.ReadToEnd().Trim();
+                ui.Find<TextBlock>("ReleaseNotesText").Text = notes.Length == 0
+                    ? "Описание изменений для этой версии пока не опубликовано." : notes;
+            }
+            ui.Find<FrameworkElement>("ReleaseNotes").Visibility = Visibility.Visible;
             Environment.ExitCode = 1;
             ui.Button("Primary", "Обновить", delegate { Environment.ExitCode = 0; ui.window.Close(); });
             ui.Button("Secondary", "Позже", ui.window.Close);

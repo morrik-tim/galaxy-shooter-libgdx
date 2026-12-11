@@ -152,7 +152,7 @@ final class GitHubUpdateChecker {
             }
         }
         if (installer == null) throw new IOException("В релизе нет установщика " + installerName);
-        return new Release(version, tag, installer, checksum);
+        return new Release(version, tag, installer, checksum, root.getString("body", ""));
     }
 
     private static Asset readAsset(JsonValue json, String tag, String name) throws IOException {
@@ -296,7 +296,11 @@ final class GitHubUpdateChecker {
     }
 
     private static int askAboutUpdate(Release release) throws Exception {
-        return window("offer", GameVersion.VERSION, release.version()).start().waitFor();
+        Process offer = window("offer", GameVersion.VERSION, release.version()).start();
+        try (var input = offer.getOutputStream()) {
+            input.write(release.notes().getBytes(StandardCharsets.UTF_8));
+        }
+        return offer.waitFor();
     }
 
     private static String readIgnoredVersion() {
@@ -350,7 +354,7 @@ final class GitHubUpdateChecker {
         return 0;
     }
 
-    private record Release(String version, String tag, Asset installer, Asset checksum) {
+    private record Release(String version, String tag, Asset installer, Asset checksum, String notes) {
     }
 
     private record Asset(String name, URI downloadUri, long size, String digest) {

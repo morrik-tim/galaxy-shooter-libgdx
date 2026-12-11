@@ -43,6 +43,12 @@
      <TextBox Name="Folder" Background="#060F1C" Foreground="#F1F7FF" CaretBrush="White" BorderBrush="#39566B" Padding="10,8" VerticalContentAlignment="Center"/>
     </DockPanel>
    </StackPanel>
+   <StackPanel Name="ReleaseNotes" Visibility="Collapsed" Margin="0,0,0,12">
+    <TextBlock Text="Что нового" FontWeight="SemiBold" Margin="0,0,0,6"/>
+    <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+     <TextBlock Name="ReleaseNotesText" Foreground="#B6C8D9" TextWrapping="Wrap"/>
+    </ScrollViewer>
+   </StackPanel>
    <ProgressBar Name="Progress" Height="8" Margin="0,10,0,8" Background="#1B304B" Foreground="#46D6EF" Visibility="Collapsed"/>
    <TextBlock Name="Problem" Foreground="#FFB8AA" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,10,0,0"/>
   </StackPanel>

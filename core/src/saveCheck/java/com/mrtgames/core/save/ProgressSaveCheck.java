@@ -16,6 +16,7 @@ import com.mrtgames.core.spawning.Rival;
 import com.mrtgames.core.spawning.RivalFleet;
 import com.mrtgames.core.spawning.ShipSpec.*;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import com.mrtgames.core.save.ProgressSave.Checkpoint;
 import java.io.IOException;
@@ -59,6 +60,7 @@ public final class ProgressSaveCheck {
             Files.writeString(file, "4|210\n3|broken");
             profile = new ProgressSave(file);
             check(profile.bestScore() == 210 && profile.checkpoint() == null, "Повреждённая волна");
+            checkReplacement(file, wave);
             checkEndlessWaves(file);
             checkFleet(file);
             checkShip(file);
@@ -90,6 +92,52 @@ public final class ProgressSaveCheck {
             Files.deleteIfExists(score);
             Files.deleteIfExists(file);
             Files.delete(dir);
+        }
+    }
+
+    private static void checkReplacement(Path file, Checkpoint wave) throws IOException {
+        var profile = new ProgressSave(file);
+        profile.save(wave);
+        int start = profile.bestScore();
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            byte[] original = Files.readAllBytes(file);
+            // Обычная блокировка диапазона FileLock не запрещает переименование в Windows.
+            try (var reader = Files.newByteChannel(file, java.nio.file.StandardOpenOption.READ,
+                    com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE)) {
+                profile.updateBestScore(start + 1);
+                profile.clear(start + 2);
+                check(Arrays.equals(original, Files.readAllBytes(file)), "Занятый файл должен остаться целым");
+                checkNoTemporaryFiles(file);
+            }
+            // Имитируем кадры Game Over: новых очков и новых событий сохранения нет.
+            long deadline = System.nanoTime() + 5_000_000_000L;
+            while (Arrays.equals(original, Files.readAllBytes(file)) && System.nanoTime() < deadline) {
+                profile.retryPendingWrite();
+                java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+            }
+            var recovered = new ProgressSave(file);
+            check(recovered.bestScore() == start + 2 && recovered.checkpoint() == null,
+                    "После снятия блокировки нужно записать последние очки и поражение");
+        }
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            try (var reader = Files.newByteChannel(file, java.nio.file.StandardOpenOption.READ,
+                    com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE)) {
+                profile.save(wave);
+            }
+            profile.flushPendingWrite();
+            check(wave.equals(new ProgressSave(file).checkpoint()), "Волна записана при выходе");
+        }
+        for (int i = 1; i <= 300; i++) {
+            profile.updateBestScore(start + 2 + i);
+        }
+        profile.flushPendingWrite();
+        check(new ProgressSave(file).bestScore() == start + 302, "Последний рекорд при частой записи");
+        checkNoTemporaryFiles(file);
+    }
+
+    private static void checkNoTemporaryFiles(Path file) throws IOException {
+        try (var leftovers = Files.newDirectoryStream(file.getParent(), "progress.sav.*.tmp")) {
+            check(!leftovers.iterator().hasNext(), "Временные файлы должны удаляться");
         }
     }
 

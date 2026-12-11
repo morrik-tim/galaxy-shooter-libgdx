@@ -22,6 +22,9 @@ public final class ProgressSave {
     private int bestScore;
     private Checkpoint checkpoint;
     private boolean writable = true;
+    private boolean pendingWrite;
+    private long nextRetry;
+    private static final long RETRY_INTERVAL_NANOS = 500_000_000L;
 
     public ProgressSave() {
         this(GameDataDirectory.resolve("progress.sav"));
@@ -77,14 +80,14 @@ public final class ProgressSave {
     public void updateBestScore(int score) {
         if (score <= bestScore) return;
         bestScore = score;
-        write();
+        writeIfDue();
     }
 
     public void save(Checkpoint next) {
         if (next == null || isInvalid(next)) return;
         checkpoint = next;
         bestScore = Math.max(bestScore, next.score());
-        write();
+        writeIfDue();
     }
 
     /** Завершает забег, в том числе если последние очки начислены в момент столкновения. */
@@ -92,7 +95,7 @@ public final class ProgressSave {
         if (checkpoint == null && finalScore <= bestScore) return;
         checkpoint = null;
         bestScore = Math.max(bestScore, finalScore);
-        write();
+        writeIfDue();
     }
 
     private void load() throws IOException {
@@ -244,6 +247,19 @@ public final class ProgressSave {
                 + "|" + checkpoint.ship().breachThroughWave() + "|" + checkpoint.ship().scars() + "|" + checkpoint.fleet().encode() + "|" + checkpoint.missiles();
     }
 
+    /** При занятости файла объединяем изменения и повторяем запись уже с актуальной волной и рекордом. */
+    private void writeIfDue() {
+        if (!pendingWrite || System.nanoTime() - nextRetry >= 0) write();
+    }
+
+    public void retryPendingWrite() {
+        if (pendingWrite) writeIfDue();
+    }
+
+    public void flushPendingWrite() {
+        if (pendingWrite) write();
+    }
+
     /** Сначала пишем рядом с профилем, затем заменяем его целиком. */
     private boolean write() {
         if (!writable) return false;
@@ -261,9 +277,12 @@ public final class ProgressSave {
             } finally {
                 Files.deleteIfExists(temp);
             }
+            pendingWrite = false;
             return true;
         } catch (IOException e) {
-            System.err.println("Не удалось сохранить профиль: " + e.getMessage());
+            if (!pendingWrite) System.err.println("Не удалось сохранить профиль: " + e);
+            pendingWrite = true;
+            nextRetry = System.nanoTime() + RETRY_INTERVAL_NANOS;
             return false;
         }
     }

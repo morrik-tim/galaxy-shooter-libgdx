@@ -154,6 +154,7 @@ public class GamePanel
 
     /** Ограничивает скачки времени, обновляет игру с частотой 60 шагов в секунду и рисует текущий экран. */
     public void renderFrame(float deltaSeconds) {
+        profile.retryPendingWrite();
         if (this.image == null) return;
 
         float clampedDelta = Math.min(deltaSeconds, 0.25f);
@@ -400,6 +401,7 @@ public class GamePanel
 
     /** Освобождает буфер Java2D и закрывает все аудиоклипы при завершении приложения. */
     public void dispose() {
+        if (profile != null) profile.flushPendingWrite();
         if (this.g != null) {
             this.g.dispose();
             this.g = null;

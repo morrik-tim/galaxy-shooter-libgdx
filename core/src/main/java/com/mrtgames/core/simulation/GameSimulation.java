@@ -489,6 +489,13 @@ public final class GameSimulation {
                     defeatedEnemy.getX(), defeatedEnemy.getY()));
             return;
         }
+        // Отдельный бросок снабжения при низком запасе сохраняет шанс обычных бонусов.
+        int ammo = GamePanel.player.getAmmo();
+        int capacity = GamePanel.getGameMode().getMaxAmmo();
+        double supplyChance = ammo <= capacity / 4 ? .35 : ammo <= capacity / 2 ? .16 : 0;
+        boolean supplied = supplyChance > 0 && random.nextDouble() < supplyChance;
+        if (supplied) GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_AMMO,
+                defeatedEnemy.getX(), defeatedEnemy.getY()));
         if (random.nextDouble() >= ENEMY_POWER_UP_DROP_CHANCE) return;
 
         boolean canDropLife = GamePanel.player.needsSystemRepair() || GamePanel.player.progress().hp() < GamePanel.player.progress().maxHp();
@@ -497,7 +504,7 @@ public final class GameSimulation {
         boolean canDropDoubleDamage = defeatedEnemy.canDropDoubleDamage();
         boolean canDropTripleDamage = defeatedEnemy.canDropTripleDamage();
         boolean canDropSpeed = GamePanel.player.getSpeed() < 6;
-        boolean canDropAmmo = GamePanel.player.getAmmo() < GamePanel.getGameMode().getMaxAmmo();
+        boolean canDropAmmo = !supplied && GamePanel.player.getAmmo() < GamePanel.getGameMode().getMaxAmmo();
         int ammoWeight = canDropAmmo ? getAmmoDropWeight() : 0;
         boolean canDropArmor = GamePanel.player.getArmor() < GamePanel.player.progress().maxArmor();
 

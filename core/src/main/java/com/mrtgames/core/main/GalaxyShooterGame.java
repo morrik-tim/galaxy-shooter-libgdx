@@ -74,10 +74,28 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         GameSettings.load();
     }
 
+    // Снижаем внутреннее разрешение только после устойчивого превышения бюджета кадра.
+    // Конечный размер поля, координаты мыши и частота симуляции остаются прежними.
+    private float playQuality = 1f;
+    private long sampleTime;
+    private int sampleCount;
+
+    private void measurePlayFrame(long nanos) {
+        sampleTime += nanos;
+        if (++sampleCount < 60) return;
+        long average = sampleTime / sampleCount;
+        if (average > 12_500_000L) playQuality = Math.max(.5f, playQuality - .125f);
+        else if (average < 6_000_000L) playQuality = Math.min(1f, playQuality + .125f);
+        sampleCount = 0;
+        sampleTime = 0;
+    }
+
     private void resizeFrame(int width, int height) {
+        int visibleHeight = GamePanel.states == GamePanel.STATES.PLAY ? GamePanel.FRAME_HEIGHT : GamePanel.HEIGHT;
         // Чёткое меню на больших экранах; ограничиваем стоимость передачи кадра на GPU.
         float scale = Math.max(1f, Math.min(3f, Math.min(width / (float) GamePanel.WIDTH,
-                height / (float) GamePanel.HEIGHT)));
+                height / (float) visibleHeight)));
+        if (GamePanel.states == GamePanel.STATES.PLAY) scale = Math.max(1f, scale * playQuality);
         int newWidth = Math.round(GamePanel.WIDTH * scale);
         int newHeight = Math.round(GamePanel.FRAME_HEIGHT * scale);
         if (newWidth == bufferWidth && newHeight == bufferHeight) return;
@@ -102,6 +120,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     /** Получает кадр Java2D, выводит текстуру через SpriteBatch. */
     @Override
     public void render() {
+        long frameStart = System.nanoTime();
+        resizeFrame(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         updatePointer();
         ScreenUtils.clear(0.004f, 0.006f, 0.016f, 1f);
         renderSpaceBackdrop();
@@ -127,6 +147,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             batch.draw(menuFrameRegion, 0, 0, GamePanel.WIDTH, GamePanel.HEIGHT);
         }
         batch.end();
+        if (playing) measurePlayFrame(System.nanoTime() - frameStart);
     }
 
     /** Сохраняет логические размеры игрового поля при изменении размера окна. */
@@ -310,7 +331,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     }
                 }
                 case Keys.NUM_0 -> {
-                    if (GamePanel.enemies != null) GamePanel.enemies.clear();
+                    if (labDebugAllowed()) GamePanel.enemies.clear();
                 }
                 default -> { return false; }
             }
@@ -354,12 +375,26 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 case Keys.F -> {
                     if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.player.progress().toggleFire();
                 }
+                case Keys.F8, Keys.NUMPAD_ADD, Keys.NUMPAD_SUBTRACT, Keys.NUM_1, Keys.NUM_2,
+                        Keys.NUM_3, Keys.NUM_4, Keys.NUM_5, Keys.NUM_6 -> {
+                    if (labDebugAllowed()) debugCommand(keycode);
+                }
+                case Keys.BACKSPACE -> Gdx.app.exit();
+                default -> { return false; }
+            }
+            return true;
+        }
+
+        private static boolean labDebugAllowed() {
+            return Boolean.getBoolean("galaxy.experimental") && GamePanel.states == GamePanel.STATES.PLAY;
+        }
+
+        private static void debugCommand(int keycode) {
+            switch (keycode) {
                 case Keys.F8 -> {
                     // Быстрая проверка эволюции доступна только в экспериментальной сборке.
-                    if (Boolean.getBoolean("galaxy.experimental") && isGameState()) {
-                        var ship = GamePanel.player.progress();
-                        ship.earn(ship.xpToEvolution(), GamePanel.activeSeed());
-                    }
+                    var ship = GamePanel.player.progress();
+                    ship.earn(ship.xpToEvolution(), GamePanel.activeSeed());
                 }
                 case Keys.NUMPAD_ADD -> GamePanel.stepDebugWave(1);
                 case Keys.NUMPAD_SUBTRACT -> GamePanel.stepDebugWave(-1);
@@ -369,10 +404,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 case Keys.NUM_4 -> GamePanel.enemies.forEach(Enemy::setDoubDamage);
                 case Keys.NUM_5 -> GamePanel.player.gainSpeed();
                 case Keys.NUM_6 -> GamePanel.enemies.forEach(Enemy::setTripleDamage);
-                case Keys.BACKSPACE -> Gdx.app.exit();
-                default -> { return false; }
             }
-            return true;
         }
 
         @Override

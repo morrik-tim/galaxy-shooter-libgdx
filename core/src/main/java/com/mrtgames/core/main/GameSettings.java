@@ -55,8 +55,13 @@ public final class GameSettings {
             prefs.putInteger("music", music).putInteger("effects", effects).flush();
         }
         boolean fullscreen = Gdx.graphics.isFullscreen();
-        if (button(g, fullscreen ? "DISPLAY: FULLSCREEN" : "DISPLAY: WINDOWED", 200, 298, 270)
-                && setDisplay(!fullscreen)) prefs.putBoolean("fullscreen", !fullscreen).flush();
+        if (button(g, fullscreen ? "DISPLAY: FULLSCREEN" : "DISPLAY: WINDOWED", 200, 298, 270)) {
+            // GLFW может вызвать resize и повторный render прямо из смены режима.
+            // Завершаем текущую отрисовку, прежде чем заменять буферы окна.
+            Gdx.app.postRunnable(() -> {
+                if (setDisplay(!fullscreen)) prefs.putBoolean("fullscreen", !fullscreen).flush();
+            });
+        }
         if (button(g, vsync ? "V-SYNC: ON" : "V-SYNC: OFF", 200, 357, 270)) {
             vsync = !vsync;
             Gdx.graphics.setVSync(vsync);

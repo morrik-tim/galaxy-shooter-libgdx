@@ -1,6 +1,7 @@
 package com.mrtgames.core.spawning;
 
 import com.mrtgames.core.entities.Enemy;
+import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.spawning.ShipSpec.*;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -79,11 +80,16 @@ public final class CreateNewEnemies {
         }
         // Ограничиваем суммарное число усилений и тяжёлых корпусов в обычной группе.
         int budget = Math.min(14, wave / 3);
+        // В Hardcore первый истребитель появляется отдельно, а в первом рое их максимум два.
+        // Остальные места занимают разведчики. Соперники Nemesis приходят своим составом.
+        int fighterLimit = GamePanel.isHardcoreRun() && wave <= 4 ? Math.max(0, wave - 2) : Integer.MAX_VALUE;
+        int fighters = 0;
         int heavy = 0;
         int initial = ships.size();
         int total = Math.max(count, initial + 1);
         for (int i = initial; i < total; i++) {
             Role role = i == initial && debut != null ? debut : pool.get(rng.nextInt(pool.size()));
+            if (role == Role.FIGHTER && ++fighters == fighterLimit) pool.remove(Role.FIGHTER);
             if (role.radius >= 20 && (swarm || heavy >= 2) && role != debut) role = Role.SCOUT;
             if (role.radius >= 20) heavy++;
             if (role == Role.SUPPORT || role == Role.GUARDIAN || role == Role.CARRIER) pool.remove(role);

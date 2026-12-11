@@ -91,7 +91,7 @@ function Get-WixBinDirectory {
     New-Item -ItemType Directory -Path $toolDirectory -Force | Out-Null
     $archivePath = Join-Path $toolDirectory 'wix314-binaries.zip'
     $downloadUrl = 'https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip'
-    Write-Output 'Downloading the official portable WiX Toolset 3.14.1 binaries for jpackage...'
+    Write-Host 'Downloading the official portable WiX Toolset 3.14.1 binaries for jpackage...'
     Invoke-WebRequest -Uri $downloadUrl -OutFile $archivePath
     Expand-Archive -LiteralPath $archivePath -DestinationPath $toolDirectory -Force
 

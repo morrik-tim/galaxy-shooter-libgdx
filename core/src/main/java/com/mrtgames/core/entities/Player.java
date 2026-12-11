@@ -108,6 +108,12 @@ public class Player {
     private int power;
     private GameMode gameMode = GameMode.NORMAL;
     /** В обычном режиме значение -1 означает бесконечный боезапас. */
+    public int missiles = 1;
+    public void launchMissile() {
+        if (missiles <= 0) return;
+        missiles--;
+        GamePanel.bullets.add(new Bullet(270 + headingDegrees, getX(), getY(), progress, true));
+    }
     private int ammo = GameMode.NORMAL.getStartingAmmo();
     private ShipFault fault;
     private int faultTicks;
@@ -345,6 +351,7 @@ public class Player {
         progress.reset(this.gameMode);
         clearFault();
         regenTicks = 0;
+        missiles = 1;
         this.ammo = this.gameMode.getStartingAmmo();
         this.armor = this.gameMode.getStartingArmor();
         System.arraycopy(DEFAULT_REQUIRED_POWER, 0, this.requiredPower, 0, DEFAULT_REQUIRED_POWER.length);
@@ -436,11 +443,8 @@ public class Player {
 
         double inputLength = Math.hypot(horizontalInput, verticalInput);
         double acceleration = CLASSIC_ACCELERATION * (1 + handling) * response * boost * FIXED_STEP_SECONDS / inputLength;
-        double angle = Math.toRadians(this.headingDegrees);
-        double cos = Math.cos(angle);
-        double sin = Math.sin(angle);
-        this.velocityX += (horizontalInput * cos - verticalInput * sin) * acceleration;
-        this.velocityY += (horizontalInput * sin + verticalInput * cos) * acceleration;
+        velocityX += horizontalInput * acceleration;
+        velocityY += verticalInput * acceleration;
 
         limitSpeed(boost);
     }

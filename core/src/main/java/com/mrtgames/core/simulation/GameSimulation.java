@@ -190,7 +190,7 @@ public final class GameSimulation {
         }
         GamePanel.player.update();
         // Если боец остался без патронов против крепкого врага, через 6 секунд появится один запас.
-        if (GamePanel.isHardcoreRun() && GamePanel.player.getAmmo() == 0 && !GamePanel.enemies.isEmpty()) {
+        if (GamePanel.player.getAmmo() == 0 && !GamePanel.enemies.isEmpty()) {
             if (++supplyTicks >= 360) {
                 supplyTicks = 0;
                 if (GamePanel.powerUps.stream().noneMatch(p -> p.getType() == PowerUp.TYPE_AMMO)) {
@@ -220,7 +220,7 @@ public final class GameSimulation {
                 Enemy e = GamePanel.enemies.get(j);
                 var part = e.contact(bx, by, br);
                 if (part == BossEncounter.Part.MISS || !b.registerHit(e)) continue;
-                e.hitByShot(GamePanel.player.damagePercent(), part);
+                e.hitByShot(GamePanel.player.damagePercent() * (b.missile ? 4 : 1), part);
                 GamePanel.a_hit.sound();
                 if (b.isConsumed()) continue block2;
             }
@@ -261,6 +261,7 @@ public final class GameSimulation {
             }
             if (e.boss() != null) rewardBoss(e);
             this.tryDropPowerUp(e);
+            if (ThreadLocalRandom.current().nextDouble() < .08) GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_MISSILE, e.getX(), e.getY()));
             GamePanel.player.addScore(e.reward());
             GamePanel.player.progress().onKill(e.boss() != null);
             GamePanel.player.progress().earn(e.experience(), runSeed);
@@ -316,6 +317,7 @@ public final class GameSimulation {
             double distanceSquared = dx * dx + dy * dy;
             if (!(distanceSquared < radii * radii)) continue;
             int type = p.getType();
+            if (type == PowerUp.TYPE_MISSILE) { GamePanel.player.missiles++; showPickupFeedback(p, "+1 MISSILE"); GamePanel.a_pickup.sound(); }
             if (type == 1) {
                 boolean damaged = GamePanel.player.needsSystemRepair();
                 GamePanel.player.gainLife();
@@ -482,7 +484,7 @@ public final class GameSimulation {
     private void tryDropPowerUp(Enemy defeatedEnemy) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         // Последнее попадание может потратить весь запас; гарантируем патроны, чтобы забег не застрял.
-        if (GamePanel.isHardcoreRun() && GamePanel.player.getAmmo() == 0) {
+        if (GamePanel.player.getAmmo() == 0) {
             GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_AMMO,
                     defeatedEnemy.getX(), defeatedEnemy.getY()));
             return;
@@ -495,8 +497,7 @@ public final class GameSimulation {
         boolean canDropDoubleDamage = defeatedEnemy.canDropDoubleDamage();
         boolean canDropTripleDamage = defeatedEnemy.canDropTripleDamage();
         boolean canDropSpeed = GamePanel.player.getSpeed() < 6;
-        boolean canDropAmmo = GamePanel.isHardcoreRun()
-                && GamePanel.player.getAmmo() < GamePanel.getGameMode().getMaxAmmo();
+        boolean canDropAmmo = GamePanel.player.getAmmo() < GamePanel.getGameMode().getMaxAmmo();
         int ammoWeight = canDropAmmo ? getAmmoDropWeight() : 0;
         boolean canDropArmor = GamePanel.player.getArmor() < GamePanel.player.progress().maxArmor();
 

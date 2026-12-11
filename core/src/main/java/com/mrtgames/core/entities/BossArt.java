@@ -28,7 +28,7 @@ final class BossArt {
         g.draw(p);
     }
 
-    private static BufferedImage layer(Boss type, int mask) {
+    static BufferedImage layer(Boss type, int mask) {
         int id = type.ordinal();
         if (ATLAS[id][mask] != null) return ATLAS[id][mask];
         var sprite = new BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB);

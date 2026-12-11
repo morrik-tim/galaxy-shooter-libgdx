@@ -66,6 +66,22 @@ public final class ProgressSaveCheck {
             checkPerks(file);
             checkFaults();
             checkGunJam();
+            for (var mode : GameMode.values()) {
+                var pilot = new Player();
+                pilot.resetForNewRun(mode);
+                GamePanel.bullets = new ArrayList<>();
+                GamePanel.enemies = new ArrayList<>();
+                check(pilot.getAmmo() == 500 && pilot.missiles == 1, "Стартовый боезапас");
+                pilot.launchMissile();
+                pilot.launchMissile();
+                check(GamePanel.bullets.size() == 1 && GamePanel.bullets.get(0).missile &&
+                        pilot.getAmmo() == 500 && pilot.missiles == 0, "Отдельный расход ракет");
+                GamePanel.bullets.get(0).update();
+                var cp = new Checkpoint(1,0,pilot.getLives(),0,0,3,mode,500,pilot.getArmor(),true,
+                        42,pilot.progress().snapshot(),RivalFleet.EMPTY,0);
+                new ProgressSave(file).save(cp);
+                check(cp.equals(new ProgressSave(file).checkpoint()), "Нулевой запас ракет после загрузки");
+            }
             checkHullLinksAndBreach(file);
             System.out.println("ProgressSave checks passed");
         } finally {

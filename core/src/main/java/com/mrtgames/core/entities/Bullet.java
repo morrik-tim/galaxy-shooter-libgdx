@@ -17,11 +17,16 @@ public class Bullet {
     private int hits;
 	private static final Color TRAIL = new Color(255, 167, 66, 90);
     private boolean consumed;
+    public final boolean missile;
 
     /** Создаёт снаряд в точке выстрела; угол задаётся в градусах. */
     public Bullet(double angle, int x, int y, ShipProgress ship) {
-        bounces = ship.effectivePerk(Perk.BOUNCE);
-        int extra = ship.effectivePerk(Perk.PIERCE);
+        this(angle,x,y,ship,false);
+    }
+    public Bullet(double angle,int x,int y,ShipProgress ship,boolean missile) {
+        this.missile = missile;
+        bounces = missile ? 0 : ship.effectivePerk(Perk.BOUNCE);
+        int extra = missile ? 0 : ship.effectivePerk(Perk.PIERCE);
         pierced = extra == 0 ? null : new Enemy[extra];
         this.x = x;
         this.y = y;
@@ -64,6 +69,20 @@ public class Bullet {
 
     /** Перемещает снаряд на один шаг и сообщает, пора ли удалить его с экрана. */
     public boolean update() {
+        if (missile) {
+            Enemy target = null;
+            double nearest = Double.POSITIVE_INFINITY;
+            for (var enemy : GamePanel.enemies) {
+                double distance = Math.hypot(enemy.getX()-x, enemy.getY()-y);
+                if (!enemy.isDead() && distance < nearest) { nearest = distance; target = enemy; }
+            }
+            if (target != null) {
+                double angle = Math.atan2(dy,dx);
+                double turn = Math.IEEEremainder(Math.atan2(target.getY()-y,target.getX()-x)-angle, 2*Math.PI);
+                angle += Math.max(-.18,Math.min(.18,turn));
+                dx = 5*Math.cos(angle); dy = 5*Math.sin(angle);
+            }
+        }
         this.x += this.dx;
         this.y += this.dy;
         boolean wallX = x < 0 || x > GamePanel.WIDTH;
@@ -85,6 +104,10 @@ public class Bullet {
 
     public void draw(Graphics2D g) {
         int headX = (int) Math.round(x), headY = (int) Math.round(y);
+        if (missile) {
+            g.setColor(UiTheme.DANGER);
+            g.fillOval(headX-4,headY-4,8,8);
+        }
         g.setColor(TRAIL);
         g.drawLine((int) Math.round(x - dx), (int) Math.round(y - dy), headX, headY);
         g.setColor(pierced != null ? Perk.PIERCE.color : bounces > 0 ? Perk.BOUNCE.color : UiTheme.GOLD);

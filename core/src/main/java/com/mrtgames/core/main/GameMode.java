@@ -2,9 +2,9 @@ package com.mrtgames.core.main;
 
 /** Сложность забега, схема управления и ограничения на боезапас и броню. */
 public enum GameMode {
-    EASY("EASY", 4, 0.8, -1, 2, 0, 0, 3),
-    NORMAL("NORMAL", 3, 1.0, -1, 1, 0, 0, 2),
-    HARDCORE("HARDCORE", 2, 1.08, 160, 1, 240, 40, 3);
+    EASY("EASY", 4, 0.8, 500, 2, 750, 60, 3),
+    NORMAL("NORMAL", 3, 1.0, 500, 1, 750, 50, 2),
+    HARDCORE("HARDCORE", 2, 1.08, 500, 1, 750, 40, 3);
 
     private final String displayName;
     private final int startingLives;
@@ -60,7 +60,7 @@ public enum GameMode {
     }
 
     public boolean hasLimitedAmmo() {
-        return this == HARDCORE;
+        return true;
     }
 
     /** Переключает сложность по кругу: обычный режим, хардкор, лёгкий режим. */

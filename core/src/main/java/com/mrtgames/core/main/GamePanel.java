@@ -52,7 +52,6 @@ public class GamePanel
     private final GameRenderer renderer = new GameRenderer();
     private static GameSimulation activeSimulation;
     private static ProgressSave profile;
-    private static boolean mouseAim;
     private static GameMode selectedMode = GameMode.NORMAL;
     private static GameMode gameMode = GameMode.NORMAL;
     private float updateAccumulator;
@@ -112,8 +111,6 @@ public class GamePanel
     public void initialize() {
         player = new Player();
         profile = new ProgressSave();
-        ProgressSave.Checkpoint savedProgress = profile.checkpoint();
-        mouseAim = savedProgress != null && savedProgress.mouseAim();
         selectedMode = GameMode.NORMAL;
         gameMode = GameMode.NORMAL;
         bullets = new ArrayList<>();
@@ -274,6 +271,7 @@ public class GamePanel
         player.restoreFromCheckpoint(checkpoint.ship(), checkpoint.score(), checkpoint.powerLevel(),
                 checkpoint.power(), checkpoint.speed(), checkpoint.gameMode(), checkpoint.ammo(),
                 checkpoint.armor());
+        player.missiles = checkpoint.missiles();
         activeSimulation.resumeAtWave(checkpoint.waveNumber(), checkpoint.fleet(), checkpoint.runSeed());
         clearRunInput();
         states = STATES.PLAY;
@@ -290,7 +288,7 @@ public class GamePanel
         }
         ProgressSave.Checkpoint checkpoint = new ProgressSave.Checkpoint(wave, player.getScore(), player.getLives(),
                 player.getPowerLevel(), player.getPower(), player.getSpeed(), gameMode,
-                player.getAmmo(), player.getArmor(), mouseAim, activeSimulation.runSeed(), player.progress().snapshot(), activeSimulation.fleet());
+                player.getAmmo(), player.getArmor(), true, activeSimulation.runSeed(), player.progress().snapshot(), activeSimulation.fleet(), player.missiles);
         profile.save(checkpoint);
     }
 
@@ -312,12 +310,9 @@ public class GamePanel
     }
 
     public static boolean usesMouseAim() {
-        return mouseAim;
+        return true;
     }
 
-    public static void toggleMouseAim() {
-        mouseAim = !mouseAim;
-    }
 
     public static GameMode getSelectedMode() {
         return selectedMode;

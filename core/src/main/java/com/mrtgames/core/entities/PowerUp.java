@@ -12,6 +12,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class PowerUp {
     public static final int TYPE_AMMO = 9;
     public static final int TYPE_ARMOR = 10;
+    public static final int TYPE_MISSILE = 16;
     public static final int TYPE_SCRAP = 15;
     private static final int TOKEN_RADIUS = 9;
     private static final int GLOW_RADIUS = 13;
@@ -62,7 +63,7 @@ public class PowerUp {
     private boolean destroyed;
 
     public PowerUp(int type, double x, double y) {
-        if (type < 1 || type > TYPE_SCRAP) {
+        if (type < 1 || type > TYPE_MISSILE) {
             throw new IllegalArgumentException("Неизвестный тип бонуса: " + type);
         }
         this.type = type;
@@ -117,6 +118,7 @@ public class PowerUp {
                 this.color = UiTheme.GOLD;
                 this.r = 5;
             }
+            case TYPE_MISSILE -> { this.color = UiTheme.DANGER; this.r = 5; }
             case TYPE_SCRAP -> {
                 this.color = Perk.SALVAGE.color;
                 this.r = 4;
@@ -321,6 +323,7 @@ public class PowerUp {
                 g.drawLine(centerX, centerY - 3, centerX + 4, centerY + 4);
                 g.drawLine(centerX - 4, centerY - 5, centerX + 4, centerY - 5);
             }
+            case TYPE_MISSILE -> g.fillPolygon(new int[]{centerX,centerX-4,centerX+4},new int[]{centerY-6,centerY+4,centerY+4},3);
             case 13, TYPE_SCRAP -> {
                 g.fillRect(centerX - 4, centerY - 1, 9, 3);
                 g.fillRect(centerX - 1, centerY - 4, 3, 9);

@@ -13,10 +13,12 @@ public final class ShipReport {
     private static final int PAGE_SIZE = 3;
     private GamePanel.STATES source;
     private int page;
-    private boolean dossier;
+    private enum Page { REPORT, DOSSIER, GUIDE }
+    private Page section = Page.REPORT;
+    private final EnemyGuide guide = new EnemyGuide();
     private int officer;
 
-    private boolean hover(int x, int y, int width) {
+    private static boolean hover(int x, int y, int width) {
         return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, x, y, width, 32);
     }
 
@@ -27,7 +29,8 @@ public final class ShipReport {
     public boolean openIfClicked(int y) {
         if (!GamePanel.leftMouse || !hover(CENTER, y, 270)) return false;
         source = GamePanel.states;
-        dossier = false;
+        section = Page.REPORT;
+        guide.reset();
         officer = 0;
         page = Math.max(0, (GamePanel.player.progress().evolution().history().size() - 1) / PAGE_SIZE);
         GamePanel.states = GamePanel.STATES.REPORT;
@@ -35,12 +38,17 @@ public final class ShipReport {
     }
 
     public void close() {
-        if (dossier) dossier = false;
+        if (section != Page.REPORT) section = Page.REPORT;
         else GamePanel.states = source;
     }
 
     public void draw(Graphics2D g) {
-        if (dossier) { drawDossier(g); return; }
+        if (section == Page.DOSSIER) { drawDossier(g); return; }
+        if (section == Page.GUIDE) {
+            guide.draw(g);
+            if (button(g, "BACK", CENTER, 540, 240)) close();
+            return;
+        }
         var player = GamePanel.player;
         var ship = player.progress();
         var history = ship.evolution().history();
@@ -70,8 +78,9 @@ public final class ShipReport {
         }
         if (page > 0 && button(g, "PREV", 118, 485, 96)) page--;
         if (start + PAGE_SIZE < history.size() && button(g, "NEXT", 282, 485, 96)) page++;
-        if (button(g, "RIVALS", 120, 540, 144)) dossier = true;
-        if (button(g, "BACK", 280, 540, 144)) close();
+        if (button(g, "RIVALS", 87, 540, 100)) section = Page.DOSSIER;
+        if (button(g, "FIELD GUIDE", CENTER, 540, 116)) section = Page.GUIDE;
+        if (button(g, "BACK", 313, 540, 100)) close();
     }
 
     /** Журнал открывается из сводки как во время забега, так и после поражения. */
@@ -108,7 +117,7 @@ public final class ShipReport {
         if (button(g, "BACK", CENTER, 540, 240)) close();
     }
 
-    private boolean button(Graphics2D g, String title, int x, int y, int width) {
+    static boolean button(Graphics2D g, String title, int x, int y, int width) {
         boolean hovered = hover(x, y, width);
         UiTheme.drawButton(g, title, x, y, width, 32, hovered, false);
         return hovered && GamePanel.leftMouse;

@@ -9,7 +9,7 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 
 /** Общий атлас вариантов корпуса. Геометрию создаём один раз, без генерации изображений в кадре. */
-final class EnemySprites {
+public final class EnemySprites {
     private EnemySprites() {}
 
     // Половины силуэтов от носа к корме. Второй борт строится зеркально.
@@ -33,6 +33,12 @@ final class EnemySprites {
 
     static {
         for (int i = 0; i < VARIANTS; i++) SPRITES[i] = makeSprites(i);
+    }
+
+    /** В справочнике используются те же изображения целых корпусов, что и в бою. */
+    public static void drawPreview(Graphics2D g, ShipSpec spec, int x, int y, int size) {
+        var sprite = spec.boss() == ShipSpec.Boss.NONE ? image(spec, false) : BossArt.layer(spec.boss(), 3);
+        g.drawImage(sprite, x - size / 2, y - size / 2, size, size, null);
     }
 
     static BufferedImage image(ShipSpec spec, boolean hit) {

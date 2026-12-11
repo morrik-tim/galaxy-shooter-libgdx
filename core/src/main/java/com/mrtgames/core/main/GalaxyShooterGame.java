@@ -238,7 +238,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     }
 
     private boolean crosshairActive;
-    private boolean leftWasDown;
+    private boolean leftWasDown, missileHeld, boostHeld;
     private boolean firingWithMouse;
 
     /** Переводит координаты указателя из размера окна в логические координаты игры. */
@@ -261,7 +261,21 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         if (!aiming || !leftDown) firingWithMouse = false;
         else if (!leftWasDown && overField) firingWithMouse = true;
         if (GamePanel.usesMouseAim() && GamePanel.player != null) {
-            GamePanel.player.setFiring(firingWithMouse);
+            boolean mouse = overField && (!leftDown || firingWithMouse);
+            GamePanel.player.setFiring(playing && Controls.FIRE.held(mouse));
+            GamePanel.player.setUp(playing && Controls.UP.held(mouse));
+            GamePanel.player.setDown(playing && Controls.DOWN.held(mouse));
+            GamePanel.player.setLeft(playing && Controls.LEFT.held(mouse));
+            GamePanel.player.setRight(playing && Controls.RIGHT.held(mouse));
+            boolean boost = playing && Controls.BOOST.held(mouse);
+            if (boost != boostHeld) {
+                GamePanel.player.setShifting(boost);
+                GamePanel.setShiftTimer(boost ? System.nanoTime() : 0L);
+            }
+            boostHeld = boost;
+            boolean launch = playing && Controls.MISSILE.held(mouse);
+            if (launch && !missileHeld) GamePanel.player.launchMissile();
+            missileHeld = launch;
         }
         // Нажатие, начавшее очередь, не активирует паузу при перемещении мыши через HUD.
         // В меню учитываем только новый клик, чтобы удержание не переходило между экранами.
@@ -279,22 +293,10 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         /** Начинает движение/стрельбу при удержании клавиш и обрабатывает команды меню. */
         @Override
         public boolean keyDown(int keycode) {
+            if (Controls.open) { Controls.capture(keycode); return true; }
             if (GamePanel.player == null) return false;
             if (GamePanel.states == GamePanel.STATES.EVOLUTION) return true;
             switch (keycode) {
-                case Keys.A, Keys.LEFT -> GamePanel.player.setLeft(true);
-                case Keys.D, Keys.RIGHT -> GamePanel.player.setRight(true);
-                case Keys.W, Keys.UP -> GamePanel.player.setUp(true);
-                case Keys.S, Keys.DOWN -> GamePanel.player.setDown(true);
-                case Keys.SPACE -> {
-                    if (isGameState() && !GamePanel.usesMouseAim()) GamePanel.player.setFiring(true);
-                }
-                case Keys.SHIFT_LEFT, Keys.SHIFT_RIGHT -> {
-                    if (isGameState()) {
-                        GamePanel.setShiftTimer(System.nanoTime());
-                        GamePanel.player.setShifting(true);
-                    }
-                }
                 case Keys.ESCAPE -> {
                     if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.states = GamePanel.STATES.MENU;
                     else if (GamePanel.states == GamePanel.STATES.REPORT) GamePanel.shipReport.close();
@@ -316,6 +318,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         /** Останавливает удерживаемые действия и выполняет разовые команды по отпусканию клавиши. */
         @Override
         public boolean keyUp(int keycode) {
+            if (Controls.open) return true;
             if (GamePanel.player == null) return false;
             if (GamePanel.states == GamePanel.STATES.EVOLUTION) {
                 switch (keycode) {
@@ -328,17 +331,6 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 return true;
             }
             switch (keycode) {
-                case Keys.A, Keys.LEFT -> GamePanel.player.setLeft(false);
-                case Keys.D, Keys.RIGHT -> GamePanel.player.setRight(false);
-                case Keys.W, Keys.UP -> GamePanel.player.setUp(false);
-                case Keys.S, Keys.DOWN -> GamePanel.player.setDown(false);
-                case Keys.SPACE -> {
-                    if (!GamePanel.usesMouseAim()) GamePanel.player.setFiring(false);
-                }
-                case Keys.SHIFT_LEFT, Keys.SHIFT_RIGHT -> {
-                    GamePanel.player.setShifting(false);
-                    GamePanel.setShiftTimer(0L);
-                }
                 case Keys.ENTER -> {
                     GamePanel.enter = false;
                     if (GamePanel.states == GamePanel.STATES.MENUDEF) {
@@ -378,6 +370,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
 
         @Override
         public boolean touchDown(int screenX, int screenY, int pointer, int button) {
+            if (Controls.open) Controls.capture(-1-button);
             if (button == com.badlogic.gdx.Input.Buttons.LEFT) GamePanel.leftMouse = true;
             return true;
         }

@@ -1,0 +1,70 @@
+package com.mrtgames.core.main;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input.Keys;
+import com.mrtgames.core.ui.UiTheme;
+import java.awt.Graphics2D;
+
+/** Два независимых назначения на действие. Отрицательные номера обозначают кнопки мыши. */
+public enum Controls {
+    UP(Keys.W, Keys.UP), DOWN(Keys.S, Keys.DOWN), LEFT(Keys.A, Keys.LEFT), RIGHT(Keys.D, Keys.RIGHT),
+    BOOST(Keys.SHIFT_LEFT, Keys.SHIFT_RIGHT), FIRE(-1, Keys.SPACE), MISSILE(-2, Keys.C);
+    private final int[] slots;
+    private static Controls waiting;
+    private static int column;
+    public static boolean open;
+    private static boolean loaded, skipClick;
+    Controls(int first, int second) { slots = new int[]{first, second}; }
+    private static void load() {
+        if (loaded) return;
+        var prefs = Gdx.app.getPreferences("GalaxyShooterControls");
+        for (var action : values()) for (int i=0;i<2;i++)
+            action.slots[i] = prefs.getInteger(action.name()+i, action.slots[i]);
+        loaded = true;
+    }
+    public boolean held(boolean allowMouse) {
+        load();
+        for (int code : slots) {
+            if (code > 0 && Gdx.input.isKeyPressed(code)) return true;
+            if (code < 0 && allowMouse && Gdx.input.isButtonPressed(-code-1)) return true;
+        }
+        return false;
+    }
+    public static void capture(int code) {
+        if (code == Keys.ESCAPE) { if (waiting == null) open = false; waiting = null; return; }
+        if (waiting == null) return;
+        if (code == Keys.ENTER || code == Keys.BACKSPACE || code == Keys.R || code == Keys.F ||
+                code == Keys.F8 || (code >= Keys.NUM_0 && code <= Keys.NUM_6) ||
+                code == Keys.NUMPAD_ADD || code == Keys.NUMPAD_SUBTRACT) return;
+        var prefs = Gdx.app.getPreferences("GalaxyShooterControls");
+        for (var action : values()) for (int i=0;i<2;i++) if (action.slots[i]==code) {
+            action.slots[i]=0; prefs.putInteger(action.name()+i,0);
+        }
+        waiting.slots[column]=code;
+        prefs.putInteger(waiting.name()+column,code).flush();
+        waiting=null;
+        skipClick=code==-1;
+    }
+    public static void draw(Graphics2D g) {
+        load();
+        UiTheme.drawPanel(g,200,300,370,540);
+        UiTheme.drawTitle(g,"CONTROLS",200,90,UiTheme.CYAN);
+        boolean click=GamePanel.leftMouse && !skipClick;
+        skipClick=false;
+        for(var action:values()) {
+            int y=146+47*action.ordinal();
+            UiTheme.drawCenteredText(g,action.name(),72,y+5,UiTheme.BODY_FONT,UiTheme.TEXT);
+            for(int i=0;i<2;i++) {
+                int x=175+i*114, code=action.slots[i];
+                boolean hover=UiTheme.contains(GamePanel.mouseX,GamePanel.mouseY,x,y,108,34);
+                String label=code==0?"—":code==-1?"LMB":code==-2?"RMB":code<0?"MOUSE "+(-code):Keys.toString(code);
+                UiTheme.drawButton(g,waiting==action && column==i?"PRESS...":label,x,y,108,34,hover,false);
+                if(click && hover){waiting=action;column=i;}
+            }
+        }
+        UiTheme.drawCenteredText(g,"Select a slot, then press a key or mouse button.",200,480,UiTheme.SMALL_FONT,UiTheme.MUTED);
+        boolean back=UiTheme.contains(GamePanel.mouseX,GamePanel.mouseY,200,524,180,36);
+        UiTheme.drawButton(g,"BACK",200,524,180,36,back,false);
+        if(click && back){waiting=null;open=false;}
+    }
+}

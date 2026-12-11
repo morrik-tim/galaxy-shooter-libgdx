@@ -122,8 +122,11 @@ public class Enemy {
         r = spec.role().radius + (rank - 1) * 4 + tier * 9;
         double growth = (wave - 1.0) / (wave + 39.0);
         // Новые противники растут вместе с поколением. Уже появившиеся сохраняют здоровье.
-        int mark = GamePanel.player == null ? 1 : GamePanel.player.progress().evolution().mark();
-        maxHealth = (int) Math.round((1 + .5 * (mark - 1)) * (r - 6) * (1 + 0.50 * growth) * spec.rarity().health)
+        // Дополнительная прочность набирается по уровням после первой эволюции.
+        int level = GamePanel.player == null ? 1 : GamePanel.player.progress().level();
+        double growthAfterEvolution = Math.max(0, level - ShipProgress.LEVELS_PER_MARK - 1)
+                / (double) ShipProgress.LEVELS_PER_MARK;
+        maxHealth = (int) Math.round((1 + .5 * growthAfterEvolution) * (r - 6) * (1 + 0.50 * growth) * spec.rarity().health)
                 + rivalLevel * 3 + tier * 8;
         health = maxHealth * 100;
         boss = spec.boss() == Boss.NONE ? null : new BossEncounter(spec, maxHealth);

@@ -65,6 +65,7 @@ public final class ProgressSaveCheck {
             checkFleet(file);
             checkShip(file);
             checkEvolution(file);
+            checkLateGenerationBalance();
             checkPerks(file);
             checkFaults();
             checkGunJam();
@@ -93,6 +94,37 @@ public final class ProgressSaveCheck {
             Files.deleteIfExists(file);
             Files.delete(dir);
         }
+    }
+
+    /** Проверяем реальные попадания и подбор из пустого запаса на десяти последовательных переходах. */
+    private static void checkLateGenerationBalance() {
+        var pilot = new Player();
+        GamePanel.player = pilot;
+        var mode = GameMode.HARDCORE;
+        pilot.resetForNewRun(mode);
+        var ship = pilot.progress();
+        var boss = CreateNewEnemies.plan(100, null, 17).get(0);
+        for (int generation = 1; generation <= 10; generation++) {
+            ship.earn(ship.xpToEvolution(), 17);
+            int before = hitsToDefeat(boss);
+            pilot.evolve(ship.evolution().choices(17).get(generation % 3), 17);
+            int after = hitsToDefeat(boss);
+            check(after >= before && after - before <= Math.max(2, before / 20),
+                    "Плавный рост прочности флагмана при смене поколения");
+            pilot.restoreFromCheckpoint(ship.snapshot(), 0, 0, 0, 3, mode, 0, 0);
+            check(pilot.collectAmmo() == 80 && pilot.getAmmo() == 80, "Полный залп получает 80 патронов");
+        }
+    }
+
+    private static int hitsToDefeat(com.mrtgames.core.spawning.ShipSpec spec) {
+        var enemy = new Enemy(spec, 100);
+        int hits = 0;
+        while (!enemy.isDead() && hits < 10000) {
+            enemy.hit(100);
+            hits++;
+        }
+        check(enemy.isDead(), "Флагман уязвим на поздних поколениях");
+        return hits;
     }
 
     private static void checkReplacement(Path file, Checkpoint wave) throws IOException {

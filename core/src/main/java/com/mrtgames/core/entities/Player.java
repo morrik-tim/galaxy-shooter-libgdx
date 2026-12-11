@@ -227,6 +227,15 @@ public class Player {
         this.recoveryTimer = System.nanoTime();
     }
 
+    /** В Hardcore ящик даёт больше патронов по мере роста залпа, даже при пустом магазине. */
+    public int collectAmmo() {
+        int amount = gameMode.getAmmoPickupAmount();
+        if (gameMode == GameMode.HARDCORE) {
+            amount += 10 * Math.min(4, progress.upgrades(VOLLEY));
+        }
+        return gainAmmo(amount);
+    }
+
     /** Пополняет запас патронов, не превышая вместимость хардкорного режима. */
     public int gainAmmo(int amount) {
         if (!this.gameMode.hasLimitedAmmo() || amount <= 0) return 0;

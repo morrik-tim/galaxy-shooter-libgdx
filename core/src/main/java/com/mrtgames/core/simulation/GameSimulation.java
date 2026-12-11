@@ -369,7 +369,7 @@ public final class GameSimulation {
                 GamePanel.a_pickup.sound();
             }
             if (type == PowerUp.TYPE_AMMO) {
-                int gainedAmmo = GamePanel.player.gainAmmo(GamePanel.getGameMode().getAmmoPickupAmount());
+                int gainedAmmo = GamePanel.player.collectAmmo();
                 showPickupFeedback(p, "AMMO +" + gainedAmmo);
                 GamePanel.a_pickup.sound();
             }

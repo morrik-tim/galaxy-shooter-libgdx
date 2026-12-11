@@ -31,7 +31,7 @@ public enum Controls {
         return false;
     }
     public static void capture(int code) {
-        if (code == Keys.ESCAPE) { if (waiting == null) open = false; waiting = null; return; }
+        if (code == Keys.ESCAPE) { if (waiting == null) { open = false; GameSettings.ignoreEscapeRelease = true; } waiting = null; return; }
         if (waiting == null) return;
         if (code == Keys.ENTER || code == Keys.BACKSPACE || code == Keys.R || code == Keys.F ||
                 code == Keys.F8 || (code >= Keys.NUM_0 && code <= Keys.NUM_6) ||

@@ -14,6 +14,7 @@ import javax.sound.sampled.UnsupportedAudioFileException;
 public class Audio {
     private final String track;
     private final double volume;
+    private double level = 1.0;
     private Clip clip;
     private Clip overlapClip;
     private boolean preparationAttempted;
@@ -44,7 +45,7 @@ public class Audio {
 
     /** Останавливает текущий звук и запускает клип с начала. */
     public void sound() {
-        if (isUnavailable()) return;
+        if (level == 0 || isUnavailable()) return;
         clip.stop();
         clip.setFramePosition(0);
         clip.start();
@@ -52,7 +53,7 @@ public class Audio {
 
     /** Проигрывает звук в свободном голосе, не обрывая хвост предыдущего выстрела. */
     public void playPolyphonic() {
-        if (isUnavailable()) return;
+        if (level == 0 || isUnavailable()) return;
         Clip voice = !isClipRunning(clip) ? clip
                 : overlapClip != null && overlapClip.isOpen() && !overlapClip.isRunning() ? overlapClip : null;
         if (voice == null) return;
@@ -62,7 +63,7 @@ public class Audio {
 
     /** Воспроизводит подготовленный клип по кругу, пока его явно не остановят. */
     public void loop() {
-        if (isUnavailable()) return;
+        if (level == 0 || isUnavailable()) return;
         stopOverlapVoice();
         clip.stop();
         clip.setFramePosition(0);
@@ -127,11 +128,18 @@ public class Audio {
         }
     }
 
-    /** Громкость постоянна, поэтому настраиваем каждый голос только при открытии. */
+    /** Сохраняет относительный баланс эффектов и обновляет оба голоса стрельбы. */
+    public void setLevel(int percent) {
+        level = Math.max(0, Math.min(100, percent)) / 100.0;
+        if (level == 0) stop();
+        if (clip != null) applyVolume(clip);
+        if (overlapClip != null) applyVolume(overlapClip);
+    }
+
     private void applyVolume(Clip voice) {
         if (!voice.isControlSupported(FloatControl.Type.MASTER_GAIN)) return;
         FloatControl control = (FloatControl) voice.getControl(FloatControl.Type.MASTER_GAIN);
-        double linearVolume = Math.max(0.0, Math.min(1.0, volume));
+        double linearVolume = Math.max(0.0, Math.min(1.0, volume * level));
         float targetGain = linearVolume <= 0.0
                 ? control.getMinimum()
                 : (float) (20.0 * Math.log10(linearVolume));

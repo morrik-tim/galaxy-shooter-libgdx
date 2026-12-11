@@ -2,6 +2,7 @@ package com.mrtgames.core.screens;
 
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.main.Controls;
+import com.mrtgames.core.main.GameSettings;
 import com.mrtgames.core.main.GameVersion;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.main.GameMode;
@@ -32,7 +33,7 @@ public class MainMenu {
 
     /** Обрабатывает наведение, запуск игры и выход из главного меню. */
     public void update() {
-        if (Controls.open) return;
+        if (Controls.open || GameSettings.open) return;
         int centerX = GamePanel.WIDTH / 2;
         int startY = 342;
         ProgressSave.Checkpoint checkpoint = GamePanel.getSavedProgress();
@@ -57,7 +58,7 @@ public class MainMenu {
         if (modeHovered && mouseClicked) {
             GamePanel.toggleSelectedMode();
         } else if (controlsHovered && mouseClicked) {
-            Controls.open = true;
+            GameSettings.open = true;
             GamePanel.leftMouse = false;
         } else if (hasCheckpoint && continueHovered && mouseClicked) {
             GamePanel.continueSavedRun();
@@ -73,6 +74,7 @@ public class MainMenu {
     /** Рисует главное меню в едином стиле с остальными экранами игры. */
     public void draw(Graphics2D g) {
         if (Controls.open) { Controls.draw(g); return; }
+        if (GameSettings.open) { GameSettings.draw(g); return; }
         int centerX = GamePanel.WIDTH / 2;
         int centerY = GamePanel.HEIGHT / 2;
         UiTheme.drawPanel(g, centerX, centerY, 340, 480);
@@ -83,7 +85,7 @@ public class MainMenu {
         GameMode selectedMode = GamePanel.getSelectedMode();
         UiTheme.drawButton(g, "MODE: " + selectedMode.getDisplayName(), centerX, MODE_CENTER_Y,
                 MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT, modeHovered, false);
-        UiTheme.drawButton(g, "CONTROLS",
+        UiTheme.drawButton(g, "SETTINGS",
                 centerX, CONTROLS_CENTER_Y, MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT, controlsHovered, false);
         ProgressSave.Checkpoint checkpoint = GamePanel.getSavedProgress();
         if (checkpoint == null) {
@@ -102,7 +104,7 @@ public class MainMenu {
             UiTheme.drawButton(g, "EXIT", centerX, SAVED_EXIT_BUTTON_Y,
                     BUTTON_WIDTH, SAVED_BUTTON_HEIGHT, exitHovered, false);
         }
-        String controls = "MOUSE AIM   ·   SEE CONTROLS FOR BINDINGS";
+        String controls = "MOUSE AIM   ·   SETTINGS FOR CONTROLS";
         UiTheme.drawCenteredText(g, controls, centerX, 512,
                 UiTheme.SMALL_FONT, UiTheme.MUTED);
         UiTheme.drawCenteredText(g, "DEVELOPED BY MARAT", centerX, GamePanel.HEIGHT - 43,

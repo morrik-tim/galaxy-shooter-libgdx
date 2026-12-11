@@ -71,6 +71,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         initializeBackdropStars();
         Gdx.input.setInputProcessor(new LegacyInput());
         legacyEngine.initialize();
+        GameSettings.load();
     }
 
     private void resizeFrame(int width, int height) {
@@ -294,6 +295,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         @Override
         public boolean keyDown(int keycode) {
             if (Controls.open) { Controls.capture(keycode); return true; }
+            if (GameSettings.open) return true;
             if (GamePanel.player == null) return false;
             if (GamePanel.states == GamePanel.STATES.EVOLUTION) return true;
             switch (keycode) {
@@ -319,6 +321,11 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         @Override
         public boolean keyUp(int keycode) {
             if (Controls.open) return true;
+            if (GameSettings.open) {
+                if (keycode == Keys.ESCAPE && !GameSettings.ignoreEscapeRelease) GameSettings.open = false;
+                GameSettings.ignoreEscapeRelease = false;
+                return true;
+            }
             if (GamePanel.player == null) return false;
             if (GamePanel.states == GamePanel.STATES.EVOLUTION) {
                 switch (keycode) {

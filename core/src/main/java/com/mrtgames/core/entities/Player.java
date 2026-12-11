@@ -425,7 +425,7 @@ public class Player {
         }
     }
 
-    /** Тяга задаётся относительно носа. В классических режимах нос всегда направлен вверх. */
+    /** Тяга задаётся относительно носа. Поворот меняет направление ускорения, накопленная скорость сохраняется. */
     private void updateVelocity() {
         double boost = this.shifting ? BOOST_MULTIPLIER : 1.0;
         int horizontalInput = (this.right ? 1 : 0) - (this.left ? 1 : 0);
@@ -443,8 +443,11 @@ public class Player {
 
         double inputLength = Math.hypot(horizontalInput, verticalInput);
         double acceleration = CLASSIC_ACCELERATION * (1 + handling) * response * boost * FIXED_STEP_SECONDS / inputLength;
-        velocityX += horizontalInput * acceleration;
-        velocityY += verticalInput * acceleration;
+        double heading = Math.toRadians(headingDegrees);
+        double cos = Math.cos(heading);
+        double sin = Math.sin(heading);
+        velocityX += (horizontalInput * cos - verticalInput * sin) * acceleration;
+        velocityY += (horizontalInput * sin + verticalInput * cos) * acceleration;
 
         limitSpeed(boost);
     }

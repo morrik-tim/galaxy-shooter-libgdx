@@ -66,6 +66,7 @@ public final class ProgressSaveCheck {
             checkPerks(file);
             checkFaults();
             checkGunJam();
+            checkRelativeThrust();
             for (var mode : GameMode.values()) {
                 var pilot = new Player();
                 pilot.resetForNewRun(mode);
@@ -161,6 +162,8 @@ public final class ProgressSaveCheck {
             player.setUp(true);
             var reference = new Player();
             reference.setUp(true);
+            GamePanel.mouseX = reference.getX();
+            GamePanel.mouseY = 0;
             int frames = fault == ShipFault.DRIVE ? 100 : 35;
             for (int i = 0; i < frames; i++) {
                 reference.update();
@@ -220,6 +223,31 @@ public final class ProgressSaveCheck {
         Files.writeString(file, "4|420\n11|9|40|3|0|0|3|NORMAL|-1|1|MOUSE|0|0|0|121|0|0|75|0|1|1|1|1|1|1|0|-|1|2|3|0|5|1");
         var old = new ProgressSave(file).checkpoint().ship();
         check(old.breachThroughWave() == 0 && old.scars() == 0 && old.kills() == 5, "Перенос версии 11");
+    }
+
+    private static void checkRelativeThrust() {
+        for (int[] facing : new int[][]{{0,-1},{1,0},{0,1},{-1,0}}) {
+            for (int key = 0; key < 4; key++) {
+                var pilot = new Player();
+                int x = pilot.getX(), y = pilot.getY();
+                GamePanel.mouseX = x + 120 * facing[0];
+                GamePanel.mouseY = y + 3 + 120 * facing[1];
+                pilot.setUp(key == 0);
+                pilot.setDown(key == 1);
+                pilot.setRight(key == 2);
+                pilot.setLeft(key == 3);
+                for (int tick = 0; tick < 16; tick++) pilot.update();
+                int dx = pilot.getX() - x, dy = pilot.getY() - y;
+                int forward = dx * facing[0] + dy * facing[1];
+                int right = dy * facing[0] - dx * facing[1];
+                check(switch (key) {
+                    case 0 -> forward > 0;
+                    case 1 -> forward < 0;
+                    case 2 -> right > 0;
+                    default -> right < 0;
+                }, "Тяга относительно корабля");
+            }
+        }
     }
 
     private static void checkGunJam() {

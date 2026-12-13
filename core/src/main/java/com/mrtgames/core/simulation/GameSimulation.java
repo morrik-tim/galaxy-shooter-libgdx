@@ -319,7 +319,11 @@ public final class GameSimulation {
             double distanceSquared = dx * dx + dy * dy;
             if (!(distanceSquared < radii * radii)) continue;
             int type = p.getType();
-            if (type == PowerUp.TYPE_MISSILE) { GamePanel.player.missiles++; showPickupFeedback(p, "+1 MISSILE"); GamePanel.a_pickup.sound(); }
+            if (type == PowerUp.TYPE_MISSILE && GamePanel.player.missiles < Integer.MAX_VALUE) {
+                GamePanel.player.missiles++;
+                showPickupFeedback(p, "+1 MISSILE");
+                GamePanel.a_pickup.sound();
+            }
             if (type == 1) {
                 boolean damaged = GamePanel.player.needsSystemRepair();
                 GamePanel.player.gainLife();

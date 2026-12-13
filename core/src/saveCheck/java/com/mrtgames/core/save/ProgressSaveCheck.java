@@ -79,6 +79,7 @@ public final class ProgressSaveCheck {
             checkFaults();
             checkGunJam();
             checkRelativeThrust();
+            checkPayload();
             for (var mode : GameMode.values()) {
                 var pilot = new Player();
                 pilot.resetForNewRun(mode);
@@ -319,6 +320,30 @@ public final class ProgressSaveCheck {
         Files.writeString(file, "4|420\n11|9|40|3|0|0|3|NORMAL|-1|1|MOUSE|0|0|0|121|0|0|75|0|1|1|1|1|1|1|0|-|1|2|3|0|5|1");
         var old = new ProgressSave(file).checkpoint().ship();
         check(old.breachThroughWave() == 0 && old.scars() == 0 && old.kills() == 5, "Перенос версии 11");
+    }
+
+    private static void checkPayload() {
+        var pilot = new Player();
+        GamePanel.bullets = new ArrayList<>();
+        for (var mode : GameMode.values()) {
+            pilot.resetForNewRun(mode);
+            double initialSpeed = pilot.cruiseSpeed();
+            check(pilot.thrustFactor() == 1 && pilot.payloadKg() == (mode.hasLimitedAmmo() ? 60 : 10),
+                    "Стартовая нагрузка");
+            pilot.launchMissile();
+            check(pilot.cruiseSpeed() > initialSpeed, "Ускорение после пуска");
+            pilot.missiles = 2;
+            double loadedSpeed = pilot.cruiseSpeed();
+            check(loadedSpeed < initialSpeed, "Вес второй ракеты");
+            pilot.missiles = 1;
+            pilot.gainAmmo(100);
+            check(pilot.cruiseSpeed() == (mode.hasLimitedAmmo() ? loadedSpeed : initialSpeed),
+                    "Масса ста патронов равна массе ракеты только в Hardcore");
+            pilot.missiles = Integer.MAX_VALUE;
+            pilot.gainAmmo(Integer.MAX_VALUE);
+            check(pilot.thrustFactor() >= .70 && pilot.cruiseSpeed() >= .85 * initialSpeed,
+                    "Корабль остаётся управляемым с большим запасом");
+        }
     }
 
     private static void checkRelativeThrust() {

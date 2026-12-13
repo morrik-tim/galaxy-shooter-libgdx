@@ -108,7 +108,23 @@ public class Player {
     private int power;
     private GameMode gameMode = GameMode.NORMAL;
     /** В обычном режиме значение -1 означает бесконечный боезапас. */
-    public int missiles = 1;
+    private static final double ROUND_KG = 0.1;
+    private static final double MISSILE_KG = 10;
+    private static final int STARTING_MISSILES = 1;
+    public int missiles = STARTING_MISSILES;
+
+    /** Бесконечная стрельба не требует запаса патронов на борту. */
+    public double payloadKg() {
+        return missiles * MISSILE_KG + (gameMode.hasLimitedAmmo() ? ammo * ROUND_KG : 0);
+    }
+
+    /** Стартовая загрузка нейтральна. С ростом массы штраф плавно приближается к 30%. */
+    public double thrustFactor() {
+        double startingKg = STARTING_MISSILES * MISSILE_KG + Math.max(0, gameMode.getStartingAmmo()) * ROUND_KG;
+        double excessKg = payloadKg() - startingKg;
+        return 1 - .30 * excessKg / (120 + Math.abs(excessKg));
+    }
+
     public void launchMissile() {
         if (missiles <= 0) return;
         missiles--;
@@ -360,7 +376,7 @@ public class Player {
         progress.reset(this.gameMode);
         clearFault();
         regenTicks = 0;
-        missiles = 1;
+        missiles = STARTING_MISSILES;
         this.ammo = this.gameMode.getStartingAmmo();
         this.armor = this.gameMode.getStartingArmor();
         System.arraycopy(DEFAULT_REQUIRED_POWER, 0, this.requiredPower, 0, DEFAULT_REQUIRED_POWER.length);
@@ -441,7 +457,7 @@ public class Player {
         int verticalInput = (this.down ? 1 : 0) - (this.up ? 1 : 0);
         double handling = softLimit((1 + progress.upgrades(HANDLING) * .10)
                 * progress.evolution().handling(), 1.65, 2.2) - 1;
-        double response = fault == ShipFault.MANEUVER ? .75 : 1;
+        double response = thrustFactor() * (fault == ShipFault.MANEUVER ? .75 : 1);
         if (horizontalInput == 0 && verticalInput == 0) {
             double drag = Math.exp(-3 * Math.max(0, handling) * response * FIXED_STEP_SECONDS);
             velocityX *= drag;
@@ -465,7 +481,7 @@ public class Player {
         double maxVelocity = (BASE_MAX_VELOCITY + (this.speed - 3) * SPEED_UPGRADE_BONUS)
                 * softLimit((1 + .05 * progress.upgrades(THRUST)) * progress.evolution().speed(), 1.32, 1.55);
         if (fault == ShipFault.DRIVE) maxVelocity *= .70;
-        return maxVelocity;
+        return maxVelocity * (1 + thrustFactor()) / 2;
     }
 
     private void limitSpeed(double boost) {

@@ -200,7 +200,9 @@ public final class GameRenderer {
         String resource = GamePanel.getGameMode().hasLimitedAmmo()
                 ? "AMMO " + player.getAmmo() + "  MSL " + player.missiles
                 : "MSL " + player.missiles;
-        UiTheme.drawCenteredText(g, resource, 326, 55, UiTheme.LABEL_FONT, UiTheme.TEXT);
+        UiTheme.drawCenteredText(g, resource, 326, 48, UiTheme.SMALL_FONT, UiTheme.TEXT);
+        UiTheme.drawCenteredText(g, "LOAD " + Math.round(player.payloadKg()) + " KG", 326, 63,
+                UiTheme.SMALL_FONT, player.thrustFactor() < 1 ? UiTheme.GOLD : UiTheme.CYAN);
 
         int bottomCenterY = GamePanel.HUD_TOP_HEIGHT + GamePanel.HEIGHT + GamePanel.HUD_BOTTOM_HEIGHT / 2;
         drawHudPanel(g, 200, bottomCenterY, 390, 90);

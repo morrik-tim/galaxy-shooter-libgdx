@@ -59,10 +59,12 @@ public final class ShipReport {
         line(g, "HULL " + ship.hp() + "/" + ship.maxHp() + "    ARMOR " + player.getArmor() + "/" + ship.maxArmor(), 150);
         line(g, "DAMAGE " + player.damagePercent() + "%    VOLLEY " + player.volleySize(), 177);
         line(g, String.format(Locale.ROOT, "%.1f VOLLEYS/S    SPEED %.0f UNITS/S", player.volleysPerSecond(), player.cruiseSpeed()), 201);
+        line(g, String.format(Locale.ROOT, "LOAD %.1f KG    THRUST %+.1f%%",
+                player.payloadKg(), (player.thrustFactor() - 1) * 100), 222);
         for (var system : ShipProgress.SYSTEMS) {
             int index = system.ordinal();
             UiTheme.drawCenteredText(g, system.label + "  " + ship.rank(system) + "/" + system.limit,
-                    120 + 160 * (index % 2), 239 + 22 * (index / 2), UiTheme.BODY_FONT, UiTheme.CYAN);
+                    120 + 160 * (index % 2), 246 + 22 * (index / 2), UiTheme.BODY_FONT, UiTheme.CYAN);
         }
         for (var perk : Perk.ALL) {
             int index = perk.ordinal();

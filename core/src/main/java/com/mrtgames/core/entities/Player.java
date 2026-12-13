@@ -236,11 +236,11 @@ public class Player {
         return gainAmmo(amount);
     }
 
-    /** Пополняет запас патронов, не превышая вместимость хардкорного режима. */
+    /** Защищаем счётчик от переполнения в долгом забеге. */
     public int gainAmmo(int amount) {
         if (!this.gameMode.hasLimitedAmmo() || amount <= 0) return 0;
         int previousAmmo = this.ammo;
-        this.ammo = Math.min(this.gameMode.getMaxAmmo(), this.ammo + amount);
+        this.ammo = (int) Math.min(Integer.MAX_VALUE, (long) this.ammo + amount);
         return this.ammo - previousAmmo;
     }
 
@@ -375,7 +375,7 @@ public class Player {
         this.powerLevel = Math.max(0, Math.min(MAX_POWER_LEVEL, powerLevel));
         this.speed = Math.max(3, Math.min(MAX_SPEED, speed));
         this.ammo = this.gameMode.hasLimitedAmmo()
-                ? Math.max(0, Math.min(this.gameMode.getMaxAmmo(), ammo))
+                ? Math.max(0, ammo)
                 : this.gameMode.getStartingAmmo();
         this.armor = Math.max(0, Math.min(progress.maxArmor(), armor));
         int maxStoredPower = this.powerLevel == MAX_POWER_LEVEL

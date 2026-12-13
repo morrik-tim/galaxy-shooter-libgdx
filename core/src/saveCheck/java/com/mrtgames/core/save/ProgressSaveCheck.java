@@ -66,6 +66,15 @@ public final class ProgressSaveCheck {
             checkShip(file);
             checkEvolution(file);
             checkLateGenerationBalance();
+            var stocked = new Checkpoint(21, 80, 2, 3, 1, 5, GameMode.HARDCORE, 1250, 2, true);
+            new ProgressSave(file).save(stocked);
+            var loaded = new ProgressSave(file).checkpoint();
+            check(stocked.equals(loaded), "Сохранение запаса выше 750");
+            var restored = new Player();
+            restored.restoreFromCheckpoint(loaded.ship(), 80, 3, 1, 5, loaded.gameMode(), loaded.ammo(), 2);
+            check(restored.collectAmmo() == 40 && restored.getAmmo() == 1290, "Пополнение после загрузки");
+            restored.gainAmmo(Integer.MAX_VALUE);
+            check(restored.getAmmo() == Integer.MAX_VALUE, "Защита от переполнения боезапаса");
             checkPerks(file);
             checkFaults();
             checkGunJam();

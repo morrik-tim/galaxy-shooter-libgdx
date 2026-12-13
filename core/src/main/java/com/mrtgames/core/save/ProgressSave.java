@@ -301,6 +301,6 @@ public final class ProgressSave {
         if (!mode.hasLimitedAmmo()) {
             return checkpoint.ammo() != mode.getStartingAmmo() || checkpoint.ship().single();
         }
-        return checkpoint.ammo() < 0 || checkpoint.ammo() > mode.getMaxAmmo();
+        return checkpoint.ammo() < 0;
     }
 }

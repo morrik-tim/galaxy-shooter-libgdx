@@ -34,6 +34,8 @@ public final class GameSimulation {
     private static final int DOUBLE_DAMAGE_WEIGHT = 6;
     private static final int TRIPLE_DAMAGE_WEIGHT = 5;
     private static final int SPEED_WEIGHT = 9;
+    private static final int CRITICAL_AMMO = 187;
+    private static final int LOW_AMMO = 375;
     private static final int AMMO_WEIGHT = 28;
     private static final int LOW_AMMO_WEIGHT = 44;
     private static final int CRITICAL_AMMO_WEIGHT = 64;
@@ -492,8 +494,7 @@ public final class GameSimulation {
         }
         // Отдельный бросок снабжения при низком запасе сохраняет шанс обычных бонусов.
         int ammo = GamePanel.player.getAmmo();
-        int capacity = GamePanel.getGameMode().getMaxAmmo();
-        double supplyChance = ammo <= capacity / 4 ? .35 : ammo <= capacity / 2 ? .16 : 0;
+        double supplyChance = ammo <= CRITICAL_AMMO ? .35 : ammo <= LOW_AMMO ? .16 : 0;
         boolean supplied = limited && supplyChance > 0 && random.nextDouble() < supplyChance;
         if (supplied) GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_AMMO,
                 defeatedEnemy.getX(), defeatedEnemy.getY()));
@@ -505,7 +506,7 @@ public final class GameSimulation {
         boolean canDropDoubleDamage = defeatedEnemy.canDropDoubleDamage();
         boolean canDropTripleDamage = defeatedEnemy.canDropTripleDamage();
         boolean canDropSpeed = GamePanel.player.getSpeed() < 6;
-        boolean canDropAmmo = limited && !supplied && ammo < capacity;
+        boolean canDropAmmo = limited && !supplied;
         int ammoWeight = canDropAmmo ? getAmmoDropWeight() : 0;
         boolean canDropArmor = GamePanel.player.getArmor() < GamePanel.player.progress().maxArmor();
 
@@ -566,9 +567,8 @@ public final class GameSimulation {
     /** Чаще выбирает патроны по мере опустошения запаса, сохраняя общую частоту выпадения бонусов. */
     private static int getAmmoDropWeight() {
         int ammo = GamePanel.player.getAmmo();
-        int maximumAmmo = GamePanel.getGameMode().getMaxAmmo();
-        if (ammo <= maximumAmmo / 4) return CRITICAL_AMMO_WEIGHT;
-        if (ammo <= maximumAmmo / 2) return LOW_AMMO_WEIGHT;
+        if (ammo <= CRITICAL_AMMO) return CRITICAL_AMMO_WEIGHT;
+        if (ammo <= LOW_AMMO) return LOW_AMMO_WEIGHT;
         return AMMO_WEIGHT;
     }
 }

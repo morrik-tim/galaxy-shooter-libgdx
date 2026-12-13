@@ -85,6 +85,10 @@ jobs:
             echo "::error::v$VERSION must be newer than $latest"
             exit 1
           fi
-          gh release create "v$VERSION" --verify-tag --draft --generate-notes \
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GH_REPO/contents/CHANGELOG.md?ref=$GITHUB_SHA" > changelog.md
+          awk -v version="$VERSION" '/^## / { if (found) exit; found = ($2 == version); next } found {print}' changelog.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "::error::Missing notes for $VERSION"; exit 1; }
+          gh release create "v$VERSION" --verify-tag --draft --notes-file notes.md \
             --title "Galaxy Shooter $VERSION" "$base-Setup.exe" "$base-SHA256.txt"
           gh release edit "v$VERSION" --draft=false --latest

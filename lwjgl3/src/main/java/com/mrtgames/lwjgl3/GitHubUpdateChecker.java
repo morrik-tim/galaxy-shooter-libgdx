@@ -227,6 +227,7 @@ final class GitHubUpdateChecker {
             }
 
             long total = 0;
+            int lastPercent = -1;
             try (InputStream input = response.body(); OutputStream output = Files.newOutputStream(destination)) {
                 byte[] buffer = new byte[16 * 1024];
                 int read;
@@ -236,7 +237,12 @@ final class GitHubUpdateChecker {
                         throw new IOException("Размер скачанного установщика превышает размер релиза");
                     }
                     output.write(buffer, 0, read);
-                    reportProgress.accept((int) Math.min(100, total * 100 / asset.size()));
+                    // Последний процент показываем после проверки контрольной суммы.
+                    int percent = (int) Math.min(99, total * 100 / asset.size());
+                    if (percent != lastPercent) {
+                        reportProgress.accept(percent);
+                        lastPercent = percent;
+                    }
                 }
             }
 

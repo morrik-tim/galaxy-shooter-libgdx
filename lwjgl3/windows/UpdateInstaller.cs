@@ -38,7 +38,10 @@ internal static class UpdateInstaller {
                 string line;
                 while ((line = await System.Threading.Tasks.Task.Run(() => Console.In.ReadLine())) != null) {
                     int percent;
-                    if (int.TryParse(line, out percent)) bar.Value = percent;
+                    if (int.TryParse(line, out percent)) {
+                        bar.Value = percent;
+                        ui.Find<TextBlock>("Description").Text = "Galaxy Shooter " + args[1] + "   ·   " + percent + "%";
+                    }
                 }
                 busy = false;
                 ui.window.Close();

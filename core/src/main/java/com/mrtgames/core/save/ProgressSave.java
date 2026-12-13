@@ -49,7 +49,8 @@ public final class ProgressSave {
             this(waveNumber,score,lives,powerLevel,power,speed,mode,ammo,armor,mouseAim,seed,ship,fleet,1);
         }
         public Checkpoint {
-            if (ammo == -1 && gameMode != GameMode.HARDCORE) ammo = gameMode.getStartingAmmo();
+            // В старых сборках Lab конечный запас записывался для всех сложностей.
+            if (gameMode != null && !gameMode.hasLimitedAmmo()) ammo = gameMode.getStartingAmmo();
             if (missiles < 0) throw new IllegalArgumentException();
         }
         public Rival rival() { return fleet.leader(); }
@@ -190,7 +191,7 @@ public final class ProgressSave {
                 } else {
                     if (!values[18].equals("0") && !values[18].equals("1")) return null;
                     ship = new ShipProgress.Snapshot(Arrays.stream(values, 19, 25).map(Integer::valueOf).toList(),
-                            Integer.parseInt(values[16]), Integer.parseInt(values[17]), values[18].equals("1"),
+                            Integer.parseInt(values[16]), Integer.parseInt(values[17]), mode.hasLimitedAmmo() && values[18].equals("1"),
                             formatVersion < 9 || values[26].equals("-") ? java.util.List.of()
                                     : Arrays.stream(values[26].split(",", -1)).map(Evolution.Hull::valueOf).toList(),
                             formatVersion < 10 ? java.util.List.of(0, 0, 0, 0)

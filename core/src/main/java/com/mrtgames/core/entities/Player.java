@@ -376,7 +376,7 @@ public class Player {
         this.speed = Math.max(3, Math.min(MAX_SPEED, speed));
         this.ammo = this.gameMode.hasLimitedAmmo()
                 ? Math.max(0, Math.min(this.gameMode.getMaxAmmo(), ammo))
-                : GameMode.NORMAL.getStartingAmmo();
+                : this.gameMode.getStartingAmmo();
         this.armor = Math.max(0, Math.min(progress.maxArmor(), armor));
         int maxStoredPower = this.powerLevel == MAX_POWER_LEVEL
                 ? 0

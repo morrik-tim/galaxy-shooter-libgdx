@@ -190,7 +190,7 @@ public final class GameSimulation {
         }
         GamePanel.player.update();
         // Если боец остался без патронов против крепкого врага, через 6 секунд появится один запас.
-        if (GamePanel.player.getAmmo() == 0 && !GamePanel.enemies.isEmpty()) {
+        if (GamePanel.getGameMode().hasLimitedAmmo() && GamePanel.player.getAmmo() == 0 && !GamePanel.enemies.isEmpty()) {
             if (++supplyTicks >= 360) {
                 supplyTicks = 0;
                 if (GamePanel.powerUps.stream().noneMatch(p -> p.getType() == PowerUp.TYPE_AMMO)) {
@@ -484,7 +484,8 @@ public final class GameSimulation {
     private void tryDropPowerUp(Enemy defeatedEnemy) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         // Последнее попадание может потратить весь запас; гарантируем патроны, чтобы забег не застрял.
-        if (GamePanel.player.getAmmo() == 0) {
+        boolean limited = GamePanel.getGameMode().hasLimitedAmmo();
+        if (limited && GamePanel.player.getAmmo() == 0) {
             GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_AMMO,
                     defeatedEnemy.getX(), defeatedEnemy.getY()));
             return;
@@ -493,7 +494,7 @@ public final class GameSimulation {
         int ammo = GamePanel.player.getAmmo();
         int capacity = GamePanel.getGameMode().getMaxAmmo();
         double supplyChance = ammo <= capacity / 4 ? .35 : ammo <= capacity / 2 ? .16 : 0;
-        boolean supplied = supplyChance > 0 && random.nextDouble() < supplyChance;
+        boolean supplied = limited && supplyChance > 0 && random.nextDouble() < supplyChance;
         if (supplied) GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_AMMO,
                 defeatedEnemy.getX(), defeatedEnemy.getY()));
         if (random.nextDouble() >= ENEMY_POWER_UP_DROP_CHANCE) return;
@@ -504,7 +505,7 @@ public final class GameSimulation {
         boolean canDropDoubleDamage = defeatedEnemy.canDropDoubleDamage();
         boolean canDropTripleDamage = defeatedEnemy.canDropTripleDamage();
         boolean canDropSpeed = GamePanel.player.getSpeed() < 6;
-        boolean canDropAmmo = !supplied && GamePanel.player.getAmmo() < GamePanel.getGameMode().getMaxAmmo();
+        boolean canDropAmmo = limited && !supplied && ammo < capacity;
         int ammoWeight = canDropAmmo ? getAmmoDropWeight() : 0;
         boolean canDropArmor = GamePanel.player.getArmor() < GamePanel.player.progress().maxArmor();
 

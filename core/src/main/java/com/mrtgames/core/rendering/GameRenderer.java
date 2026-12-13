@@ -197,7 +197,9 @@ public final class GameRenderer {
         boolean max = ship.ready();
         UiTheme.drawCenteredText(g, ship.evolution().label() + "   LV " + ship.level(), 326, 21, UiTheme.LABEL_FONT, UiTheme.CYAN);
         UiTheme.drawProgressBar(g, 269, 28, 114, 7, max ? 1 : ship.xp() / (double) ship.required(), UiTheme.CYAN);
-        String resource = "AMMO " + player.getAmmo() + "  MSL " + player.missiles;
+        String resource = GamePanel.getGameMode().hasLimitedAmmo()
+                ? "AMMO " + player.getAmmo() + "  MSL " + player.missiles
+                : "MSL " + player.missiles;
         UiTheme.drawCenteredText(g, resource, 326, 55, UiTheme.LABEL_FONT, UiTheme.TEXT);
 
         int bottomCenterY = GamePanel.HUD_TOP_HEIGHT + GamePanel.HEIGHT + GamePanel.HUD_BOTTOM_HEIGHT / 2;

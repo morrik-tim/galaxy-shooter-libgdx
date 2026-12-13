@@ -75,12 +75,19 @@ public final class ProgressSaveCheck {
                 pilot.resetForNewRun(mode);
                 GamePanel.bullets = new ArrayList<>();
                 GamePanel.enemies = new ArrayList<>();
-                check(pilot.getAmmo() == 500 && pilot.missiles == 1, "Стартовый боезапас");
+                int startingAmmo = mode == GameMode.HARDCORE ? 500 : -1;
+                check(pilot.getAmmo() == startingAmmo && pilot.missiles == 1, "Стартовый боезапас");
                 pilot.launchMissile();
                 pilot.launchMissile();
                 check(GamePanel.bullets.size() == 1 && GamePanel.bullets.get(0).missile &&
-                        pilot.getAmmo() == 500 && pilot.missiles == 0, "Отдельный расход ракет");
+                        pilot.getAmmo() == startingAmmo && pilot.missiles == 0, "Отдельный расход ракет");
                 GamePanel.bullets.get(0).update();
+                if (mode != GameMode.HARDCORE) {
+                    check(pilot.collectAmmo() == 0 && pilot.volleySize() == 1, "Неограниченная стрельба");
+                    Files.writeString(file, "4|210\n7|22|80|3|0|0|3|" + mode + "|0|0|MOUSE|0|0|0|121|0|0|75|1|1|2|1|1|1|1");
+                    var old = new ProgressSave(file).checkpoint();
+                    check(old != null && old.ammo() == -1 && !old.ship().single(), "Перенос пустого магазина Lab");
+                }
                 var cp = new Checkpoint(1,0,pilot.getLives(),0,0,3,mode,500,pilot.getArmor(),true,
                         42,pilot.progress().snapshot(),RivalFleet.EMPTY,0);
                 new ProgressSave(file).save(cp);

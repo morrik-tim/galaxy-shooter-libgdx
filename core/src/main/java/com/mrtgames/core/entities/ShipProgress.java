@@ -163,7 +163,7 @@ public final class ShipProgress {
         evolution = new Evolution(saved.history());
         for (int i = 0; i < perks.length; i++) perks[i] = saved.perks().get(i);
         hp = saved.hp();
-        single = saved.single();
+        single = mode.hasLimitedAmmo() && saved.single();
         xp = saved.xp();
         kills = saved.kills();
         bosses = saved.bosses();

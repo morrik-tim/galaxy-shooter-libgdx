@@ -141,7 +141,7 @@ public class Player {
     public final BufferedImage imgI;
 
     public Player() {
-        this.x = GamePanel.WIDTH / 2.0;
+        this.x = GamePanel.fieldWidth() / 2.0;
         this.y = GamePanel.HEIGHT / 2.0 + 200;
         this.firingTimer = System.nanoTime();
         this.img = loadImage("/com/mrtGames/res/img/ship.png");
@@ -353,7 +353,7 @@ public class Player {
 
     /** Сбрасывает забег и выдаёт стартовые ресурсы выбранного режима. */
     public void resetForNewRun(GameMode mode) {
-        this.x = (double) GamePanel.WIDTH / 2;
+        this.x = (double) GamePanel.fieldWidth() / 2;
         this.y = (double) GamePanel.HEIGHT / 2 + 200;
         this.velocityX = 0.0;
         this.velocityY = 0.0;
@@ -523,8 +523,8 @@ public class Player {
         if (this.x < margin) {
             this.x = margin;
             if (this.velocityX < 0.0) this.velocityX = 0.0;
-        } else if (this.x > GamePanel.WIDTH - margin) {
-            this.x = GamePanel.WIDTH - margin;
+        } else if (this.x > GamePanel.fieldWidth() - margin) {
+            this.x = GamePanel.fieldWidth() - margin;
             if (this.velocityX > 0.0) this.velocityX = 0.0;
         }
         if (this.y < margin) {
@@ -733,5 +733,10 @@ public class Player {
         catch (java.io.IOException e) {
             return null;
         }
+    }
+
+    /** Сохраняет положение относительно границ при изменении пропорций окна. */
+    public void resizeField(double ratio) {
+        x *= ratio;
     }
 }

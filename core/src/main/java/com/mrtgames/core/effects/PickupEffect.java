@@ -15,7 +15,7 @@ public final class PickupEffect {
     private static final double[] PARTICLE_DIRECTIONS_X = createParticleDirectionsX();
     private static final double[] PARTICLE_DIRECTIONS_Y = createParticleDirectionsY();
 
-    private final double x;
+    private double x;
     private final double y;
     private final Color color;
     private final Color brightColor;
@@ -106,5 +106,10 @@ public final class PickupEffect {
             directions[particle] = Math.sin(angle);
         }
         return directions;
+    }
+
+    /** Сохраняет положение относительно границ при изменении пропорций окна. */
+    public void resizeField(double ratio) {
+        x *= ratio;
     }
 }

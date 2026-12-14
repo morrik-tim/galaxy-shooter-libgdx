@@ -85,14 +85,14 @@ public class Bullet {
         }
         this.x += this.dx;
         this.y += this.dy;
-        boolean wallX = x < 0 || x > GamePanel.WIDTH;
+        boolean wallX = x < 0 || x > GamePanel.fieldWidth();
         boolean wallY = y < 0 || y > GamePanel.HEIGHT;
         if (!wallX && !wallY) return false;
-        if (bounces == 0) return x < -r || x > GamePanel.WIDTH + r || y < -r || y > GamePanel.HEIGHT + r;
+        if (bounces == 0) return x < -r || x > GamePanel.fieldWidth() + r || y < -r || y > GamePanel.HEIGHT + r;
         // В углу отражаем обе координаты, сохраняя остаток шага и списывая один отскок.
         bounces--;
         if (wallX) {
-            x = x < 0 ? -x : 2 * GamePanel.WIDTH - x;
+            x = x < 0 ? -x : 2 * GamePanel.fieldWidth() - x;
             dx = -dx;
         }
         if (wallY) {
@@ -114,5 +114,10 @@ public class Bullet {
         g.fillOval(headX - r, headY - r, 2 * r, 2 * r);
         g.setColor(UiTheme.TEXT);
         g.fillOval(headX - 1, headY - 1, 2, 2);
+    }
+
+    /** Сохраняет положение относительно границ при изменении пропорций окна. */
+    public void resizeField(double ratio) {
+        x *= ratio;
     }
 }

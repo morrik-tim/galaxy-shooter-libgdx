@@ -10,7 +10,6 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.GL20;
 import com.mrtgames.core.rendering.StarFlight;
 import com.badlogic.gdx.math.Vector3;
@@ -33,7 +32,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private Texture backdropTexture;
     private Pixmap framePixmap;
     private Texture frameTexture;
-    private TextureRegion menuFrameRegion;
+    private int logicalWidth, logicalHeight;
     private int[] argbPixels;
     private ByteBuffer framePixels;
     private IntBuffer rgbaPixels;
@@ -45,8 +44,9 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     @Override
     public void create() {
         OrthographicCamera camera = new OrthographicCamera();
-        camera.setToOrtho(true, GamePanel.WIDTH, GamePanel.FRAME_HEIGHT);
-        viewport = new FitViewport(GamePanel.WIDTH, GamePanel.FRAME_HEIGHT, camera);
+        GamePanel.resizeArena(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        camera.setToOrtho(true, GamePanel.fieldWidth(), GamePanel.frameHeight());
+        viewport = new FitViewport(GamePanel.fieldWidth(), GamePanel.frameHeight(), camera);
         viewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
         OrthographicCamera menuCamera = new OrthographicCamera();
         menuCamera.setToOrtho(true, GamePanel.WIDTH, GamePanel.HEIGHT);
@@ -81,15 +81,17 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     }
 
     private void resizeFrame(int width, int height) {
-        int visibleHeight = GamePanel.states == GamePanel.STATES.PLAY ? GamePanel.FRAME_HEIGHT : GamePanel.HEIGHT;
-        // Чёткое меню на больших экранах; ограничиваем стоимость передачи кадра на GPU.
-        float scale = Math.max(1f, Math.min(3f, Math.min(width / (float) GamePanel.WIDTH,
-                height / (float) visibleHeight)));
-        if (GamePanel.states == GamePanel.STATES.PLAY) scale = Math.max(1f, scale * playQuality);
-        int newWidth = Math.round(GamePanel.WIDTH * scale);
-        int newHeight = Math.round(GamePanel.FRAME_HEIGHT * scale);
-        if (newWidth == bufferWidth && newHeight == bufferHeight) return;
-        if (framePixmap != null) framePixmap.dispose();
+        boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
+        int worldWidth = playing ? GamePanel.fieldWidth() : GamePanel.WIDTH;
+        int worldHeight = playing ? GamePanel.frameHeight() : GamePanel.HEIGHT;
+        float scale = Math.min(3f, Math.min(width / (float) worldWidth, height / (float) worldHeight));
+        scale = Math.max(1f, playing ? scale * playQuality : scale);
+        int newWidth = Math.round(worldWidth * scale);
+        int newHeight = Math.round(worldHeight * scale);
+        if (newWidth == bufferWidth && newHeight == bufferHeight
+                && worldWidth == logicalWidth && worldHeight == logicalHeight) return;
+        logicalWidth = worldWidth;
+        logicalHeight = worldHeight;
         if (frameTexture != null) frameTexture.dispose();
         bufferWidth = newWidth;
         bufferHeight = newHeight;
@@ -99,10 +101,6 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         rgbaPixels = framePixels.order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
         frameTexture = new Texture(framePixmap);
         frameTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        menuFrameRegion = new TextureRegion(frameTexture, 0, Math.round(GamePanel.HUD_TOP_HEIGHT * scale),
-                bufferWidth, Math.round(GamePanel.HEIGHT * scale));
-        // Java2D сохраняет кадр сверху вниз, поэтому обрезанный регион нужно перевернуть по Y.
-        menuFrameRegion.flip(false, true);
         argbPixels = ((DataBufferInt) legacyEngine.getFrameImage()
                 .getRaster().getDataBuffer()).getData();
     }
@@ -111,11 +109,13 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     @Override
     public void render() {
         long frameStart = System.nanoTime();
-        resizeFrame(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         updatePointer();
+        legacyEngine.advanceFrame(Gdx.graphics.getDeltaTime());
+        boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
+        resizeFrame(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         ScreenUtils.clear(0.004f, 0.006f, 0.016f, 1f);
         renderSpaceBackdrop();
-        legacyEngine.renderFrame(Gdx.graphics.getDeltaTime());
+        legacyEngine.drawFrame();
         if (framePixmap == null) return;
 
         // Java2D хранит предварительно умноженные цвета ARGB. В RGBA8888 меняем местами красный и синий.
@@ -127,16 +127,11 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         framePixels.limit(bufferWidth * bufferHeight * 4);
         frameTexture.draw(framePixmap, 0, 0);
 
-        boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
         FitViewport activeViewport = playing ? viewport : menuViewport;
         activeViewport.apply();
         batch.setProjectionMatrix(activeViewport.getCamera().combined);
         batch.begin();
-        if (playing) {
-            batch.draw(frameTexture, 0, 0, GamePanel.WIDTH, GamePanel.FRAME_HEIGHT, 0, 0, 1, 1);
-        } else {
-            batch.draw(menuFrameRegion, 0, 0, GamePanel.WIDTH, GamePanel.HEIGHT);
-        }
+        batch.draw(frameTexture, 0, 0, logicalWidth, logicalHeight, 0, 0, 1, 1);
         batch.end();
         if (playing) measurePlayFrame(System.nanoTime() - frameStart);
     }
@@ -145,7 +140,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     @Override
     public void resize(int width, int height) {
         if (viewport != null && width > 0 && height > 0) {
-            resizeFrame(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+            GamePanel.resizeArena(width, height);
+            viewport.setWorldSize(GamePanel.fieldWidth(), GamePanel.frameHeight());
             viewport.update(width, height, true);
             menuViewport.update(width, height, true);
             updateBackdropCamera(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
@@ -235,9 +231,9 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         (playing ? viewport : menuViewport).unproject(pointerPosition);
         GamePanel.mouseX = Math.round(pointerPosition.x);
         // Координаты игрового экрана учитывают верхнюю полосу HUD; меню начинается от поля.
-        GamePanel.mouseY = Math.round(pointerPosition.y) - (playing ? GamePanel.HUD_TOP_HEIGHT : 0);
+        GamePanel.mouseY = Math.round(pointerPosition.y) - (playing ? GamePanel.hudTop() : 0);
         boolean leftDown = Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT);
-        boolean overField = GamePanel.mouseX >= 0 && GamePanel.mouseX < GamePanel.WIDTH
+        boolean overField = GamePanel.mouseX >= 0 && GamePanel.mouseX < GamePanel.fieldWidth()
                 && GamePanel.mouseY >= 0 && GamePanel.mouseY < GamePanel.HEIGHT;
         if (!aiming || !leftDown) firingWithMouse = false;
         else if (!leftWasDown && overField) firingWithMouse = true;

@@ -29,13 +29,36 @@ import java.util.ArrayList;
 /** Координирует кадры, хранит общее состояние игры и передаёт обновления симуляции и рендереру. */
 public class GamePanel
 {
-    /** Логический размер игрового поля; окно может иметь другой физический размер. */
+    /** Меню имеет фиксированную ширину, арена занимает доступную ширину окна. */
     public final static int WIDTH = 400;
     public final static int HEIGHT = 600;
-    /** Отдельные полосы интерфейса над и под игровым полем. */
-    public static final int HUD_TOP_HEIGHT = 72;
-    public static final int HUD_BOTTOM_HEIGHT = 96;
-    public static final int FRAME_HEIGHT = HEIGHT + HUD_TOP_HEIGHT + HUD_BOTTOM_HEIGHT;
+    private static int fieldWidth = WIDTH;
+    private static boolean wideHud;
+
+    public static int fieldWidth() { return fieldWidth; }
+    public static boolean wideHud() { return wideHud; }
+    public static int hudTop() { return wideHud ? 56 : 72; }
+    public static int hudBottom() { return wideHud ? 60 : 96; }
+    public static int frameHeight() { return HEIGHT + hudTop() + hudBottom(); }
+
+    /** Сохраняем масштаб по вертикали и перераспределяем объекты по ширине арены. */
+    static void resizeArena(int width, int height) {
+        double aspect = (double) width / height;
+        wideHud = aspect >= 1.3;
+        int next = Math.max(WIDTH, (int) Math.round(frameHeight() * aspect));
+        if (next == fieldWidth) return;
+        double ratio = (double) next / fieldWidth;
+        fieldWidth = next;
+        if (player == null) return;
+        player.resizeField(ratio);
+        bullets.forEach(b -> b.resizeField(ratio));
+        enemies.forEach(e -> e.resizeField(ratio));
+        powerUps.forEach(p -> p.resizeField(ratio));
+        explosions.forEach(e -> e.resizeField(ratio));
+        pickupEffects.forEach(e -> e.resizeField(ratio));
+        texts.forEach(t -> t.resizeField(ratio));
+    }
+
     /** Последние координаты указателя и состояния одноразовых команд ввода. */
     public static int mouseX;
     public static int mouseY;
@@ -95,10 +118,12 @@ public class GamePanel
         this.image = new BufferedImage(width, height,
                 BufferedImage.TYPE_INT_ARGB_PRE);
         this.g = this.image.createGraphics();
-        this.g.scale(width / (double) WIDTH, height / (double) FRAME_HEIGHT);
+        boolean playing = states == STATES.PLAY;
+        this.g.scale(width / (double) (playing ? fieldWidth : WIDTH),
+                height / (double) (playing ? frameHeight() : HEIGHT));
         this.baseTransform = this.g.getTransform();
         this.fieldTransform = new AffineTransform(this.baseTransform);
-        this.fieldTransform.translate(0, HUD_TOP_HEIGHT);
+        if (playing) this.fieldTransform.translate(0, hudTop());
         this.g.setTransform(this.fieldTransform);
         this.g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         this.g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -152,9 +177,9 @@ public class GamePanel
     }
 
     /** Ограничивает скачки времени, обновляет игру с частотой 60 шагов в секунду и рисует текущий экран. */
-    public void renderFrame(float deltaSeconds) {
+    void advanceFrame(float deltaSeconds) {
         profile.retryPendingWrite();
-        if (this.image == null) return;
+
 
         float clampedDelta = Math.min(deltaSeconds, 0.25f);
         this.updateAccumulator += clampedDelta;
@@ -175,14 +200,30 @@ public class GamePanel
             this.renderer.updatePauseButton(mouseX, mouseY, leftMouse);
         }
 
+        this.titleTimer += (long) (clampedDelta * 1_000_000_000L);
+        ++this.fps;
+        if (this.titleTimer >= 1_000_000_000L) {
+            if (Gdx.graphics != null) Gdx.graphics.setTitle("Galaxy Shooter " + GameVersion.VERSION + "|FPS: " + this.fps
+                    + "|UPD: " + this.updates + "|UPDL: 0|");
+            this.titleTimer %= 1_000_000_000L;
+            this.fps = 0;
+            this.updates = 0;
+        }
+    }
+
+    void drawFrame() {
+        boolean playing = states == STATES.PLAY;
         long damageEffectElapsed = this.getDamageEffectElapsedNanos();
         boolean damageEffectActive = states == STATES.PLAY && damageEffectElapsed >= 0L
                 && damageEffectElapsed < DAMAGE_SCREEN_EFFECT_DURATION_NANOS;
         this.g.setTransform(this.baseTransform);
         this.g.setComposite(java.awt.AlphaComposite.Clear);
-        this.g.fillRect(0, 0, WIDTH, FRAME_HEIGHT);
+        this.g.fillRect(0, 0, playing ? fieldWidth : WIDTH, playing ? frameHeight() : HEIGHT);
         this.g.setComposite(java.awt.AlphaComposite.SrcOver);
-        if (states == STATES.PLAY) this.renderer.renderHudBackdrop(this.g);
+        if (playing) {
+            this.renderer.renderHudBackdrop(this.g);
+            this.g.clipRect(0, hudTop(), fieldWidth, HEIGHT);
+        }
         if (damageEffectActive) {
             this.beginDamageScreenEffect(damageEffectElapsed);
         } else {
@@ -216,17 +257,9 @@ public class GamePanel
             this.finishDamageScreenEffect(damageEffectElapsed);
         }
         this.g.setTransform(this.baseTransform);
-        if (states == STATES.PLAY) this.renderer.renderHud(this.g, this.simulation);
+        this.g.setClip(null);
+        if (playing) this.renderer.renderHud(this.g, this.simulation);
 
-        this.titleTimer += (long) (clampedDelta * 1_000_000_000L);
-        ++this.fps;
-        if (this.titleTimer >= 1_000_000_000L) {
-            if (Gdx.graphics != null) Gdx.graphics.setTitle("Galaxy Shooter " + GameVersion.VERSION + "|FPS: " + this.fps
-                    + "|UPD: " + this.updates + "|UPDL: 0|");
-            this.titleTimer %= 1_000_000_000L;
-            this.fps = 0;
-            this.updates = 0;
-        }
     }
 
     /** Включает фоновую музыку экранов меню, если она ещё не играет. */
@@ -393,7 +426,7 @@ public class GamePanel
         int alpha = (int) Math.round(DAMAGE_SCREEN_FLASH_MAX_ALPHA * (1.0 - progress));
         if (alpha > 0) {
             this.g.setColor(ColorPalette.withAlpha(Color.WHITE, alpha));
-            this.g.fillRect(0, HUD_TOP_HEIGHT, WIDTH, HEIGHT);
+            this.g.fillRect(0, hudTop(), fieldWidth, HEIGHT);
         }
         this.g.setTransform(this.baseTransform);
     }

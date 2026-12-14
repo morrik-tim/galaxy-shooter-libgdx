@@ -134,7 +134,7 @@ public class Enemy {
         shields = has(Mod.SHIELD) ? 2 : 0;
         speed = Math.max(0.72, 3.55 - 0.075 * r) * GamePanel.getGameMode().getEnemySpeedMultiplier()
                 * (1 + 0.22 * growth);
-        x = r + rng.nextDouble() * (GamePanel.WIDTH - 2 * r);
+        x = r + rng.nextDouble() * (GamePanel.fieldWidth() - 2 * r);
         y = -r;
         steer(Math.toRadians(35 + rng.nextDouble() * 110));
     }
@@ -267,7 +267,7 @@ public class Enemy {
         }
         // Место выхода видно за полсекунды. Не переносим корабль прямо на игрока.
         if (has(Mod.BLINK) && ticks % 300 == 240) {
-            warpX = r + rng.nextDouble() * (GamePanel.WIDTH - 2 * r);
+            warpX = r + rng.nextDouble() * (GamePanel.fieldWidth() - 2 * r);
             warpY = r + rng.nextDouble() * (GamePanel.HEIGHT - 2 * r);
             warpDelay = 30;
         }
@@ -335,12 +335,12 @@ public class Enemy {
         double step = Math.min(5.0 / speed, movement);
         x += dx * step;
         y += dy * step;
-        if (!this.ready && this.x > (double)this.r && this.x < (double)(GamePanel.WIDTH - this.r) && this.y > (double)this.r && this.y < (double)GamePanel.HEIGHT) {
+        if (!this.ready && this.x > (double)this.r && this.x < (double)(GamePanel.fieldWidth() - this.r) && this.y > (double)this.r && this.y < (double)GamePanel.HEIGHT) {
             this.ready = true;
         }
         // Мимик не должен вылетать за поле, копируя непрерывное движение к границе.
         if (ready) {
-            x = Math.max(r, Math.min(GamePanel.WIDTH - r, x));
+            x = Math.max(r, Math.min(GamePanel.fieldWidth() - r, x));
             y = Math.max(r, Math.min(GamePanel.HEIGHT - r, y));
         }
         if (this.x <= (double)this.r && this.dx < 0.0) {
@@ -349,7 +349,7 @@ public class Enemy {
         if (this.y <= (double)this.r && this.dy < 0.0) {
             this.dy = -this.dy;
         }
-        if (this.x >= (double)(GamePanel.WIDTH - this.r) && this.dx > 0.0) {
+        if (this.x >= (double)(GamePanel.fieldWidth() - this.r) && this.dx > 0.0) {
             this.dx = -this.dx;
         }
         if (this.y >= (double)(GamePanel.HEIGHT - this.r) && this.dy > 0.0) {
@@ -387,7 +387,7 @@ public class Enemy {
 
     private void drawCallsign(Graphics2D g) {
         if (callsign == null) return;
-        int cx = (int) Math.max(50, Math.min(GamePanel.WIDTH-50, x));
+        int cx = (int) Math.max(50, Math.min(GamePanel.fieldWidth()-50, x));
         int baseline = (int) (y+r+18);
         if (baseline > GamePanel.HEIGHT-3) baseline = (int)y-r-15;
         UiTheme.drawCenteredText(g, callsign, cx, baseline, UiTheme.SMALL_FONT, UiTheme.GOLD);
@@ -470,5 +470,12 @@ public class Enemy {
         g.setStroke(oldStroke);
         g.setColor(oldColor);
         drawCallsign(g);
+    }
+
+    /** Сохраняет положение относительно границ при изменении пропорций окна. */
+    public void resizeField(double ratio) {
+        x *= ratio;
+        previousX = (int) Math.round(previousX * ratio);
+        warpX *= ratio;
     }
 }

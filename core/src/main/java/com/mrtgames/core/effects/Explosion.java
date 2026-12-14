@@ -8,7 +8,7 @@ import java.awt.Graphics2D;
 public class Explosion {
     private static final BasicStroke RIM = new BasicStroke(1.5f);
     private final int initialRadius;
-    private final double x;
+    private double x;
     private final double y;
     private int r;
     private final int maxRadius;
@@ -42,5 +42,10 @@ public class Explosion {
             fx.setColor(UiTheme.GOLD);
         }
         fx.dispose();
+    }
+
+    /** Сохраняет положение относительно границ при изменении пропорций окна. */
+    public void resizeField(double ratio) {
+        x *= ratio;
     }
 }

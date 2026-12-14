@@ -97,7 +97,7 @@ final class BossArt {
     static void draw(Graphics2D source, Boss type, BossEncounter fight, double x, double y, int r,
                      double hp, boolean hit, boolean shield, int rival) {
         var g = (Graphics2D) source.create();
-        g.clipRect(0, 0, GamePanel.WIDTH, GamePanel.HEIGHT);
+        g.clipRect(0, 0, GamePanel.fieldWidth(), GamePanel.HEIGHT);
         g.translate(x, y);
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
@@ -125,7 +125,7 @@ final class BossArt {
         }
         String label = (rival > 0 ? "RIVAL " : "") + (fight.phase()+1) + "/" + fight.phases().size()
                 + "  " + (fight.enabled() ? fight.move().name() : "OFFLINE");
-        int cx = (int) Math.max(70-x, Math.min(GamePanel.WIDTH-70-x, 0));
+        int cx = (int) Math.max(70-x, Math.min(GamePanel.fieldWidth()-70-x, 0));
         int baseline = bar < 0 ? bar-5 : bar+18;
         g.setFont(UiTheme.LABEL_FONT);
         int width = g.getFontMetrics().stringWidth(label) + 12;

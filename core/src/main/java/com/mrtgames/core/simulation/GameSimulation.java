@@ -196,7 +196,7 @@ public final class GameSimulation {
             if (++supplyTicks >= 360) {
                 supplyTicks = 0;
                 if (GamePanel.powerUps.stream().noneMatch(p -> p.getType() == PowerUp.TYPE_AMMO)) {
-                    GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_AMMO, GamePanel.WIDTH / 2.0, GamePanel.HEIGHT / 2.0));
+                    GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_AMMO, GamePanel.fieldWidth() / 2.0, GamePanel.HEIGHT / 2.0));
                 }
             }
         } else {
@@ -445,7 +445,7 @@ public final class GameSimulation {
     private void applyPerks(Enemy enemy, int firstFragment) {
         var ship = GamePanel.player.progress();
         double x = enemy.getX(), y = enemy.getY();
-        double offset = x < GamePanel.WIDTH / 2.0 ? 30 : -30;
+        double offset = x < GamePanel.fieldWidth() / 2.0 ? 30 : -30;
         var random = ThreadLocalRandom.current();
         if (enemy.boss() != null || random.nextDouble() < 0.05) {
             Perk chosen = null;
@@ -483,7 +483,7 @@ public final class GameSimulation {
         player.progress().earn(bonus, runSeed);
         String text = "BOSS +" + bonus + " XP" + (repaired > 0 ? "  +" + repaired + " HP" : "")
                 + (plates > 0 ? "  +" + plates + " ARM" : "") + (ammo > 0 ? "  +" + ammo + " AMMO" : "");
-        GamePanel.texts.add(new Text(GamePanel.WIDTH / 2, 100, 2200, text, UiTheme.GOLD));
+        GamePanel.texts.add(new Text(GamePanel.fieldWidth() / 2, 100, 2200, text, UiTheme.GOLD));
     }
 
     /** С вероятностью 22% выбирает бонус по весам, исключая уже достигнутые пределы игрока. */

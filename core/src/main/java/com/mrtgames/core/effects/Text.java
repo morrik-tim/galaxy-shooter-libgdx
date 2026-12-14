@@ -19,7 +19,7 @@ public final class Text {
     private static final Color SHADOW_COLOR = Color.BLACK;
     private static final Color CARD_COLOR = new Color(5, 15, 33);
 
-    private final double x;
+    private double x;
     private final double y;
     private final long durationMillis;
     private final String message;
@@ -68,7 +68,7 @@ public final class Text {
         double rise = 34.0 * (1.0 - remaining * remaining);
         int desiredCenterY = (int) Math.round(y - 28.0 - rise);
         int boxX = clamp(desiredCenterX - boxWidth / 2,
-		        GamePanel.WIDTH - EDGE_PADDING - boxWidth);
+		        GamePanel.fieldWidth() - EDGE_PADDING - boxWidth);
         int boxY = clamp(desiredCenterY - boxHeight / 2,
 		        GamePanel.HEIGHT - EDGE_PADDING - boxHeight);
         int textX = boxX + (boxWidth - textWidth) / 2;
@@ -113,5 +113,10 @@ public final class Text {
             fonts[step] = UiTheme.BUTTON_FONT.deriveFont(UiTheme.BUTTON_FONT.getSize2D() * scale);
         }
         return fonts;
+    }
+
+    /** Сохраняет положение относительно границ при изменении пропорций окна. */
+    public void resizeField(double ratio) {
+        x *= ratio;
     }
 }

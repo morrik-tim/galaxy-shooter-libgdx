@@ -17,3 +17,50 @@ application {
 tasks.named('run') {
     workingDir = rootProject.projectDir
 }
+
+// Локальные проверки загрузчика без обращения к GitHub и запуска установщика.
+sourceSets {
+    desktopCheck {
+        java.srcDir "src/updateCheck/java"
+        compileClasspath += sourceSets.main.runtimeClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
+}
+tasks.register('checkUpdates', JavaExec) {
+    classpath = sourceSets.desktopCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.lwjgl3.UpdateCheck'
+}
+tasks.named('check') { dependsOn 'checkUpdates' }
+
+// На Windows компилируем тот же код восстановления, который запускается после MSI.
+if (System.getProperty('os.name').startsWith('Windows')) {
+    def framework = new File(System.getenv('WINDIR'), 'Microsoft.NET/Framework64/v4.0.30319')
+    def probe = layout.buildDirectory.file('updateCheck/ProfileCheck.exe').get().asFile
+    tasks.register('compileProfileCheck', Exec) {
+        def sources = files('windows/UpdateInstaller.cs', 'windows/MsiPayload.cs',
+                'windows/GameWindow.cs', 'src/updateCheck/windows/ProfileCheck.cs')
+        inputs.files sources
+        outputs.file probe
+        doFirst { probe.parentFile.mkdirs() }
+        executable new File(framework, 'csc.exe')
+        args '/nologo', '/codepage:65001', '/main:ProfileCheck', "/out:${probe}", '/reference:System.Xaml.dll'
+        for (def assembly : ['PresentationFramework', 'PresentationCore', 'WindowsBase']) {
+            args "/reference:${framework}/WPF/${assembly}.dll"
+        }
+        args sources.files
+    }
+    tasks.register('checkWindowsRecovery', Exec) {
+        dependsOn 'compileProfileCheck'
+        executable probe
+    }
+    tasks.named('check') { dependsOn 'checkWindowsRecovery' }
+}
+
+// Требует графического сеанса. Используем классы core напрямую, чтобы профиль остался в тестовой папке.
+tasks.register('checkGraphics', JavaExec) {
+    dependsOn ':core:classes'
+    classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.lwjgl3.GraphicsCheck'
+    workingDir layout.buildDirectory.dir('graphics-check').get().asFile
+    doFirst { workingDir.mkdirs() }
+}

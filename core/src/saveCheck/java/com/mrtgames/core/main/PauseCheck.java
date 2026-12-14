@@ -12,6 +12,27 @@ public final class PauseCheck {
         if (!ok) throw new AssertionError(message);
     }
 
+    private static void checkResupply(ProgressSave profile, GamePanel panel, float step) {
+        resizeArena(1920, 1080);
+        profile.save(new ProgressSave.Checkpoint(21, 80, 2, 0, 0, 3, GameMode.HARDCORE, 0, 0, true));
+        check(continueSavedRun(), "Восстановление Hardcore с пустым магазином");
+        mouseX = 0;
+        mouseY = player.getY();
+        player.setUp(true);
+        for (int i = 0; i < 360; i++) player.update();
+        player.setUp(false);
+        check(player.getX() < 150, "Игрок у левой границы");
+        powerUps.add(new PowerUp(PowerUp.TYPE_AMMO, fieldWidth() - 50, 300));
+        // Держим одного врага у входа на арену, чтобы проверить только таймер снабжения.
+        for (int tick = 1; tick <= 720; tick++) {
+            enemies.clear();
+            enemies.add(new com.mrtgames.core.entities.Enemy(com.mrtgames.core.spawning.ShipSpec.drone(1), 21));
+            panel.advanceFrame(step);
+            check(powerUps.size() == (tick < 360 ? 1 : 2), "Срок выдачи или дублирование боезапаса");
+        }
+        check(Math.abs(powerUps.get(1).getX() - player.getX()) <= 204, "Ящик доступен со своего края");
+    }
+
     public static void run(ProgressSave temporary) {
         var panel = new GamePanel();
         var sim = panel.initializeRun(temporary);
@@ -61,7 +82,9 @@ public final class PauseCheck {
             }
             setBoostHeld(true);
             check(!player.getShifting(), "Без повторного нажатия рывок не начинается заново");
+            checkResupply(temporary, panel, step);
         } finally {
+            resizeArena(400, 768);
             panel.dispose();
         }
     }

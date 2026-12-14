@@ -26,6 +26,7 @@ import java.nio.file.Path;
 /** Проверяет данные после повторной загрузки, не обращаясь к файлам игрока. */
 public final class ProgressSaveCheck {
     public static void main(String[] args) throws IOException {
+        com.mrtgames.core.main.ArenaCheck.run();
         Path dir = Files.createTempDirectory("galaxy-save-check-");
         Path file = dir.resolve("progress.sav");
         Path score = dir.resolve("rec.score");

@@ -193,8 +193,14 @@ public final class GameSimulation {
         if (GamePanel.getGameMode().hasLimitedAmmo() && GamePanel.player.getAmmo() == 0 && !GamePanel.enemies.isEmpty()) {
             if (++supplyTicks >= 360) {
                 supplyTicks = 0;
-                if (GamePanel.powerUps.stream().noneMatch(p -> p.getType() == PowerUp.TYPE_AMMO)) {
-                    GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_AMMO, GamePanel.fieldWidth() / 2.0, GamePanel.HEIGHT / 2.0));
+                // На широкой арене далёкий ящик не должен блокировать помощь у другого края.
+                double pilotX = GamePanel.player.getX();
+                double reach = GamePanel.WIDTH / 2.0;
+                if (GamePanel.powerUps.stream().noneMatch(p -> p.getType() == PowerUp.TYPE_AMMO
+                        && !p.shouldRemove() && Math.abs(p.getX() - pilotX) <= GamePanel.WIDTH)) {
+                    double center = GamePanel.fieldWidth() / 2.0;
+                    double supplyX = Math.max(pilotX - reach, Math.min(center, pilotX + reach));
+                    GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_AMMO, supplyX, GamePanel.HEIGHT / 2.0));
                 }
             }
         } else {

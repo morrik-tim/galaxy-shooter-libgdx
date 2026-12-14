@@ -92,7 +92,21 @@ public final class CreateNewEnemies {
             budget = Math.max(0, budget - rarity);
             ships.add(roll(rng, role, rank, Rarity.values()[rarity], Boss.NONE));
         }
+        // Генерируем сопровождение последним, чтобы ширина не меняла уже выбранных боссов и пилотов.
+        int extra = escortCount(wave, count, boss);
+        for (int i = 0; i < extra; i++) {
+            Role role = swarm || i % 2 == 0 ? Role.SCOUT : Role.FIGHTER;
+            ships.add(new ShipSpec(role, 1, Rarity.COMMON, java.util.Set.of(), Boss.NONE, 0, rng.nextLong()));
+        }
         return ships;
+    }
+
+    private static int escortCount(int wave, int count, Boss boss) {
+        // Сохраняем учебные волны. На широком поле даём место для манёвра и появления дронов.
+        double width = (double) GamePanel.fieldWidth() / GamePanel.WIDTH;
+        double growth = Math.min(0.5, (width - 1) * 0.20);
+        int limit = boss == Boss.NONE ? 5 : 2;
+        return Math.min(Math.min(limit, Math.max(0, wave - 4)), (int) Math.round(count * growth));
     }
 
     private static ShipSpec roll(Random rng, Role role, int rank, Rarity rarity, Boss boss) {

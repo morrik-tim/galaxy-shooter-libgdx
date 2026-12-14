@@ -33,7 +33,8 @@ public class MainMenu {
 
     /** Обрабатывает наведение, запуск игры и выход из главного меню. */
     public void update() {
-        if (Controls.open || GameSettings.open) return;
+        if (Controls.open) { Controls.update(); return; }
+        if (GameSettings.open) { GameSettings.update(); return; }
         int centerX = GamePanel.WIDTH / 2;
         int startY = 342;
         ProgressSave.Checkpoint checkpoint = GamePanel.getSavedProgress();

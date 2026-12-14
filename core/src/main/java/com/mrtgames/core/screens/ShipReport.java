@@ -3,6 +3,7 @@ package com.mrtgames.core.screens;
 import com.mrtgames.core.entities.Perk;
 import com.mrtgames.core.entities.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.ui.MenuButton;
 import com.mrtgames.core.ui.UiTheme;
 import java.awt.Graphics2D;
 import java.util.Locale;
@@ -42,11 +43,40 @@ public final class ShipReport {
         else GamePanel.states = source;
     }
 
+    static final MenuButton PREV = new MenuButton(118, 485, 96, 32);
+    static final MenuButton NEXT = new MenuButton(282, 485, 96, 32);
+    private static final MenuButton RIVALS = new MenuButton(87, 540, 100, 32);
+    private static final MenuButton GUIDE = new MenuButton(CENTER, 540, 116, 32);
+    private static final MenuButton BACK = new MenuButton(313, 540, 100, 32);
+    private static final MenuButton RETURN = new MenuButton(CENTER, 540, 240, 32);
+
+    public void update() {
+        if (!GamePanel.leftMouse) return;
+        switch (section) {
+            case GUIDE -> {
+                if (RETURN.clicked()) close();
+                else guide.update();
+            }
+            case DOSSIER -> {
+                if (RETURN.clicked()) close();
+                else if (PREV.clicked() && officer > 0) officer--;
+                else if (NEXT.clicked() && officer + 1 < GamePanel.rivalFleet().entries().size()) officer++;
+            }
+            case REPORT -> {
+                if (PREV.clicked() && page > 0) page--;
+                else if (NEXT.clicked() && (page + 1) * PAGE_SIZE < GamePanel.player.progress().evolution().history().size()) page++;
+                else if (RIVALS.clicked()) section = Page.DOSSIER;
+                else if (GUIDE.clicked()) section = Page.GUIDE;
+                else if (BACK.clicked()) close();
+            }
+        }
+    }
+
     public void draw(Graphics2D g) {
         if (section == Page.DOSSIER) { drawDossier(g); return; }
         if (section == Page.GUIDE) {
             guide.draw(g);
-            if (button(g, "BACK", CENTER, 540, 240)) close();
+            RETURN.draw(g, "BACK");
             return;
         }
         var player = GamePanel.player;
@@ -78,11 +108,11 @@ public final class ShipReport {
         for (int i = start; i < Math.min(start + PAGE_SIZE, history.size()); i++) {
             line(g, "MK " + (i + 2) + "   ·   " + history.get(i).name(), 407 + 21 * (i - start));
         }
-        if (page > 0 && button(g, "PREV", 118, 485, 96)) page--;
-        if (start + PAGE_SIZE < history.size() && button(g, "NEXT", 282, 485, 96)) page++;
-        if (button(g, "RIVALS", 87, 540, 100)) section = Page.DOSSIER;
-        if (button(g, "FIELD GUIDE", CENTER, 540, 116)) section = Page.GUIDE;
-        if (button(g, "BACK", 313, 540, 100)) close();
+        if (page > 0) PREV.draw(g, "PREV");
+        if (start + PAGE_SIZE < history.size()) NEXT.draw(g, "NEXT");
+        RIVALS.draw(g, "RIVALS");
+        GUIDE.draw(g, "FIELD GUIDE");
+        BACK.draw(g, "BACK");
     }
 
     /** Журнал открывается из сводки как во время забега, так и после поражения. */
@@ -113,16 +143,10 @@ public final class ShipReport {
                 };
                 line(g, "W" + m.wave() + "   " + result + (m.scar() ? "   / SCAR" : ""), 306 + 26*i);
             }
-            if (officer > 0 && button(g, "PREV", 118, 485, 96)) officer--;
-            if (officer+1 < fleet.entries().size() && button(g, "NEXT", 282, 485, 96)) officer++;
+            if (officer > 0) PREV.draw(g, "PREV");
+            if (officer+1 < fleet.entries().size()) NEXT.draw(g, "NEXT");
         }
-        if (button(g, "BACK", CENTER, 540, 240)) close();
-    }
-
-    static boolean button(Graphics2D g, String title, int x, int y, int width) {
-        boolean hovered = hover(x, y, width);
-        UiTheme.drawButton(g, title, x, y, width, 32, hovered, false);
-        return hovered && GamePanel.leftMouse;
+        RETURN.draw(g, "BACK");
     }
 
     private void line(Graphics2D g, String text, int y) {

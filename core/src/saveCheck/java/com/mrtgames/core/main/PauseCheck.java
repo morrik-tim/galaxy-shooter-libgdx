@@ -57,6 +57,69 @@ public final class PauseCheck {
                 && player.missiles == missiles + 1, "Нет повторной награды");
     }
 
+    private static void click(GamePanel panel, int x, int y) {
+        mouseX = x;
+        mouseY = y;
+        leftMouse = true;
+        panel.advanceFrame(0);
+        leftMouse = false;
+    }
+
+    private static void checkScreens(GamePanel panel, float step) {
+        var checkpoint = getSavedProgress();
+        check(checkpoint != null && checkpoint.gameMode() == GameMode.HARDCORE, "Профиль перед паузой");
+        states = STATES.MENU;
+        panel.resizeFrame(400, 600);
+        mouseX = 200;
+        mouseY = 301;
+        leftMouse = true;
+        panel.drawFrame();
+        panel.drawFrame();
+        check(states == STATES.MENU, "Рисование не выполняет перезапуск");
+        panel.advanceFrame(0);
+        check(states == STATES.CONFIRM_RESTART, "Запрос перезапуска при обновлении");
+        click(panel, 200, 307);
+        check(states == STATES.MENU && checkpoint == getSavedProgress(), "Отмена сохраняет волну");
+        click(panel, 200, 493);
+        check(states == STATES.REPORT, "Отчёт о корабле");
+        click(panel, 200, 540);
+        panel.drawFrame();
+        click(panel, 282, 485);
+        panel.drawFrame();
+        click(panel, 200, 540);
+        check(states == STATES.REPORT, "Из справочника возвращаемся в отчёт");
+        click(panel, 313, 540);
+        check(states == STATES.MENU, "Из отчёта возвращаемся в паузу");
+        click(panel, 200, 365);
+        check(states == STATES.MENUDEF, "Главное меню");
+        toggleSelectedMode();
+        check(getSelectedMode() != getGameMode(), "Выбор нового режима не влияет на текущий");
+        click(panel, 200, 352);
+        check(states == STATES.PLAY && getSelectedMode() == GameMode.HARDCORE
+                && player.missiles == checkpoint.missiles(), "Продолжение с сохранёнными ресурсами");
+        var ship = player.progress();
+        ship.earn(ship.xpToEvolution(), activeSeed());
+        panel.advanceFrame(step);
+        check(states == STATES.EVOLUTION, "Открытие эволюции");
+        click(panel, 200, 258);
+        var chosen = evolutionMenu.choice();
+        mouseY = 534;
+        leftMouse = true;
+        panel.drawFrame();
+        panel.drawFrame();
+        check(states == STATES.EVOLUTION && ship.evolution().mark() == 1, "Рисование не подтверждает эволюцию");
+        panel.advanceFrame(0);
+        check(states == STATES.PLAY && ship.evolution().current() == chosen
+                && ship.evolution().mark() == 2, "Один клик устанавливает один корпус");
+        player.setUp(true);
+        player.gainSpeed();
+        for (int i = 0; i < 30; i++) player.update();
+        restartRun();
+        player.update();
+        check(player.getSpeed() == 3 && player.getX() == Math.round(fieldWidth() / 2.0) && player.getY() == 500,
+                "Новый забег сбрасывает скорость, положение и тягу");
+    }
+
     public static void run(ProgressSave temporary) {
         var panel = new GamePanel();
         var sim = panel.initializeRun(temporary);
@@ -108,6 +171,7 @@ public final class PauseCheck {
             check(!player.getShifting(), "Без повторного нажатия рывок не начинается заново");
             checkResupply(temporary, panel, step);
             checkCombat(panel, step);
+            checkScreens(panel, step);
         } finally {
             resizeArena(400, 768);
             panel.dispose();

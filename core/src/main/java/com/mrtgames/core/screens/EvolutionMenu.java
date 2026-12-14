@@ -23,7 +23,15 @@ public final class EvolutionMenu {
     public void move(int step) { selected = Math.floorMod(selected + step, 3); }
     public Evolution.Hull choice() { return options.get(selected); }
 
-    public boolean draw(Graphics2D g) {
+    public boolean update() {
+        int mx = GamePanel.mouseX, my = GamePanel.mouseY;
+        for (int i = 0; i < options.size(); i++) {
+            if (GamePanel.leftMouse && UiTheme.contains(mx, my, 200, 150 + 108 * i, 338, 98)) select(i);
+        }
+        return GamePanel.leftMouse && UiTheme.contains(mx, my, 200, 534, 306, 52);
+    }
+
+    public void draw(Graphics2D g) {
         var player = GamePanel.player;
         var ship = player.progress();
         var model = ship.evolution();
@@ -32,9 +40,6 @@ public final class EvolutionMenu {
         UiTheme.drawCenteredText(g, "SHIP EVOLUTION", 200, 60, UiTheme.TITLE_FONT, UiTheme.TEXT);
         UiTheme.drawCenteredText(g, model.label() + "   >   " + previews.get(selected).label()
                 + "     /     LEVEL " + (ship.level() + 1), 200, 86, UiTheme.BODY_FONT, UiTheme.CYAN);
-        for (int i = 0; i < options.size(); i++) {
-            if (GamePanel.leftMouse && UiTheme.contains(mx, my, 200, 150 + 108 * i, 338, 98)) select(i);
-        }
         for (int i = 0; i < options.size(); i++) {
             int y = 150 + 108 * i;
             var hull = options.get(i);
@@ -64,6 +69,5 @@ public final class EvolutionMenu {
         UiTheme.drawCenteredText(g, "1 / 2 / 3   SELECT      ENTER   CONFIRM", 200, 484, UiTheme.LABEL_FONT, UiTheme.MUTED);
         boolean apply = UiTheme.contains(mx, my, 200, 534, 306, 52);
         UiTheme.drawButton(g, "INSTALL " + choice().name(), 200, 534, 306, 52, apply, true);
-        return apply && GamePanel.leftMouse;
     }
 }

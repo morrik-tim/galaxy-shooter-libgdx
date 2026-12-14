@@ -57,8 +57,13 @@ final class EnemyGuide {
             }, 389);
             line(g, "Target the engine and reactor separately.", 427);
         }
-        if (ShipReport.button(g, "PREV", 118, 485, 96)) page = Math.floorMod(page - 1, models.size());
-        if (ShipReport.button(g, "NEXT", 282, 485, 96)) page = (page + 1) % models.size();
+        ShipReport.PREV.draw(g, "PREV");
+        ShipReport.NEXT.draw(g, "NEXT");
+    }
+
+    void update() {
+        if (ShipReport.PREV.clicked()) page = Math.floorMod(page - 1, models.size());
+        if (ShipReport.NEXT.clicked()) page = (page + 1) % models.size();
     }
 
     private static String behavior(Role role) {

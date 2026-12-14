@@ -45,26 +45,46 @@ public enum Controls {
         waiting=null;
         skipClick=code==-1;
     }
-    public static void draw(Graphics2D g) {
+    public static void update() {
         load();
+        boolean click = GamePanel.leftMouse && !skipClick;
+        skipClick = false;
+        if (!click) return;
+        if (UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 200, 524, 180, 36)) {
+            waiting = null;
+            open = false;
+            return;
+        }
+        for (var action : values()) {
+            for (int i = 0; i < action.slots.length; i++) {
+                if (action.hovered(i)) {
+                    waiting = action;
+                    column = i;
+                    return;
+                }
+            }
+        }
+    }
+
+    private boolean hovered(int i) {
+        return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 175 + i * 114, 146 + 47 * ordinal(), 108, 34);
+    }
+
+    public static void draw(Graphics2D g) {
         UiTheme.drawPanel(g,200,300,370,540);
         UiTheme.drawTitle(g,"CONTROLS",200,90,UiTheme.CYAN);
-        boolean click=GamePanel.leftMouse && !skipClick;
-        skipClick=false;
         for(var action:values()) {
             int y=146+47*action.ordinal();
             UiTheme.drawCenteredText(g,action.name(),72,y+5,UiTheme.BODY_FONT,UiTheme.TEXT);
             for(int i=0;i<2;i++) {
                 int x=175+i*114, code=action.slots[i];
-                boolean hover=UiTheme.contains(GamePanel.mouseX,GamePanel.mouseY,x,y,108,34);
+                boolean hover=action.hovered(i);
                 String label=code==0?"—":code==-1?"LMB":code==-2?"RMB":code<0?"MOUSE "+(-code):Keys.toString(code);
                 UiTheme.drawButton(g,waiting==action && column==i?"PRESS...":label,x,y,108,34,hover,false);
-                if(click && hover){waiting=action;column=i;}
             }
         }
         UiTheme.drawCenteredText(g,"Select a slot, then press a key or mouse button.",200,480,UiTheme.SMALL_FONT,UiTheme.MUTED);
         boolean back=UiTheme.contains(GamePanel.mouseX,GamePanel.mouseY,200,524,180,36);
         UiTheme.drawButton(g,"BACK",200,524,180,36,back,false);
-        if(click && back){waiting=null;open=false;}
     }
 }

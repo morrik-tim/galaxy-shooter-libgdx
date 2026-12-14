@@ -64,7 +64,6 @@ public class GamePanel
     public static int mouseX;
     public static int mouseY;
     public static boolean enter;
-    public static boolean bksp;
     public static boolean leftMouse;
     private BufferedImage image;
     private Graphics2D g;
@@ -153,7 +152,6 @@ public class GamePanel
         menu = new Menu();
         gameOver = new GameOver();
         enter = false;
-        bksp = false;
         leftMouse = false;
         this.simulation.reset();
         activeSimulation = this.simulation;
@@ -380,11 +378,6 @@ public class GamePanel
         profile.updateBestScore(player.getScore());
     }
 
-    public static boolean usesMouseAim() {
-        return true;
-    }
-
-
     public static GameMode getSelectedMode() {
         return selectedMode;
     }
@@ -427,7 +420,6 @@ public class GamePanel
 
     private static void clearRunInput() {
         enter = false;
-        bksp = false;
         leftMouse = false;
         if (player != null) {
             player.setLeft(false);
@@ -487,7 +479,6 @@ public class GamePanel
 
     static {
         enter = false;
-        bksp = false;
         leftMouse = false;
         states = STATES.MENUDEF;
     }

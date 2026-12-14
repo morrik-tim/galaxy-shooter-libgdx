@@ -22,14 +22,6 @@ public final class CreateNewEnemies {
         return wave % 5 == 4 ? Group.SWARM : Group.PATROL;
     }
 
-    public static void spawn(List<Enemy> enemies, int wave, Rival rival, long seed) {
-        for (ShipSpec spec : plan(wave, rival, seed)) enemies.add(new Enemy(spec, wave));
-    }
-
-    public static List<ShipSpec> plan(int wave, Rival rival, long seed) {
-        return planFleet(wave, RivalFleet.legacy(rival), seed);
-    }
-
     public static void spawnFleet(List<Enemy> enemies, int wave, RivalFleet fleet, long seed) {
         for (var spec : planFleet(wave, fleet, seed)) {
             var enemy = new Enemy(spec, wave);
@@ -38,7 +30,7 @@ public final class CreateNewEnemies {
         }
     }
 
-    private static List<ShipSpec> planFleet(int wave, RivalFleet fleet, long seed) {
+    public static List<ShipSpec> planFleet(int wave, RivalFleet fleet, long seed) {
         Random rng = new Random(seed ^ (0x9E3779B97F4A7C15L * wave));
         var ships = new ArrayList<ShipSpec>();
         Group group = group(wave);

@@ -87,7 +87,7 @@ public class Player {
     private double flamePhase;
     private static final int COLLISION_RADIUS = (int) Math.round(8 * SHIP_SCALE);
     private int speed = 3;
-    /** A/D поворачивают, W включает основной двигатель, S тормозит текущий дрейф. */
+    /** W/S задают продольную тягу, A/D — боковую относительно корабля. */
     private boolean left;
     private boolean right;
     private boolean up;
@@ -95,7 +95,7 @@ public class Player {
     /** Состояние стрельбы и время, когда был произведён последний выстрел. */
     private boolean firing = false;
     private long firingTimer;
-    /** Рывок удваивает перемещение до отпускания клавиши Shift. */
+    /** Рывок действует до отпускания кнопки или истечения таймера. */
     private boolean shifting;
     private boolean recovering = false;
     private long recoveryTimer = 0L;
@@ -491,12 +491,8 @@ public class Player {
         }
     }
 
-    /** Нос корабля направлен вверх либо следует за прицелом в координатах игрового поля. */
+    /** Нос корабля следует за прицелом в координатах игрового поля. */
     private void updateRotation() {
-        if (!GamePanel.usesMouseAim()) {
-            this.headingDegrees = 0.0;
-            return;
-        }
         double dx = GamePanel.mouseX - this.x;
         double dy = GamePanel.mouseY - (this.y + SPRITE_CENTER_OFFSET_Y);
         if (dx * dx + dy * dy >= 1.0) {

@@ -123,7 +123,7 @@ public final class ProgressSaveCheck {
         var mode = GameMode.HARDCORE;
         pilot.resetForNewRun(mode);
         var ship = pilot.progress();
-        var boss = CreateNewEnemies.plan(100, null, 17).get(0);
+        var boss = CreateNewEnemies.planFleet(100, RivalFleet.EMPTY, 17).get(0);
         for (int generation = 1; generation <= 10; generation++) {
             ship.earn(ship.xpToEvolution(), 17);
             int before = hitsToDefeat(boss);
@@ -212,6 +212,7 @@ public final class ProgressSaveCheck {
             // Обычная блокировка диапазона FileLock не запрещает переименование в Windows.
             try (var reader = Files.newByteChannel(file, java.nio.file.StandardOpenOption.READ,
                     com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE)) {
+                check(reader.isOpen(), "Открыт канал с блокировкой замены");
                 profile.updateBestScore(start + 1);
                 profile.clear(start + 2);
                 check(Arrays.equals(original, Files.readAllBytes(file)), "Занятый файл должен остаться целым");
@@ -230,6 +231,7 @@ public final class ProgressSaveCheck {
         if (System.getProperty("os.name").startsWith("Windows")) {
             try (var reader = Files.newByteChannel(file, java.nio.file.StandardOpenOption.READ,
                     com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE)) {
+                check(reader.isOpen(), "Открыт канал с блокировкой замены");
                 profile.save(wave);
             }
             profile.flushPendingWrite();
@@ -588,11 +590,11 @@ public final class ProgressSaveCheck {
         var rarities = EnumSet.noneOf(Rarity.class);
         var traits = EnumSet.noneOf(Mod.class);
         long seed = -92736110934985L;
-        check(!CreateNewEnemies.plan(100, null, seed).equals(CreateNewEnemies.plan(100, null, seed+1)), "Новый забег");
+        check(!CreateNewEnemies.planFleet(100, RivalFleet.EMPTY, seed).equals(CreateNewEnemies.planFleet(100, RivalFleet.EMPTY, seed+1)), "Новый забег");
         for (int wave = 1; wave <= 10000; wave++) {
             enemies.clear();
-            var plan = CreateNewEnemies.plan(wave, null, seed);
-            CreateNewEnemies.spawn(enemies, wave, null, seed);
+            var plan = CreateNewEnemies.planFleet(wave, RivalFleet.EMPTY, seed);
+            CreateNewEnemies.spawnFleet(enemies, wave, RivalFleet.EMPTY, seed);
             check(plan.equals(enemies.stream().map(Enemy::spec).toList()), "Повторяемость состава");
             Boss expected = wave % 100 == 0 ? Boss.FLAGSHIP : wave % 25 == 0 ? Boss.DREADNOUGHT
                     : wave % 10 == 0 ? Boss.MINI : Boss.NONE;
@@ -641,7 +643,7 @@ public final class ProgressSaveCheck {
             check(rival.title() == Rival.Title.UNDYING, "Прозвище сохраняется после возвращения");
             check(callsign.equals(rival.name()), "Позывной при повторной встрече");
             enemies.clear();
-            CreateNewEnemies.spawn(enemies, 21 + level, rival, seed);
+            CreateNewEnemies.spawnFleet(enemies, 21 + level, RivalFleet.legacy(rival), seed);
             Enemy captain = enemies.get(0);
             check(captain.spec().seed() == 81542L, "Постоянный облик соперника");
             check(captain.rivalLevel() == level && captain.getType() == fighter.role().ordinal() + 1, "Уровень соперника");
@@ -659,7 +661,7 @@ public final class ProgressSaveCheck {
         for (int wave : new int[]{10, 25, 100}) {
             var plans = new java.util.HashSet<java.util.List<BossEncounter.Phase>>();
             for (int i = 0; i < 12; i++) {
-                var spec = CreateNewEnemies.plan(wave, null, seed + i).get(0);
+                var spec = CreateNewEnemies.planFleet(wave, RivalFleet.EMPTY, seed + i).get(0);
                 var enemy = new Enemy(spec, wave);
                 var fight = enemy.boss();
                 plans.add(fight.phases());
@@ -710,7 +712,7 @@ public final class ProgressSaveCheck {
             for (int wave : new int[]{1, 5, 10, 25, 35, 50, 100, 101, 10000}) {
                 var fleet = GamePanel.enemies;
                 fleet.clear();
-                CreateNewEnemies.spawn(fleet, wave, null, seed);
+                CreateNewEnemies.spawnFleet(fleet, wave, RivalFleet.EMPTY, seed);
                 int start = fleet.size();
                 for (int tick = 0; tick < 1100; tick++) {
                     for (int i = 0, size = fleet.size(); i < size; i++) {

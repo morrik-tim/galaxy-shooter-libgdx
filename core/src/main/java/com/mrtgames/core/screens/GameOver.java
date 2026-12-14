@@ -23,8 +23,7 @@ public class GameOver {
         restartHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, RESTART_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
         mainMenuHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, MENU_Y,
                 BUTTON_WIDTH, BUTTON_HEIGHT);
-        exitHovered = GamePanel.bksp
-                || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, EXIT_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        exitHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, EXIT_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
 
         if (restartHovered && GamePanel.leftMouse) {
             GamePanel.restartRun();

@@ -50,8 +50,7 @@ public class MainMenu {
                 && UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, CONTINUE_BUTTON_Y, BUTTON_WIDTH, SAVED_BUTTON_HEIGHT);
         newGameHovered = hasCheckpoint
                 && UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, NEW_GAME_BUTTON_Y, BUTTON_WIDTH, SAVED_BUTTON_HEIGHT);
-        exitHovered = GamePanel.bksp
-                || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX,
+        exitHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX,
                         hasCheckpoint ? SAVED_EXIT_BUTTON_Y : exitY, BUTTON_WIDTH,
                         hasCheckpoint ? SAVED_BUTTON_HEIGHT : BUTTON_HEIGHT);
 

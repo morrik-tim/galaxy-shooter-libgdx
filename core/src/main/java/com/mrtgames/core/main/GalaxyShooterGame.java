@@ -210,11 +210,10 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private void updatePointer() {
         pointerPosition.set(Gdx.input.getX(), Gdx.input.getY(), 0f);
         boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
-        boolean aiming = playing && GamePanel.usesMouseAim();
-        if (aiming != crosshairActive) {
-            Gdx.graphics.setSystemCursor(aiming ? com.badlogic.gdx.graphics.Cursor.SystemCursor.Crosshair
+        if (playing != crosshairActive) {
+            Gdx.graphics.setSystemCursor(playing ? com.badlogic.gdx.graphics.Cursor.SystemCursor.Crosshair
                     : com.badlogic.gdx.graphics.Cursor.SystemCursor.Arrow);
-            crosshairActive = aiming;
+            crosshairActive = playing;
         }
         (playing ? viewport : menuViewport).unproject(pointerPosition);
         GamePanel.mouseX = Math.round(pointerPosition.x);
@@ -223,9 +222,9 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         boolean leftDown = Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT);
         boolean overField = GamePanel.mouseX >= 0 && GamePanel.mouseX < GamePanel.fieldWidth()
                 && GamePanel.mouseY >= 0 && GamePanel.mouseY < GamePanel.HEIGHT;
-        if (!aiming || !leftDown) firingWithMouse = false;
+        if (!playing || !leftDown) firingWithMouse = false;
         else if (!leftWasDown && overField) firingWithMouse = true;
-        if (GamePanel.usesMouseAim() && GamePanel.player != null) {
+        if (GamePanel.player != null) {
             boolean mouse = overField && (!leftDown || firingWithMouse);
             GamePanel.player.setFiring(playing && Controls.FIRE.held(mouse));
             GamePanel.player.setUp(playing && Controls.UP.held(mouse));
@@ -364,10 +363,6 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             return true;
         }
 
-        /** Возвращает true для игровых экранов, где разрешена стрельба. */
-        private static boolean isGameState() {
-            return GamePanel.states == GamePanel.STATES.PLAY;
-        }
 
     }
 }

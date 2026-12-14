@@ -1,7 +1,7 @@
 package com.mrtgames.core.screens;
 
 import com.mrtgames.core.entities.Evolution;
-import com.mrtgames.core.entities.Player;
+import com.mrtgames.core.entities.PlayerArt;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
 import java.awt.*;
@@ -48,7 +48,7 @@ public final class EvolutionMenu {
             card.translate(87, y);
             double zoom = 2.45 * previews.get(i).size();
             card.scale(zoom, zoom);
-            Player.drawHull(card, previews.get(i), player.img);
+            PlayerArt.drawPreview(card, previews.get(i));
             card.dispose();
             UiTheme.drawCenteredText(g, (i + 1) + "   " + hull.name(), 247, y - 17, UiTheme.BUTTON_FONT, hull.color);
             UiTheme.drawCenteredText(g, hull.bonus, 247, y + 7, UiTheme.BODY_FONT, UiTheme.TEXT);

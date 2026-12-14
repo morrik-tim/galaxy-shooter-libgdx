@@ -1,0 +1,135 @@
+package com.mrtgames.core.entities;
+
+import com.mrtgames.core.main.GamePanel;
+import static com.mrtgames.core.entities.ShipProgress.SystemType.*;
+
+/** Кинематика корабля. Направление тяги меняется с прицелом, скорость сохраняется в координатах поля. */
+final class ShipFlight {
+    /** Запас по краям учитывает разворот спрайта и его небольшую тряску при попадании. */
+    private static final int MOVEMENT_MARGIN = 25;
+    /** Скорость задаётся в пикселях в секунду; симуляция делает 60 шагов в секунду. */
+    private static final double FIXED_STEP_SECONDS = 1.0 / GamePanel.UPDATE_RATE;
+    private static final double BASE_MAX_VELOCITY = 160.0;
+    private static final double SPEED_UPGRADE_BONUS = 10.0;
+    private static final double CLASSIC_ACCELERATION = 200.0;
+    private static final double BOOST_MULTIPLIER = 1.25;
+    double x;
+    double y;
+    private double velocityX;
+    private double velocityY;
+    double headingDegrees;
+    double flamePhase;
+    /** W/S задают продольную тягу, A/D — боковую относительно корабля. */
+    boolean left;
+    boolean right;
+    boolean up;
+    boolean down;
+    /** Рывок действует до отпускания кнопки или истечения таймера. */
+    boolean shifting;
+
+    ShipFlight() { reset(); }
+
+    void reset() {
+        this.x = (double) GamePanel.fieldWidth() / 2;
+        this.y = (double) GamePanel.HEIGHT / 2 + 200;
+        this.velocityX = 0.0;
+        this.velocityY = 0.0;
+        this.headingDegrees = 0.0;
+        this.flamePhase = 0.0;
+        shifting = false;
+        this.left = false;
+        this.right = false;
+        this.up = false;
+        this.down = false;
+    }
+
+    void advance(Player player) {
+        updateVelocity(player);
+        updatePosition(player);
+        aim();
+        flamePhase += 0.47;
+    }
+
+    /** Тяга задаётся относительно носа. Поворот меняет направление ускорения, накопленная скорость сохраняется. */
+    private void updateVelocity(Player player) {
+        double boost = this.shifting ? BOOST_MULTIPLIER : 1.0;
+        int horizontalInput = (this.right ? 1 : 0) - (this.left ? 1 : 0);
+        int verticalInput = (this.down ? 1 : 0) - (this.up ? 1 : 0);
+        double handling = Player.softLimit((1 + player.progress().upgrades(HANDLING) * .10)
+                * player.progress().evolution().handling(), 1.65, 2.2) - 1;
+        double response = player.thrustFactor() * (player.fault() == ShipFault.MANEUVER ? .75 : 1);
+        if (horizontalInput == 0 && verticalInput == 0) {
+            double drag = Math.exp(-3 * Math.max(0, handling) * response * FIXED_STEP_SECONDS);
+            velocityX *= drag;
+            velocityY *= drag;
+            if (player.fault() == ShipFault.DRIVE) limitSpeed(player, boost);
+            return;
+        }
+
+        double inputLength = Math.hypot(horizontalInput, verticalInput);
+        double acceleration = CLASSIC_ACCELERATION * (1 + handling) * response * boost * FIXED_STEP_SECONDS / inputLength;
+        double heading = Math.toRadians(headingDegrees);
+        double cos = Math.cos(heading);
+        double sin = Math.sin(heading);
+        velocityX += (horizontalInput * cos - verticalInput * sin) * acceleration;
+        velocityY += (horizontalInput * sin + verticalInput * cos) * acceleration;
+
+        limitSpeed(player, boost);
+    }
+
+    double cruiseSpeed(Player player) {
+        double maxVelocity = (BASE_MAX_VELOCITY + (player.getSpeed() - 3) * SPEED_UPGRADE_BONUS)
+                * Player.softLimit((1 + .05 * player.progress().upgrades(THRUST)) * player.progress().evolution().speed(), 1.32, 1.55);
+        if (player.fault() == ShipFault.DRIVE) maxVelocity *= .70;
+        return maxVelocity * (1 + player.thrustFactor()) / 2;
+    }
+
+    private void limitSpeed(Player player, double boost) {
+        double maxVelocity = cruiseSpeed(player) * boost;
+        double currentSpeed = Math.hypot(this.velocityX, this.velocityY);
+        if (currentSpeed > maxVelocity) {
+            double scale = maxVelocity / currentSpeed;
+            this.velocityX *= scale;
+            this.velocityY *= scale;
+        }
+    }
+
+    /** Нос корабля следует за прицелом в координатах игрового поля. */
+    void aim() {
+        double dx = GamePanel.mouseX - this.x;
+        double dy = GamePanel.mouseY - (this.y + Player.SPRITE_CENTER_OFFSET_Y);
+        if (dx * dx + dy * dy >= 1.0) {
+            this.headingDegrees = Math.toDegrees(Math.atan2(dx, -dy));
+        }
+    }
+
+    /** Поле притяжения сдвигает корабль плавно, оставляя возможность выйти из зоны. */
+    void pullTowards(double cx, double cy, double radius) {
+        double distance = Math.hypot(cx - x, cy - y);
+        if (distance < 1 || distance > radius) return;
+        x += (cx - x) * .8 / distance;
+        y += (cy - y) * .8 / distance;
+    }
+
+    /** Перемещает корабль по накопленной скорости и останавливает его у границы поля. */
+    private void updatePosition(Player player) {
+        this.x += this.velocityX * FIXED_STEP_SECONDS;
+        this.y += this.velocityY * FIXED_STEP_SECONDS;
+        int margin = (int) Math.ceil(MOVEMENT_MARGIN * player.progress().evolution().size());
+        if (this.x < margin) {
+            this.x = margin;
+            if (this.velocityX < 0.0) this.velocityX = 0.0;
+        } else if (this.x > GamePanel.fieldWidth() - margin) {
+            this.x = GamePanel.fieldWidth() - margin;
+            if (this.velocityX > 0.0) this.velocityX = 0.0;
+        }
+        if (this.y < margin) {
+            this.y = margin;
+            if (this.velocityY < 0.0) this.velocityY = 0.0;
+        } else if (this.y > GamePanel.HEIGHT - margin) {
+            this.y = GamePanel.HEIGHT - margin;
+            if (this.velocityY > 0.0) this.velocityY = 0.0;
+        }
+    }
+
+}

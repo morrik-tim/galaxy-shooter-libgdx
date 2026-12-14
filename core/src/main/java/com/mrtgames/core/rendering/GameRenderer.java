@@ -4,6 +4,7 @@ import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.entities.ShipProgress;
 import com.mrtgames.core.entities.Perk;
+import com.mrtgames.core.entities.PlayerArt;
 import com.mrtgames.core.simulation.GameSimulation;
 import com.mrtgames.core.ui.UiTheme;
 import java.awt.BasicStroke;
@@ -61,7 +62,7 @@ public final class GameRenderer {
         for (i = 0; i < GamePanel.enemies.size(); ++i) {
             GamePanel.enemies.get(i).draw(g);
         }
-        GamePanel.player.draw(g);
+        PlayerArt.draw(g, GamePanel.player);
     }
 
     /** Рисует бонусы, взрывы, всплывающий текст, индикатор волны и уровень оружия. */

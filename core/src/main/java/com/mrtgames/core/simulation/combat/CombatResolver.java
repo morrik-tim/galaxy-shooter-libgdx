@@ -1,26 +1,26 @@
-package com.mrtgames.core.simulation;
+package com.mrtgames.core.simulation.combat;
 
-import com.mrtgames.core.spawning.RivalFleet;
-
-import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
-import com.mrtgames.core.entities.Enemy;
-import com.mrtgames.core.entities.BossEncounter;
 import com.mrtgames.core.entities.PowerUp;
-import com.mrtgames.core.spawning.Rival;
+import com.mrtgames.core.entities.enemy.BossEncounter;
+import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.spawning.rivals.Rival;
+import com.mrtgames.core.spawning.rivals.RivalFleet;
 import com.mrtgames.core.ui.UiTheme;
+
 import java.util.ArrayList;
 import java.util.function.Predicate;
 
 /** Порядок важен: попадания, награды и распад, затем один контакт с игроком. */
-final class CombatResolver {
+public final class CombatResolver {
     private static final Predicate<Bullet> CONSUMED_BULLET = Bullet::isConsumed;
     private static final Predicate<Enemy> DEAD_ENEMY = Enemy::isDead;
     private final ArrayList<Enemy> defeatedEnemies = new ArrayList<>();
 
-    RivalFleet resolve(RivalFleet fleet, int waveNumber, long runSeed) {
+    public RivalFleet resolve(RivalFleet fleet, int waveNumber, long runSeed) {
         resolveShots();
         fleet = resolveDefeats(fleet, waveNumber, runSeed);
         return resolveImpact(fleet, waveNumber);

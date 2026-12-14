@@ -1,10 +1,11 @@
-package com.mrtgames.core.screens;
+package com.mrtgames.core.screens.report;
 
-import com.mrtgames.core.entities.EnemySprites;
-import com.mrtgames.core.entities.ShipFault;
+import com.mrtgames.core.entities.enemy.EnemySprites;
+import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.spawning.ShipSpec.*;
 import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.Graphics2D;
 import java.util.ArrayList;
 import java.util.List;

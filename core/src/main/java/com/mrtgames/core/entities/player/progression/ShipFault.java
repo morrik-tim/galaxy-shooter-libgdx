@@ -1,4 +1,4 @@
-package com.mrtgames.core.entities;
+package com.mrtgames.core.entities.player.progression;
 
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.spawning.ShipSpec;

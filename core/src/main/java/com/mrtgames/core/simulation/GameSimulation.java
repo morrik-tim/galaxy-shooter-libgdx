@@ -1,16 +1,17 @@
 package com.mrtgames.core.simulation;
 
-import com.mrtgames.core.spawning.RivalFleet;
-
-import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.effects.Explosion;
 import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.simulation.combat.CombatResolver;
 import com.mrtgames.core.spawning.CreateNewEnemies;
-import com.mrtgames.core.spawning.Rival;
-import java.util.function.Predicate;
+import com.mrtgames.core.spawning.rivals.Rival;
+import com.mrtgames.core.spawning.rivals.RivalFleet;
+
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Predicate;
 
 /**
  * Содержит один шаг игровой логики; GamePanel вызывает его с фиксированной частотой отдельно от рисования.

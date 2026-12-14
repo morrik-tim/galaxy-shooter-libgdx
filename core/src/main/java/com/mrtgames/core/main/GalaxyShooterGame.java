@@ -1,22 +1,24 @@
 package com.mrtgames.core.main;
 
-
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.Input.Keys;
-import com.mrtgames.core.entities.Enemy;
+import com.badlogic.gdx.InputAdapter;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.graphics.GL20;
-import com.mrtgames.core.rendering.StarFlight;
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.BufferUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.rendering.StarFlight;
+import com.mrtgames.core.screens.settings.Controls;
+import com.mrtgames.core.screens.settings.GameSettings;
+
 import java.awt.image.DataBufferInt;
-import com.badlogic.gdx.utils.BufferUtils;
 import java.nio.IntBuffer;
 
 /** Окно LibGDX: запускает старый игровой цикл и показывает его кадры как текстуру. */
@@ -297,8 +299,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         public boolean keyUp(int keycode) {
             if (Controls.open) return true;
             if (GameSettings.open) {
-                if (keycode == Keys.ESCAPE && !GameSettings.ignoreEscapeRelease) GameSettings.open = false;
-                GameSettings.ignoreEscapeRelease = false;
+                GameSettings.onKeyReleased(keycode);
                 return true;
             }
             if (GamePanel.player == null) return false;
@@ -376,7 +377,6 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         public boolean mouseMoved(int screenX, int screenY) {
             return true;
         }
-
 
     }
 }

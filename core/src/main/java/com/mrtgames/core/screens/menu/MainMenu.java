@@ -1,13 +1,14 @@
-package com.mrtgames.core.screens;
+package com.mrtgames.core.screens.menu;
 
 import com.badlogic.gdx.Gdx;
-import com.mrtgames.core.main.Controls;
-import com.mrtgames.core.main.GameSettings;
-import com.mrtgames.core.main.GameVersion;
-import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.main.GameMode;
+import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.main.GameVersion;
 import com.mrtgames.core.save.ProgressSave;
+import com.mrtgames.core.screens.settings.Controls;
+import com.mrtgames.core.screens.settings.GameSettings;
 import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.Color;
 import java.awt.Graphics2D;
 

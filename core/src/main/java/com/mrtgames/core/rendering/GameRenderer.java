@@ -1,12 +1,13 @@
 package com.mrtgames.core.rendering;
 
+import com.mrtgames.core.entities.player.PlayerArt;
+import com.mrtgames.core.entities.player.progression.Perk;
+import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
-import com.mrtgames.core.spawning.CreateNewEnemies;
-import com.mrtgames.core.entities.ShipProgress;
-import com.mrtgames.core.entities.Perk;
-import com.mrtgames.core.entities.PlayerArt;
 import com.mrtgames.core.simulation.GameSimulation;
+import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;

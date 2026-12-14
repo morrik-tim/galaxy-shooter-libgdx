@@ -1,6 +1,7 @@
-package com.mrtgames.core.entities;
+package com.mrtgames.core.entities.enemy;
 
 import com.mrtgames.core.spawning.ShipSpec;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;

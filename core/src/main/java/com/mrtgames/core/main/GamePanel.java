@@ -1,26 +1,26 @@
 package com.mrtgames.core.main;
 
-import com.mrtgames.core.simulation.CombatClock;
-
-import com.mrtgames.core.spawning.RivalFleet;
-
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.audio.Audio;
 import com.mrtgames.core.effects.Explosion;
 import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
-import com.mrtgames.core.entities.Enemy;
-import com.mrtgames.core.entities.Player;
 import com.mrtgames.core.entities.PowerUp;
+import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.entities.player.Player;
 import com.mrtgames.core.rendering.GameRenderer;
-import com.mrtgames.core.screens.GameOver;
-import com.mrtgames.core.screens.Menu;
-import com.mrtgames.core.screens.EvolutionMenu;
-import com.mrtgames.core.screens.MainMenu;
 import com.mrtgames.core.save.ProgressSave;
-import com.mrtgames.core.screens.RestartPrompt;
+import com.mrtgames.core.screens.menu.EvolutionMenu;
+import com.mrtgames.core.screens.menu.GameOver;
+import com.mrtgames.core.screens.menu.MainMenu;
+import com.mrtgames.core.screens.menu.Menu;
+import com.mrtgames.core.screens.menu.RestartPrompt;
+import com.mrtgames.core.screens.report.ShipReport;
+import com.mrtgames.core.simulation.CombatClock;
 import com.mrtgames.core.simulation.GameSimulation;
+import com.mrtgames.core.spawning.rivals.RivalFleet;
+
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 
@@ -85,7 +85,7 @@ public class GamePanel
     public static Menu menu;
     public static GameOver gameOver;
     static EvolutionMenu evolutionMenu;
-    public static final com.mrtgames.core.screens.ShipReport shipReport = new com.mrtgames.core.screens.ShipReport();
+    public static final ShipReport shipReport = new ShipReport();
     public static Audio a_fire;
     public static Audio a_dead;
     public static Audio a_hit;

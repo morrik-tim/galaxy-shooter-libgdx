@@ -1,4 +1,6 @@
-package com.mrtgames.core.spawning;
+package com.mrtgames.core.spawning.rivals;
+
+import com.mrtgames.core.spawning.ShipSpec;
 
 /** Личность и звание одного корабля в списке соперников. После четвёртого возвращения он сражается до конца. */
 public record Rival(int type, int rank, int level, long shipSeed, Title title) {

@@ -1,6 +1,6 @@
 package com.mrtgames.core.main;
 
-import com.mrtgames.core.entities.Player;
+import com.mrtgames.core.entities.player.Player;
 import com.mrtgames.core.save.ProgressSave;
 import com.mrtgames.core.simulation.GameSimulation;
 

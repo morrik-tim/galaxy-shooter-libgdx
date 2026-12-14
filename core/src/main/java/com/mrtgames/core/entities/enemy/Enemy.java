@@ -1,18 +1,20 @@
-package com.mrtgames.core.entities;
+package com.mrtgames.core.entities.enemy;
 
-import com.mrtgames.core.simulation.CombatClock;
-
-import com.mrtgames.core.ui.UiTheme;
-import com.mrtgames.core.spawning.Rival;
-import com.mrtgames.core.spawning.RivalFleet;
+import com.mrtgames.core.entities.player.progression.ShipFault;
+import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.simulation.CombatClock;
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.spawning.ShipSpec.*;
-import java.util.Random;
-import java.awt.BasicStroke;
+import com.mrtgames.core.spawning.rivals.Rival;
+import com.mrtgames.core.spawning.rivals.RivalFleet;
+import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.util.Random;
 
 /** Враг с параметрами, зависящими от типа и ранга; враги движутся и отскакивают от краёв поля. */
 public class Enemy {

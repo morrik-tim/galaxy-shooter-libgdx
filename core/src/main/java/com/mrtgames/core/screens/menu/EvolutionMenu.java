@@ -1,9 +1,10 @@
-package com.mrtgames.core.screens;
+package com.mrtgames.core.screens.menu;
 
-import com.mrtgames.core.entities.Evolution;
-import com.mrtgames.core.entities.PlayerArt;
+import com.mrtgames.core.entities.player.PlayerArt;
+import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.*;
 import java.util.List;
 

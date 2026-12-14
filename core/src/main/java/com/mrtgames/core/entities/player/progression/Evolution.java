@@ -1,4 +1,4 @@
-package com.mrtgames.core.entities;
+package com.mrtgames.core.entities.player.progression;
 
 import java.awt.Color;
 import java.util.*;

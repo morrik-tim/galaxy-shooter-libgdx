@@ -1,9 +1,11 @@
-package com.mrtgames.core.main;
+package com.mrtgames.core.screens.settings;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
+import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.MenuButton;
 import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.Graphics2D;
 
 /** Общие настройки установки хранятся отдельно от контрольной точки забега. */
@@ -15,7 +17,13 @@ public final class GameSettings {
     private static boolean vsync;
     private GameSettings() {}
 
-    static void load() {
+    /** Отпускание Esc после выхода из привязок не должно закрыть и настройки. */
+    public static void onKeyReleased(int keycode) {
+        if (keycode == com.badlogic.gdx.Input.Keys.ESCAPE && !ignoreEscapeRelease) open = false;
+        ignoreEscapeRelease = false;
+    }
+
+    public static void load() {
         prefs = Gdx.app.getPreferences("GalaxyShooterSettings");
         music = clamp(prefs.getInteger("music", 100));
         effects = clamp(prefs.getInteger("effects", 100));

@@ -1,10 +1,11 @@
-package com.mrtgames.core.screens;
+package com.mrtgames.core.screens.report;
 
-import com.mrtgames.core.entities.Perk;
-import com.mrtgames.core.entities.ShipProgress;
+import com.mrtgames.core.entities.player.progression.Perk;
+import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.MenuButton;
 import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.Graphics2D;
 import java.util.Locale;
 

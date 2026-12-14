@@ -1,32 +1,37 @@
 package com.mrtgames.core.save;
 
+import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.entities.PowerUp;
+import com.mrtgames.core.entities.enemy.BossEncounter;
+import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.entities.player.Player;
+import com.mrtgames.core.entities.player.progression.Evolution;
+import com.mrtgames.core.entities.player.progression.Perk;
+import com.mrtgames.core.entities.player.progression.ShipFault;
+import com.mrtgames.core.entities.player.progression.ShipProgress;
+import com.mrtgames.core.main.ArenaCheck;
 import com.mrtgames.core.main.GameMode;
 import com.mrtgames.core.main.GamePanel;
-import com.mrtgames.core.entities.Player;
-import com.mrtgames.core.entities.Perk;
-import com.mrtgames.core.entities.Bullet;
-import com.mrtgames.core.entities.ShipProgress;
-import com.mrtgames.core.entities.Evolution;
-import java.awt.image.BufferedImage;
-import com.mrtgames.core.entities.Enemy;
-import com.mrtgames.core.entities.ShipFault;
-import com.mrtgames.core.entities.BossEncounter;
-import com.mrtgames.core.spawning.CreateNewEnemies;
-import com.mrtgames.core.spawning.Rival;
-import com.mrtgames.core.spawning.RivalFleet;
-import com.mrtgames.core.spawning.ShipSpec.*;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.EnumSet;
+import com.mrtgames.core.main.PauseCheck;
 import com.mrtgames.core.save.ProgressSave.Checkpoint;
+import com.mrtgames.core.spawning.CreateNewEnemies;
+import com.mrtgames.core.spawning.ShipSpec;
+import com.mrtgames.core.spawning.ShipSpec.*;
+import com.mrtgames.core.spawning.rivals.Rival;
+import com.mrtgames.core.spawning.rivals.RivalFleet;
+
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
 
 /** Проверяет данные после повторной загрузки, не обращаясь к файлам игрока. */
 public final class ProgressSaveCheck {
     public static void main(String[] args) throws IOException {
-        com.mrtgames.core.main.ArenaCheck.run();
+        ArenaCheck.run();
         Path dir = Files.createTempDirectory("galaxy-save-check-");
         Path file = dir.resolve("progress.sav");
         Path score = dir.resolve("rec.score");
@@ -109,7 +114,7 @@ public final class ProgressSaveCheck {
                 check(cp.equals(new ProgressSave(file).checkpoint()), "Нулевой запас ракет после загрузки");
             }
             checkHullLinksAndBreach(file);
-            com.mrtgames.core.main.PauseCheck.run(new ProgressSave(file));
+            PauseCheck.run(new ProgressSave(file));
             System.out.println("ProgressSave checks passed");
         } finally {
             Files.deleteIfExists(legacy);
@@ -139,7 +144,7 @@ public final class ProgressSaveCheck {
         }
     }
 
-    private static int hitsToDefeat(com.mrtgames.core.spawning.ShipSpec spec) {
+    private static int hitsToDefeat(ShipSpec spec) {
         var enemy = new Enemy(spec, 100);
         int hits = 0;
         while (!enemy.isDead() && hits < 10000) {
@@ -223,7 +228,7 @@ public final class ProgressSaveCheck {
     }
 
     private static void checkDamageMultipliers() {
-        var spec = new com.mrtgames.core.spawning.ShipSpec(Role.TANK, 1, Rarity.COMMON,
+        var spec = new ShipSpec(Role.TANK, 1, Rarity.COMMON,
                 java.util.Set.of(), Boss.NONE, 0, 123L);
         for (int multiplier = 1; multiplier <= 3; multiplier++) {
             for (int shot : new int[]{100, 135, 400}) {
@@ -386,7 +391,7 @@ public final class ProgressSaveCheck {
             }
         }
         player.resetForNewRun(GameMode.NORMAL);
-        var ram = new com.mrtgames.core.spawning.ShipSpec(Role.BERSERKER, 3, Rarity.COMMON,
+        var ram = new ShipSpec(Role.BERSERKER, 3, Rarity.COMMON,
                 java.util.Set.of(), Boss.NONE, 0, 15);
         player.takeImpact(ram, 35);
         check(ship.scars() == 0 && ship.breachThroughWave() == 0, "Броня защитила обшивку");
@@ -498,8 +503,8 @@ public final class ProgressSaveCheck {
         ship.upgrade(Perk.PIERCE);
         ship.upgrade(Perk.BOUNCE);
         var shot = new Bullet(0, 399, 200, ship);
-        var first = new Enemy(com.mrtgames.core.spawning.ShipSpec.drone(100), 1);
-        var second = new Enemy(com.mrtgames.core.spawning.ShipSpec.drone(200), 1);
+        var first = new Enemy(ShipSpec.drone(100), 1);
+        var second = new Enemy(ShipSpec.drone(200), 1);
         check(shot.registerHit(first) && !shot.isConsumed(), "Пробитие");
         check(!shot.update() && shot.getX() < 399 && !shot.registerHit(first), "Повтор после отскока");
         check(shot.registerHit(second) && shot.isConsumed(), "Вторая цель");
@@ -568,7 +573,7 @@ public final class ProgressSaveCheck {
         check(ship.hp() == 51, "Ремонт за победу");
         for (int i = 0; i < 1200; i++) player.update();
         check(player.getArmor() == 1, "Восстановление пластины");
-        var token = new com.mrtgames.core.entities.PowerUp(1, 150, 150);
+        var token = new PowerUp(1, 150, 150);
         for (int tick = 0; tick < 24; tick++) {
             token.attract(200, 150, ship.evolution().count(Evolution.Hull.SINGULARITY));
             token.update();
@@ -664,7 +669,7 @@ public final class ProgressSaveCheck {
         check(names.size() >= 980, "Разнообразие позывных одного типа");
         Files.writeString(file, "4|120\n7|22|80|2|3|1|5|HARDCORE|70|2|MOUSE|3|2|3|121|81542|0|50|0|1|1|1|1|1|1");
         check(new ProgressSave(file).checkpoint().rival().title() == Rival.Title.ELUSIVE, "Три старых отступления");
-        var fighter = new com.mrtgames.core.spawning.ShipSpec(Role.FIGHTER, 1, Rarity.COMMON,
+        var fighter = new ShipSpec(Role.FIGHTER, 1, Rarity.COMMON,
                 java.util.Set.of(), Boss.NONE, 0, 81542L);
         Enemy survivor = new Enemy(fighter, 1);
         survivor.hit();

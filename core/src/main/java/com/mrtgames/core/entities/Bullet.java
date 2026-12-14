@@ -1,7 +1,11 @@
 package com.mrtgames.core.entities;
 
-import com.mrtgames.core.ui.UiTheme;
+import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.entities.player.progression.Perk;
+import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;

@@ -1,12 +1,14 @@
-package com.mrtgames.core.entities;
+package com.mrtgames.core.entities.enemy;
 
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.spawning.ShipSpec.Boss;
 import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.*;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
-import static com.mrtgames.core.entities.BossEncounter.Move.*;
+
+import static com.mrtgames.core.entities.enemy.BossEncounter.Move.*;
 
 /** Слои корабля отрисовываются один раз. Борта, индикаторы и предупреждения независимы. */
 final class BossArt {

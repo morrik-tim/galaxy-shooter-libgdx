@@ -1,8 +1,10 @@
 package com.mrtgames.core.spawning;
 
-import com.mrtgames.core.entities.Enemy;
+import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.spawning.ShipSpec.*;
+import com.mrtgames.core.spawning.rivals.RivalFleet;
+
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;

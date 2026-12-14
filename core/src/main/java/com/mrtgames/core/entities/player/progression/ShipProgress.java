@@ -1,6 +1,7 @@
-package com.mrtgames.core.entities;
+package com.mrtgames.core.entities.player.progression;
 
 import com.mrtgames.core.main.GameMode;
+
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.List;

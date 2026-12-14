@@ -1,12 +1,13 @@
 package com.mrtgames.core.simulation;
 
-import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
-import com.mrtgames.core.entities.Perk;
-import com.mrtgames.core.entities.Enemy;
-import com.mrtgames.core.entities.Evolution;
 import com.mrtgames.core.entities.PowerUp;
+import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.entities.player.progression.Evolution;
+import com.mrtgames.core.entities.player.progression.Perk;
+import com.mrtgames.core.main.GamePanel;
+
 import java.util.function.Predicate;
 
 /** Жизненный цикл бонусов, аварийное снабжение и действие замедления. */

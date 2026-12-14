@@ -1,12 +1,13 @@
-package com.mrtgames.core.simulation;
+package com.mrtgames.core.simulation.combat;
 
-import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.effects.Explosion;
 import com.mrtgames.core.effects.Text;
-import com.mrtgames.core.entities.Enemy;
-import com.mrtgames.core.entities.Perk;
 import com.mrtgames.core.entities.PowerUp;
+import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.entities.player.progression.Perk;
+import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
+
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Награды за уничтожение и эффекты распада. Порядок бросков и начисления опыта сохранён. */

@@ -1,8 +1,10 @@
-package com.mrtgames.core.main;
+package com.mrtgames.core.screens.settings;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
+import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.Graphics2D;
 
 /** Два независимых назначения на действие. Отрицательные номера обозначают кнопки мыши. */

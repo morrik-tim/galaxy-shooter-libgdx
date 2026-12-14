@@ -1,14 +1,14 @@
 package com.mrtgames.core.main;
 
-import com.mrtgames.core.simulation.CombatClock;
-
 import com.mrtgames.core.rendering.GameRenderer;
-import com.mrtgames.core.screens.RestartPrompt;
+import com.mrtgames.core.screens.menu.RestartPrompt;
+import com.mrtgames.core.simulation.CombatClock;
 import com.mrtgames.core.simulation.GameSimulation;
+
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.image.BufferedImage;
 import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
 
 import static com.mrtgames.core.main.GamePanel.*;
 

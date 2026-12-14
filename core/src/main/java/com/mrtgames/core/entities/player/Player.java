@@ -1,11 +1,15 @@
-package com.mrtgames.core.entities;
+package com.mrtgames.core.entities.player;
 
-import com.mrtgames.core.simulation.CombatClock;
-
-import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.entities.player.progression.Evolution;
+import com.mrtgames.core.entities.player.progression.ShipFault;
+import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GameMode;
+import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.simulation.CombatClock;
 import com.mrtgames.core.spawning.ShipSpec;
-import static com.mrtgames.core.entities.ShipProgress.SystemType.*;
+
+import static com.mrtgames.core.entities.player.progression.ShipProgress.SystemType.*;
 
 /** Игрок: хранит состояние корабля, управляет движением, стрельбой, прочностью и улучшениями. */
 public class Player {
@@ -396,7 +400,8 @@ public class Player {
 
     public double cruiseSpeed() { return flight.cruiseSpeed(this); }
 
-    void pullTowards(double cx, double cy, double radius) { flight.pullTowards(cx, cy, radius); }
+    /** Внешнее притяжение босса действует без изменения направления тяги. */
+    public void pullTowards(double cx, double cy, double radius) { flight.pullTowards(cx, cy, radius); }
 
     /** Сохраняет положение относительно границ при изменении пропорций окна. */
     public void resizeField(double ratio) {

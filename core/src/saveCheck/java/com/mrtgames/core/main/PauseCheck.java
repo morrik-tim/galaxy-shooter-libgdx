@@ -2,8 +2,11 @@ package com.mrtgames.core.main;
 
 import com.mrtgames.core.audio.Audio;
 import com.mrtgames.core.entities.PowerUp;
+import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.save.ProgressSave;
 import com.mrtgames.core.simulation.CombatClock;
+import com.mrtgames.core.spawning.ShipSpec;
+
 import static com.mrtgames.core.main.GamePanel.*;
 
 /** Прогоняем кадры без окна, системного аудио и профиля игрока. */
@@ -26,7 +29,7 @@ public final class PauseCheck {
         // Держим одного врага у входа на арену, чтобы проверить только таймер снабжения.
         for (int tick = 1; tick <= 720; tick++) {
             enemies.clear();
-            enemies.add(new com.mrtgames.core.entities.Enemy(com.mrtgames.core.spawning.ShipSpec.drone(1), 21));
+            enemies.add(new Enemy(ShipSpec.drone(1), 21));
             panel.advanceFrame(step);
             check(powerUps.size() == (tick < 360 ? 1 : 2), "Срок выдачи или дублирование боезапаса");
         }
@@ -37,7 +40,7 @@ public final class PauseCheck {
         restartRun();
         a_dead = a_hit = a_powerup = a_pickup;
         panel.advanceFrame(step);
-        var target = new com.mrtgames.core.entities.Enemy(com.mrtgames.core.spawning.ShipSpec.drone(10), 1);
+        var target = new Enemy(ShipSpec.drone(10), 1);
         enemies.add(target);
         int score = player.getScore();
         target.hit(100000);

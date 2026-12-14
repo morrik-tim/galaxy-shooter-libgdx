@@ -1,7 +1,9 @@
-package com.mrtgames.core.entities;
+package com.mrtgames.core.entities.player;
 
+import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.main.GamePanel;
-import static com.mrtgames.core.entities.ShipProgress.SystemType.*;
+
+import static com.mrtgames.core.entities.player.progression.ShipProgress.SystemType.*;
 
 /** Кинематика корабля. Направление тяги меняется с прицелом, скорость сохраняется в координатах поля. */
 final class ShipFlight {

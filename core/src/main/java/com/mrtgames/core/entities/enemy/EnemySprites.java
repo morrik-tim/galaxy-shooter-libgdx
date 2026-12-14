@@ -1,8 +1,9 @@
-package com.mrtgames.core.entities;
+package com.mrtgames.core.entities.enemy;
 
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.spawning.ShipSpec.Role;
 import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;

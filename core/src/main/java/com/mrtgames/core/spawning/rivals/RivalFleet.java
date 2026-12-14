@@ -1,4 +1,4 @@
-package com.mrtgames.core.spawning;
+package com.mrtgames.core.spawning.rivals;
 
 import java.util.*;
 import java.util.stream.Collectors;

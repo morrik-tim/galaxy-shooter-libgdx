@@ -1,7 +1,8 @@
-package com.mrtgames.core.screens;
+package com.mrtgames.core.screens.menu;
 
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.Graphics2D;
 
 /** Подтверждение замены забега доступно только отдельным кликом. */

@@ -1,8 +1,9 @@
-package com.mrtgames.core.screens;
+package com.mrtgames.core.screens.menu;
 
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.Graphics2D;
 
 /** Экран паузы со сводкой забега, возвратом в главное меню, перезапуском и выходом. */

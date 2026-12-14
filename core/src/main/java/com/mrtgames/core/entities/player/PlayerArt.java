@@ -1,8 +1,11 @@
-package com.mrtgames.core.entities;
+package com.mrtgames.core.entities.player;
 
+import com.mrtgames.core.entities.player.progression.Evolution;
+import com.mrtgames.core.entities.player.progression.ShipFault;
+import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.simulation.CombatClock;
-
 import com.mrtgames.core.ui.UiTheme;
+
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.geom.Path2D;

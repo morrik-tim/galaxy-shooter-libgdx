@@ -56,3 +56,20 @@ git push origin "refs/tags/v$version"
 - [Проверки](../core/src/saveCheck/java/com/mrtgames/core/save/ProgressSaveCheck.java) охватывают миграцию профиля, боевые механики и эволюцию.
 
 Симуляция работает с фиксированным шагом 60 раз в секунду. Java2D рисует кадр, а LibGDX выводит его как текстуру. Арена сохраняет высоту 600 логических единиц. Ширина зависит от пропорций окна и составляет минимум 400 единиц. HUD занимает отдельные полосы сверху и снизу, а меню использует область 400 × 600. Звуком управляет Java Sound.
+
+### Где искать код игры
+
+Подпакеты внутри `com.mrtgames.core` сгруппированы по задачам.
+
+| Пакет | Назначение |
+|---|---|
+| [entities.player](../core/src/main/java/com/mrtgames/core/entities/player) | Состояние корабля, движение и отрисовка |
+| [entities.player.progression](../core/src/main/java/com/mrtgames/core/entities/player/progression) | Прокачка, эволюция, особые бонусы и неисправности |
+| [entities.enemy](../core/src/main/java/com/mrtgames/core/entities/enemy) | Противники, модели, части корпуса и фазы боссов |
+| [simulation.combat](../core/src/main/java/com/mrtgames/core/simulation/combat) | Столкновения, уничтожение врагов и награды |
+| [spawning.rivals](../core/src/main/java/com/mrtgames/core/spawning/rivals) | Позывные, история встреч и состав соперников |
+| [screens.menu](../core/src/main/java/com/mrtgames/core/screens/menu) | Главное меню, пауза, перезапуск, поражение и выбор эволюции |
+| [screens.report](../core/src/main/java/com/mrtgames/core/screens/report) | Отчёт о корабле, досье соперников и справочник |
+| [screens.settings](../core/src/main/java/com/mrtgames/core/screens/settings) | Графика, звук и привязки управления |
+
+Общие объекты поля `Bullet` и `PowerUp` лежат в `entities`. Порядок игрового шага задаёт `simulation.GameSimulation`, подбор бонусов обрабатывает `simulation.PickupSystem`.

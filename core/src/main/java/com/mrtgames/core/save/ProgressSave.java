@@ -1,19 +1,19 @@
 package com.mrtgames.core.save;
 
-import com.mrtgames.core.spawning.RivalFleet;
-
+import com.mrtgames.core.entities.player.progression.Evolution;
+import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GameDataDirectory;
 import com.mrtgames.core.main.GameMode;
-import com.mrtgames.core.spawning.Rival;
-import com.mrtgames.core.entities.ShipProgress;
-import com.mrtgames.core.entities.Evolution;
-import java.util.Arrays;
-import java.util.function.LongSupplier;
+import com.mrtgames.core.spawning.rivals.Rival;
+import com.mrtgames.core.spawning.rivals.RivalFleet;
+
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
+import java.util.function.LongSupplier;
 
 /** Единый профиль игрока. Рекорд обновляется независимо от снимка на старте волны. */
 public final class ProgressSave {

@@ -1,7 +1,7 @@
 package com.mrtgames.core.main;
 
 import com.mrtgames.core.spawning.CreateNewEnemies;
-import com.mrtgames.core.spawning.RivalFleet;
+import com.mrtgames.core.spawning.rivals.RivalFleet;
 import com.mrtgames.core.spawning.ShipSpec;
 import static com.mrtgames.core.main.GamePanel.*;
 

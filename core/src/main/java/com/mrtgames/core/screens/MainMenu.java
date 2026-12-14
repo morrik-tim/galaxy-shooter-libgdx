@@ -44,7 +44,7 @@ public class MainMenu {
                 MODE_CENTER_Y, MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT);
         controlsHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX,
                 CONTROLS_CENTER_Y, MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT);
-        startHovered = !hasCheckpoint && (GamePanel.enter
+        startHovered = GamePanel.profileReady() && !hasCheckpoint && (GamePanel.enter
                 || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, startY, BUTTON_WIDTH, BUTTON_HEIGHT));
         continueHovered = hasCheckpoint
                 && UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, CONTINUE_BUTTON_Y, BUTTON_WIDTH, SAVED_BUTTON_HEIGHT);
@@ -63,9 +63,9 @@ public class MainMenu {
         } else if (hasCheckpoint && continueHovered && mouseClicked) {
             GamePanel.continueSavedRun();
         } else if (hasCheckpoint && newGameHovered && mouseClicked) {
-            GamePanel.restartRun();
+            GamePanel.requestRestart();
         } else if (startHovered && mouseClicked) {
-            GamePanel.restartRun();
+            GamePanel.requestRestart();
         } else if (exitHovered && mouseClicked) {
             Gdx.app.exit();
         }
@@ -89,7 +89,7 @@ public class MainMenu {
                 centerX, CONTROLS_CENTER_Y, MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT, controlsHovered, false);
         ProgressSave.Checkpoint checkpoint = GamePanel.getSavedProgress();
         if (checkpoint == null) {
-            UiTheme.drawButton(g, "START GAME", centerX, 342, BUTTON_WIDTH, BUTTON_HEIGHT,
+            UiTheme.drawButton(g, GamePanel.profileReady() ? "START GAME" : GamePanel.profileMessage(), centerX, 342, BUTTON_WIDTH, BUTTON_HEIGHT,
                     startHovered, true);
             UiTheme.drawButton(g, "EXIT", centerX, 422, BUTTON_WIDTH, BUTTON_HEIGHT,
                     exitHovered, false);

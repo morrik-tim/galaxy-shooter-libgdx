@@ -17,6 +17,7 @@ import com.mrtgames.core.screens.Menu;
 import com.mrtgames.core.screens.EvolutionMenu;
 import com.mrtgames.core.screens.MainMenu;
 import com.mrtgames.core.save.ProgressSave;
+import com.mrtgames.core.screens.RestartPrompt;
 import com.mrtgames.core.simulation.GameSimulation;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -61,7 +62,6 @@ public class GamePanel
     public static int mouseX;
     public static int mouseY;
     public static boolean enter;
-    public static boolean res;
     public static boolean bksp;
     public static boolean leftMouse;
     private BufferedImage image;
@@ -146,7 +146,6 @@ public class GamePanel
         menu = new Menu();
         gameOver = new GameOver();
         enter = false;
-        res = false;
         bksp = false;
         leftMouse = false;
         this.simulation.reset();
@@ -178,6 +177,10 @@ public class GamePanel
     /** Ограничивает скачки времени, обновляет игру с частотой 60 шагов в секунду и рисует текущий экран. */
     void advanceFrame(float deltaSeconds) {
         profile.retryPendingWrite();
+        if (states == STATES.CONFIRM_RESTART && leftMouse) {
+            if (RestartPrompt.overCancel()) cancelRestart();
+            else if (RestartPrompt.overConfirm()) restartRun();
+        }
 
 
         float clampedDelta = Math.min(deltaSeconds, 0.25f);
@@ -234,6 +237,9 @@ public class GamePanel
             mainMenu.update();
             mainMenu.draw(this.g);
             this.startMenuMusic();
+        } else if (states == STATES.CONFIRM_RESTART) {
+            RestartPrompt.draw(this.g);
+            this.startMenuMusic();
         } else if (states == STATES.MENU) {
             menu.update();
             menu.draw(this.g);
@@ -277,12 +283,35 @@ public class GamePanel
         states = STATES.PLAY;
     }
 
-    /** Очищает текущий забег и возвращает игрока к первой волне. */
+    /** Экран, на который нужно вернуться при отмене перезапуска. */
+    private static STATES restartOrigin;
+
+    public static boolean profileReady() { return profile.ready(); }
+    public static String profileMessage() { return profile.statusMessage(); }
+
+    public static void requestRestart() {
+        if (!profileReady()) return;
+        if (states == STATES.MENUDEF && getSavedProgress() == null) {
+            restartRun();
+            return;
+        }
+        if (states != STATES.MENU && states != STATES.MENUDEF) return;
+        restartOrigin = states;
+        clearRunInput();
+        states = STATES.CONFIRM_RESTART;
+    }
+
+    public static void cancelRestart() {
+        if (states != STATES.CONFIRM_RESTART) return;
+        clearRunInput();
+        states = restartOrigin;
+    }
+
     public static void restartRun() {
+        if (!profileReady() || player == null || bullets == null || enemies == null || powerUps == null
+                || explosions == null || pickupEffects == null || texts == null || activeSimulation == null) return;
         clearSavedProgress();
         gameMode = selectedMode;
-        if (player == null || bullets == null || enemies == null || powerUps == null
-                || explosions == null || pickupEffects == null || texts == null) return;
         clearRunObjects();
         player.resetForNewRun(gameMode);
         if (activeSimulation != null) activeSimulation.reset();
@@ -364,7 +393,8 @@ public class GamePanel
 
     /** Enter в главном меню продолжает сохранение или запускает первую волну. */
     public static void startFromMenu() {
-        if (!continueSavedRun()) restartRun();
+        if (getSavedProgress() == null) requestRestart();
+        else continueSavedRun();
     }
 
     /** Отладочный переход сохраняет корабль и начинает выбранную волну с чистого поля. */
@@ -387,7 +417,6 @@ public class GamePanel
 
     private static void clearRunInput() {
         enter = false;
-        res = false;
         bksp = false;
         leftMouse = false;
         if (player != null) {
@@ -449,7 +478,6 @@ public class GamePanel
 
     static {
         enter = false;
-        res = false;
         bksp = false;
         leftMouse = false;
         states = STATES.MENUDEF;
@@ -459,6 +487,7 @@ public class GamePanel
     public enum STATES {
         /** Стартовый экран. */
         MENUDEF,
+        CONFIRM_RESTART,
         /** Активная игровая сессия. */
         PLAY,
         EVOLUTION,

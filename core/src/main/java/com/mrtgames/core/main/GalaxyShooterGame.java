@@ -244,7 +244,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         }
         // Нажатие, начавшее очередь, не активирует паузу при перемещении мыши через HUD.
         // В меню учитываем только новый клик, чтобы удержание не переходило между экранами.
-        boolean clickOnly = GamePanel.states == GamePanel.STATES.MENU
+        boolean clickOnly = GamePanel.states == GamePanel.STATES.CONFIRM_RESTART
+                || GamePanel.states == GamePanel.STATES.MENU
                 || GamePanel.states == GamePanel.STATES.REPORT
                 || GamePanel.states == GamePanel.STATES.EVOLUTION
                 || GamePanel.states == GamePanel.STATES.GAMEOVER
@@ -261,10 +262,12 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             if (Controls.open) { Controls.capture(keycode); return true; }
             if (GameSettings.open) return true;
             if (GamePanel.player == null) return false;
+            if (GamePanel.states == GamePanel.STATES.CONFIRM_RESTART && keycode != Keys.ESCAPE) return true;
             if (GamePanel.states == GamePanel.STATES.EVOLUTION) return true;
             switch (keycode) {
                 case Keys.ESCAPE -> {
-                    if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.states = GamePanel.STATES.MENU;
+                    if (GamePanel.states == GamePanel.STATES.CONFIRM_RESTART) GamePanel.cancelRestart();
+                    else if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.states = GamePanel.STATES.MENU;
                     else if (GamePanel.states == GamePanel.STATES.REPORT) GamePanel.shipReport.close();
                     else if (GamePanel.states == GamePanel.STATES.MENU) GamePanel.states = GamePanel.STATES.PLAY;
                 }
@@ -291,6 +294,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 return true;
             }
             if (GamePanel.player == null) return false;
+            if (GamePanel.states == GamePanel.STATES.CONFIRM_RESTART) return true;
             if (GamePanel.states == GamePanel.STATES.EVOLUTION) {
                 switch (keycode) {
                     case Keys.NUM_1, Keys.NUM_2, Keys.NUM_3 -> GamePanel.evolutionMenu.select(keycode - Keys.NUM_1);
@@ -311,9 +315,6 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     } else if (GamePanel.states != GamePanel.STATES.GAMEOVER) {
                         GamePanel.states = GamePanel.STATES.PLAY;
                     }
-                }
-                case Keys.R -> {
-                    if (GamePanel.states != GamePanel.STATES.MENUDEF) GamePanel.restartRun();
                 }
                 case Keys.F -> {
                     if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.player.progress().toggleFire();

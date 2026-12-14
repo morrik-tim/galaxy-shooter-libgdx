@@ -71,7 +71,9 @@ public class Enemy {
     }
     public void hitByShot(int damage, BossEncounter.Part part) {
         bulletHits++;
-        hit(damage, part);
+        // Усиление действует на пули и ракеты, но не на таран и ударную волну.
+        int multiplier = tripleDamage ? 3 : doubDamage ? 2 : 1;
+        hit(damage * multiplier, part);
     }
     public RivalFleet.Meeting escapeRecord(int wave) {
         var outcome = bulletHits >= 2 ? RivalFleet.Outcome.GUNFIRE : RivalFleet.Outcome.RAM;
@@ -205,13 +207,12 @@ public class Enemy {
 
     public void hit(int damagePercent, BossEncounter.Part part) {
         if (dead || part == BossEncounter.Part.MISS) return;
-        int damage = this.tripleDamage ? 6 : this.doubDamage ? 3 : 1;
         if (shields > 0) shields--;
         else if (protection > 0) protection = 0;
         else if (armor > 0) armor--;
         else {
-            health -= damage * damagePercent;
-            if (boss != null) boss.damage(part, damage * damagePercent);
+            health -= damagePercent;
+            if (boss != null) boss.damage(part, damagePercent);
         }
         if (this.health <= 0) {
             this.dead = true;

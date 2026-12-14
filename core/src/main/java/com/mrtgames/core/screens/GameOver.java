@@ -20,8 +20,7 @@ public class GameOver {
     public void update() {
         if (GamePanel.shipReport.openIfClicked(494)) return;
         int centerX = GamePanel.WIDTH / 2;
-        restartHovered = GamePanel.enter || GamePanel.res
-                || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, RESTART_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        restartHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, RESTART_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
         mainMenuHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, MENU_Y,
                 BUTTON_WIDTH, BUTTON_HEIGHT);
         exitHovered = GamePanel.bksp

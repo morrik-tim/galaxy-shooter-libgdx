@@ -61,6 +61,8 @@ public final class ProgressSaveCheck {
             profile = new ProgressSave(file);
             check(profile.bestScore() == 210 && profile.checkpoint() == null, "Повреждённая волна");
             checkReplacement(file, wave);
+            checkProfileProtection(file, wave);
+            checkDamageMultipliers();
             checkEndlessWaves(file);
             checkFleet(file);
             checkShip(file);
@@ -142,6 +144,62 @@ public final class ProgressSaveCheck {
         }
         check(enemy.isDead(), "Флагман уязвим на поздних поколениях");
         return hits;
+    }
+
+    private static void checkProfileProtection(Path file, Checkpoint wave) throws IOException {
+        String original = Files.readString(file);
+        for (String future : new String[]{"5|12345", "4|12345\n15|future"}) {
+            Files.writeString(file, future);
+            var profile = new ProgressSave(file);
+            check(!profile.ready(), "Новая версия должна блокировать запуск");
+            profile.updateBestScore(50000);
+            profile.save(wave);
+            profile.clear(60000);
+            profile.retryPendingWrite();
+            profile.flushPendingWrite();
+            check(future.equals(Files.readString(file)), "Новая версия осталась без изменений");
+        }
+        Files.writeString(file, original);
+        if (!System.getProperty("os.name").startsWith("Windows")) return;
+        ProgressSave recovering;
+        try (var lock = Files.newByteChannel(file, java.nio.file.StandardOpenOption.READ,
+                com.sun.nio.file.ExtendedOpenOption.NOSHARE_READ)) {
+            recovering = new ProgressSave(file);
+            check(lock.isOpen() && !recovering.ready(), "Временная блокировка чтения");
+            recovering.clear(99999);
+            recovering.save(wave);
+        }
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (!recovering.ready() && System.nanoTime() < deadline) {
+            recovering.retryPendingWrite();
+            java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
+        }
+        check(recovering.ready() && wave.equals(recovering.checkpoint())
+                && original.equals(Files.readString(file)), "Повторное чтение с сохранением волны");
+        int score = recovering.bestScore() + 1;
+        recovering.updateBestScore(score);
+        check(new ProgressSave(file).bestScore() == score, "Запись после восстановления чтения");
+    }
+
+    private static void checkDamageMultipliers() {
+        var spec = new com.mrtgames.core.spawning.ShipSpec(Role.TANK, 1, Rarity.COMMON,
+                java.util.Set.of(), Boss.NONE, 0, 123L);
+        for (int multiplier = 1; multiplier <= 3; multiplier++) {
+            for (int shot : new int[]{100, 135, 400}) {
+                var enemy = new Enemy(spec, 1);
+                if (multiplier >= 2) enemy.setDoubDamage();
+                if (multiplier == 3) enemy.setTripleDamage();
+                if (multiplier >= 2) enemy.setDoubDamage();
+                enemy.hitByShot(shot, BossEncounter.Part.CORE);
+                enemy.hit(100, BossEncounter.Part.CORE);
+                enemy.hit(200);
+                // У танка первой волны 1900 единиц. Оставляем ровно одну.
+                enemy.hit(1900 - multiplier * shot - 300 - 1);
+                check(!enemy.isDead(), "Завышенный урон или усиленный таран");
+                enemy.hit(1);
+                check(enemy.isDead(), "Заниженный урон снаряда");
+            }
+        }
     }
 
     private static void checkReplacement(Path file, Checkpoint wave) throws IOException {

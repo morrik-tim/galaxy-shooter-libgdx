@@ -24,8 +24,7 @@ public class Menu {
         int exitY = GamePanel.HEIGHT / 2 + 129;
         resumeHovered = GamePanel.enter
                 || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, resumeY, BUTTON_WIDTH, BUTTON_HEIGHT);
-        restartHovered = GamePanel.res
-                || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, restartY, BUTTON_WIDTH, BUTTON_HEIGHT);
+        restartHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, restartY, BUTTON_WIDTH, BUTTON_HEIGHT);
         mainMenuHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX,
                 mainMenuY, BUTTON_WIDTH, BUTTON_HEIGHT);
         exitHovered = GamePanel.bksp
@@ -34,7 +33,7 @@ public class Menu {
         if (resumeHovered && GamePanel.leftMouse) {
             GamePanel.states = GamePanel.STATES.PLAY;
         } else if (restartHovered && GamePanel.leftMouse) {
-            GamePanel.restartRun();
+            GamePanel.requestRestart();
         } else if (mainMenuHovered && GamePanel.leftMouse) {
             GamePanel.states = GamePanel.STATES.MENUDEF;
         } else if (exitHovered && GamePanel.leftMouse) {

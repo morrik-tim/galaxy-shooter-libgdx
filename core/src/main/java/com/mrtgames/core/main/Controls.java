@@ -33,7 +33,7 @@ public enum Controls {
     public static void capture(int code) {
         if (code == Keys.ESCAPE) { if (waiting == null) { open = false; GameSettings.ignoreEscapeRelease = true; } waiting = null; return; }
         if (waiting == null) return;
-        if (code == Keys.ENTER || code == Keys.BACKSPACE || code == Keys.R || code == Keys.F ||
+        if (code == Keys.ENTER || code == Keys.BACKSPACE || code == Keys.F ||
                 code == Keys.F8 || (code >= Keys.NUM_0 && code <= Keys.NUM_6) ||
                 code == Keys.NUMPAD_ADD || code == Keys.NUMPAD_SUBTRACT) return;
         var prefs = Gdx.app.getPreferences("GalaxyShooterControls");

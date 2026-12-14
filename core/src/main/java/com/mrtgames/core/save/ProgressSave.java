@@ -21,7 +21,8 @@ public final class ProgressSave {
     private final Path file;
     private int bestScore;
     private Checkpoint checkpoint;
-    private boolean writable = true;
+    private enum LoadState { RETRY, READY, UNSUPPORTED }
+    private LoadState state = LoadState.RETRY;
     private boolean pendingWrite;
     private long nextRetry;
     private static final long RETRY_INTERVAL_NANOS = 500_000_000L;
@@ -32,12 +33,21 @@ public final class ProgressSave {
 
     ProgressSave(Path file) {
         this.file = file;
+        tryLoad();
+    }
+
+    public boolean ready() { return state == LoadState.READY; }
+
+    public String statusMessage() {
+        return state == LoadState.RETRY ? "RETRYING SAVE..." : "NEWER SAVE VERSION";
+    }
+
+    private void tryLoad() {
         try {
             load();
         } catch (IOException e) {
-            // Не затираем данные, если файл временно недоступен или создан более новой игрой.
-            writable = false;
-            System.err.println("Не удалось загрузить профиль: " + e.getMessage());
+            if (nextRetry == 0) System.err.println("Не удалось загрузить профиль: " + e.getMessage());
+            nextRetry = System.nanoTime() + RETRY_INTERVAL_NANOS;
         }
     }
 
@@ -79,13 +89,13 @@ public final class ProgressSave {
     }
 
     public void updateBestScore(int score) {
-        if (score <= bestScore) return;
+        if (!ready() || score <= bestScore) return;
         bestScore = score;
         writeIfDue();
     }
 
     public void save(Checkpoint next) {
-        if (next == null || isInvalid(next)) return;
+        if (!ready() || next == null || isInvalid(next)) return;
         checkpoint = next;
         bestScore = Math.max(bestScore, next.score());
         writeIfDue();
@@ -93,7 +103,7 @@ public final class ProgressSave {
 
     /** Завершает забег, в том числе если последние очки начислены в момент столкновения. */
     public void clear(int finalScore) {
-        if (checkpoint == null && finalScore <= bestScore) return;
+        if (!ready() || (checkpoint == null && finalScore <= bestScore)) return;
         checkpoint = null;
         bestScore = Math.max(bestScore, finalScore);
         writeIfDue();
@@ -105,15 +115,26 @@ public final class ProgressSave {
         if (unified) {
             String[] lines = data.split("\n", 2);
             bestScore = Math.max(0, parseScore(lines[0].substring(PROFILE_HEADER.length()).trim()));
-            if (lines.length == 2) checkpoint = decode(lines[1].trim());
+            if (lines.length == 2) {
+                String line = lines[1].trim();
+                String version = line.split("\\|", 2)[0];
+                if (version.matches("[0-9]+") && (version.length() > 2
+                        || parseScore(version) > CHECKPOINT_VERSION)) {
+                    state = LoadState.UNSUPPORTED;
+                    return;
+                }
+                checkpoint = decode(line);
+            }
         } else if (!data.isEmpty()) {
             if (data.matches("(?s)[0-9]+\\|.*") && !data.matches("(?s)[123]\\|.*")) {
-                throw new IOException("Неизвестная версия " + file);
+                state = LoadState.UNSUPPORTED;
+                return;
             }
             checkpoint = decode(data);
         }
         if (checkpoint != null) bestScore = Math.max(bestScore, checkpoint.score());
 
+        state = LoadState.READY;
         // Переносим оба старых формата рекорда только после успешной записи профиля.
         Path score = file.resolveSibling("rec.score");
         Path legacy = file.resolveSibling("rec.txt");
@@ -254,6 +275,7 @@ public final class ProgressSave {
     }
 
     public void retryPendingWrite() {
+        if (state == LoadState.RETRY && System.nanoTime() - nextRetry >= 0) tryLoad();
         if (pendingWrite) writeIfDue();
     }
 
@@ -263,7 +285,7 @@ public final class ProgressSave {
 
     /** Сначала пишем рядом с профилем, затем заменяем его целиком. */
     private boolean write() {
-        if (!writable) return false;
+        if (!ready()) return false;
         String contents = PROFILE_HEADER + bestScore;
         if (checkpoint != null) contents += "\n" + encode(checkpoint);
         try {

@@ -33,6 +33,30 @@ public final class PauseCheck {
         check(Math.abs(powerUps.get(1).getX() - player.getX()) <= 204, "Ящик доступен со своего края");
     }
 
+    private static void checkCombat(GamePanel panel, float step) {
+        restartRun();
+        a_dead = a_hit = a_powerup = a_pickup;
+        panel.advanceFrame(step);
+        var target = new com.mrtgames.core.entities.Enemy(com.mrtgames.core.spawning.ShipSpec.drone(10), 1);
+        enemies.add(target);
+        int score = player.getScore();
+        target.hit(100000);
+        panel.advanceFrame(step);
+        check(enemies.isEmpty() && player.getScore() == score + target.reward()
+                && player.progress().kills() == 1, "Награда за уничтожение");
+        powerUps.clear();
+        int missiles = player.missiles;
+        for (int type : new int[]{2, 3, 7, PowerUp.TYPE_MISSILE, PowerUp.TYPE_AMMO}) {
+            powerUps.add(new PowerUp(type, player.getX(), player.getY()));
+        }
+        panel.advanceFrame(step);
+        check(player.getSpeed() == 4 && player.getPowerLevel() == 2 && player.missiles == missiles + 1
+                && player.getAmmo() == 540 && powerUps.isEmpty(), "Одновременный подбор бонусов");
+        panel.advanceFrame(step);
+        check(player.progress().kills() == 1 && player.getScore() == score + target.reward()
+                && player.missiles == missiles + 1, "Нет повторной награды");
+    }
+
     public static void run(ProgressSave temporary) {
         var panel = new GamePanel();
         var sim = panel.initializeRun(temporary);
@@ -83,6 +107,7 @@ public final class PauseCheck {
             setBoostHeld(true);
             check(!player.getShifting(), "Без повторного нажатия рывок не начинается заново");
             checkResupply(temporary, panel, step);
+            checkCombat(panel, step);
         } finally {
             resizeArena(400, 768);
             panel.dispose();

@@ -1,0 +1,158 @@
+package com.mrtgames.core.simulation;
+
+import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.effects.PickupEffect;
+import com.mrtgames.core.effects.Text;
+import com.mrtgames.core.entities.Perk;
+import com.mrtgames.core.entities.Enemy;
+import com.mrtgames.core.entities.Evolution;
+import com.mrtgames.core.entities.PowerUp;
+import java.util.function.Predicate;
+
+/** Жизненный цикл бонусов, аварийное снабжение и действие замедления. */
+final class PickupSystem {
+    private static final Predicate<PowerUp> REMOVED_POWER_UP = PowerUp::shouldRemove;
+    private long slowDownTimer;
+    private long slowDownTimerDiff;
+    static final int SLOW_DOWN_LENGTH = 6000;
+    private int supplyTicks;
+
+    void reset() {
+        supplyTicks = 0;
+        slowDownTimer = 0;
+        slowDownTimerDiff = 0;
+    }
+
+    boolean slowActive() { return slowDownTimer != 0L; }
+    long slowElapsed() { return slowDownTimerDiff; }
+
+    void checkSupply() {
+        // Если боец остался без патронов против крепкого врага, через 6 секунд появится один запас.
+        if (GamePanel.getGameMode().hasLimitedAmmo() && GamePanel.player.getAmmo() == 0 && !GamePanel.enemies.isEmpty()) {
+            if (++supplyTicks >= 360) {
+                supplyTicks = 0;
+                // На широкой арене далёкий ящик не должен блокировать помощь у другого края.
+                double pilotX = GamePanel.player.getX();
+                double reach = GamePanel.WIDTH / 2.0;
+                if (GamePanel.powerUps.stream().noneMatch(p -> p.getType() == PowerUp.TYPE_AMMO
+                        && !p.shouldRemove() && Math.abs(p.getX() - pilotX) <= GamePanel.WIDTH)) {
+                    double center = GamePanel.fieldWidth() / 2.0;
+                    double supplyX = Math.max(pilotX - reach, Math.min(center, pilotX + reach));
+                    GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_AMMO, supplyX, GamePanel.HEIGHT / 2.0));
+                }
+            }
+        } else {
+            supplyTicks = 0;
+        }
+    }
+
+    void move() {
+        for (int powerUpIndex = 0; powerUpIndex < GamePanel.powerUps.size(); powerUpIndex++) {
+            var pickup = GamePanel.powerUps.get(powerUpIndex);
+            pickup.attract(GamePanel.player.getX(), GamePanel.player.getY(),
+                    GamePanel.player.progress().evolution().count(Evolution.Hull.SINGULARITY));
+            pickup.update();
+        }
+    }
+
+    void collect() {
+        int px = GamePanel.player.getX();
+        int py = GamePanel.player.getY();
+        int pr = GamePanel.player.getR();
+        // Проверяем подбор плавающих бонусов; собранные и уничтоженные удалятся после прохода.
+        for (int i = 0; i < GamePanel.powerUps.size(); ++i) {
+            PowerUp p = GamePanel.powerUps.get(i);
+            if (p.isDestroyed() || p.isCollected()) continue;
+            double x = p.getX();
+            double y = p.getY();
+            double r = p.getR();
+            double dx = (double)px - x;
+            double dy = (double)py - y;
+            double radii = (double) pr + r;
+            double distanceSquared = dx * dx + dy * dy;
+            if (!(distanceSquared < radii * radii)) continue;
+            apply(p);
+            p.markCollected();
+        }
+        GamePanel.powerUps.removeIf(REMOVED_POWER_UP);
+    }
+
+    private void apply(PowerUp p) {
+        var player = GamePanel.player;
+        String message;
+        boolean powerSound = false;
+        switch (p.getType()) {
+            case 1 -> {
+                message = player.needsSystemRepair() ? "SYSTEMS REPAIRED" : "HULL REPAIR";
+                player.gainLife();
+            }
+            case 2, 3 -> {
+                player.increasePower(p.getType() - 1);
+                message = p.getType() == 2 ? "POWER UP" : "DOUBLE POWER";
+                powerSound = true;
+            }
+            case 4 -> {
+                slowDownTimer = CombatClock.nanos();
+                message = "SLOW TIME";
+            }
+            case 5 -> {
+                int previous = player.getScore();
+                player.gainScore();
+                message = "+" + (player.getScore() - previous) + " SCORE";
+            }
+            case 6 -> {
+                GamePanel.enemies.forEach(Enemy::setDoubDamage);
+                message = "DOUBLE DAMAGE";
+            }
+            case 7 -> {
+                player.gainSpeed();
+                message = "SPEED BOOST";
+            }
+            case 8 -> {
+                GamePanel.enemies.forEach(Enemy::setTripleDamage);
+                message = "TRIPLE DAMAGE";
+            }
+            case PowerUp.TYPE_MISSILE -> {
+                if (player.missiles == Integer.MAX_VALUE) return;
+                player.missiles++;
+                message = "+1 MISSILE";
+            }
+            case PowerUp.TYPE_AMMO -> message = "AMMO +" + player.collectAmmo();
+            case PowerUp.TYPE_ARMOR -> {
+                message = "ARMOR +" + player.gainArmor(1);
+                powerSound = true;
+            }
+            case PowerUp.TYPE_SCRAP -> {
+                int restored = player.progress().repairFromScrap();
+                message = restored == 0 ? "HULL FULL" : "REPAIR +" + restored;
+            }
+            default -> {
+                var perk = Perk.fromToken(p.getType());
+                if (perk == null) return;
+                var ship = player.progress();
+                message = perk.name() + (ship.upgrade(perk) ? " LV " + ship.perk(perk) : " MAX");
+                powerSound = true;
+            }
+        }
+        showPickupFeedback(p, message);
+        (powerSound ? GamePanel.a_powerup : GamePanel.a_pickup).sound();
+    }
+
+    // Применяем эффект и к врагам, появившимся после подбора бонуса.
+    void updateSlowDown() {
+        if (!slowActive()) return;
+        slowDownTimerDiff = (CombatClock.nanos() - slowDownTimer) / 1_000_000L;
+        if (slowDownTimerDiff >= SLOW_DOWN_LENGTH) slowDownTimer = 0L;
+        for (int i = 0; i < GamePanel.enemies.size(); i++) {
+            GamePanel.enemies.get(i).setSlow(slowActive());
+        }
+    }
+
+    /** Создаёт частицы и всплывающую подпись в цвет квадрата подобранного бонуса. */
+    private static void showPickupFeedback(PowerUp powerUp, String message) {
+        GamePanel.pickupEffects.add(new PickupEffect(powerUp.getX(), powerUp.getY(), powerUp.getColor()));
+        GamePanel.texts.add(new Text(GamePanel.player.getX(), GamePanel.player.getY(),
+                1_700L, message, powerUp.getColor()));
+    }
+
+}

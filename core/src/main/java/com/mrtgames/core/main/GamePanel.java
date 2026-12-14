@@ -185,7 +185,6 @@ public class GamePanel
 
     /** Ограничивает скачки времени, обновляет игру с частотой 60 шагов в секунду и рисует текущий экран. */
     void advanceFrame(float deltaSeconds) {
-        profile.retryPendingWrite();
         if (states == STATES.CONFIRM_RESTART && leftMouse) {
             if (RestartPrompt.overCancel()) cancelRestart();
             else if (RestartPrompt.overConfirm()) restartRun();
@@ -211,6 +210,7 @@ public class GamePanel
             this.renderer.updatePauseButton(mouseX, mouseY, leftMouse);
         }
 
+        profile.processPending(states == STATES.PLAY);
         this.titleTimer += (long) (clampedDelta * 1_000_000_000L);
         ++this.fps;
         if (this.titleTimer >= 1_000_000_000L) {
@@ -220,6 +220,10 @@ public class GamePanel
             this.fps = 0;
             this.updates = 0;
         }
+    }
+
+    void flushProfile() {
+        if (profile != null) profile.flushPendingWrite();
     }
 
     void drawFrame() {
@@ -452,7 +456,7 @@ public class GamePanel
 
     /** Освобождает буфер Java2D и закрывает все аудиоклипы при завершении приложения. */
     public void dispose() {
-        if (profile != null) profile.flushPendingWrite();
+        flushProfile();
         if (this.g != null) {
             this.g.dispose();
             this.g = null;

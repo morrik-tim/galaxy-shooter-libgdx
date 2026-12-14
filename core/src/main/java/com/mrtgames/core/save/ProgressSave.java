@@ -8,6 +8,7 @@ import com.mrtgames.core.spawning.Rival;
 import com.mrtgames.core.entities.ShipProgress;
 import com.mrtgames.core.entities.Evolution;
 import java.util.Arrays;
+import java.util.function.LongSupplier;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -23,8 +24,11 @@ public final class ProgressSave {
     private Checkpoint checkpoint;
     private enum LoadState { RETRY, READY, UNSUPPORTED }
     private LoadState state = LoadState.RETRY;
-    private boolean pendingWrite;
-    private long nextRetry;
+    private enum Pending { NONE, SCORE, RETRY }
+    private Pending pending = Pending.NONE;
+    private final LongSupplier clock;
+    private long deadline;
+    private static final long SCORE_INTERVAL_NANOS = 1_000_000_000L;
     private static final long RETRY_INTERVAL_NANOS = 500_000_000L;
 
     public ProgressSave() {
@@ -32,7 +36,12 @@ public final class ProgressSave {
     }
 
     ProgressSave(Path file) {
+        this(file, System::nanoTime);
+    }
+
+    ProgressSave(Path file, LongSupplier clock) {
         this.file = file;
+        this.clock = clock;
         tryLoad();
     }
 
@@ -46,8 +55,8 @@ public final class ProgressSave {
         try {
             load();
         } catch (IOException e) {
-            if (nextRetry == 0) System.err.println("Не удалось загрузить профиль: " + e.getMessage());
-            nextRetry = System.nanoTime() + RETRY_INTERVAL_NANOS;
+            if (deadline == 0) System.err.println("Не удалось загрузить профиль: " + e.getMessage());
+            deadline = clock.getAsLong() + RETRY_INTERVAL_NANOS;
         }
     }
 
@@ -91,22 +100,26 @@ public final class ProgressSave {
     public void updateBestScore(int score) {
         if (!ready() || score <= bestScore) return;
         bestScore = score;
-        writeIfDue();
+        // Отсчитываем секунду от первого изменения. Серия попаданий не сдвигает срок.
+        if (pending == Pending.NONE) {
+            pending = Pending.SCORE;
+            deadline = clock.getAsLong() + SCORE_INTERVAL_NANOS;
+        }
     }
 
     public void save(Checkpoint next) {
         if (!ready() || next == null || isInvalid(next)) return;
         checkpoint = next;
         bestScore = Math.max(bestScore, next.score());
-        writeIfDue();
+        writeCheckpoint();
     }
 
     /** Завершает забег, в том числе если последние очки начислены в момент столкновения. */
     public void clear(int finalScore) {
-        if (!ready() || (checkpoint == null && finalScore <= bestScore)) return;
+        if (!ready() || (checkpoint == null && finalScore <= bestScore && pending == Pending.NONE)) return;
         checkpoint = null;
         bestScore = Math.max(bestScore, finalScore);
-        writeIfDue();
+        writeCheckpoint();
     }
 
     private void load() throws IOException {
@@ -269,18 +282,24 @@ public final class ProgressSave {
                 + "|" + checkpoint.ship().breachThroughWave() + "|" + checkpoint.ship().scars() + "|" + checkpoint.fleet().encode() + "|" + checkpoint.missiles();
     }
 
-    /** При занятости файла объединяем изменения и повторяем запись уже с актуальной волной и рекордом. */
-    private void writeIfDue() {
-        if (!pendingWrite || System.nanoTime() - nextRetry >= 0) write();
+    /** Смена волны и поражение не ждут таймера рекорда. Уважаем задержку после ошибки диска. */
+    private void writeCheckpoint() {
+        if (pending != Pending.RETRY || clock.getAsLong() - deadline >= 0) write();
     }
 
-    public void retryPendingWrite() {
-        if (state == LoadState.RETRY && System.nanoTime() - nextRetry >= 0) tryLoad();
-        if (pendingWrite) writeIfDue();
+    /** Проверяем после шагов кадра, чтобы записать последнее состояние одним обращением. */
+    public void processPending(boolean playing) {
+        if (state == LoadState.RETRY) {
+            if (clock.getAsLong() - deadline >= 0) tryLoad();
+        } else if (pending != Pending.NONE
+                && ((!playing && pending == Pending.SCORE) || clock.getAsLong() - deadline >= 0)) {
+            write();
+        }
     }
 
+    /** Последняя попытка перед закрытием, даже если задержка после ошибки ещё не истекла. */
     public void flushPendingWrite() {
-        if (pendingWrite) write();
+        if (pending != Pending.NONE) write();
     }
 
     /** Сначала пишем рядом с профилем, затем заменяем его целиком. */
@@ -300,12 +319,12 @@ public final class ProgressSave {
             } finally {
                 Files.deleteIfExists(temp);
             }
-            pendingWrite = false;
+            pending = Pending.NONE;
             return true;
         } catch (IOException e) {
-            if (!pendingWrite) System.err.println("Не удалось сохранить профиль: " + e);
-            pendingWrite = true;
-            nextRetry = System.nanoTime() + RETRY_INTERVAL_NANOS;
+            if (pending != Pending.RETRY) System.err.println("Не удалось сохранить профиль: " + e);
+            pending = Pending.RETRY;
+            deadline = clock.getAsLong() + RETRY_INTERVAL_NANOS;
             return false;
         }
     }

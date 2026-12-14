@@ -136,6 +136,12 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         }
     }
 
+    /** Сохраняет накопленный рекорд перед приостановкой приложения. */
+    @Override
+    public void pause() {
+        legacyEngine.flushProfile();
+    }
+
     /** Освобождает графические и аудиоресурсы при закрытии окна. */
     @Override
     public void dispose() {

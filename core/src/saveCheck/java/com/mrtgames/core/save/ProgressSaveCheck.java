@@ -47,6 +47,7 @@ public final class ProgressSaveCheck {
             Checkpoint wave = new Checkpoint(21, 80, 2, 3, 1, 5, GameMode.HARDCORE, 70, 2, true);
             check(profile.bestScore() == 100 && wave.equals(profile.checkpoint()), "Перенос Hardcore");
             profile.updateBestScore(200);
+            profile.flushPendingWrite();
             profile = new ProgressSave(file);
             check(profile.bestScore() == 200 && wave.equals(profile.checkpoint()), "Рекорд в середине волны");
             profile.clear(210);
@@ -61,6 +62,7 @@ public final class ProgressSaveCheck {
             profile = new ProgressSave(file);
             check(profile.bestScore() == 210 && profile.checkpoint() == null, "Повреждённая волна");
             checkReplacement(file, wave);
+            checkScoreBatching(file, wave);
             checkProfileProtection(file, wave);
             checkDamageMultipliers();
             checkEndlessWaves(file);
@@ -147,6 +149,42 @@ public final class ProgressSaveCheck {
         return hits;
     }
 
+    private static void checkScoreBatching(Path file, Checkpoint wave) throws IOException {
+        var clock = new java.util.concurrent.atomic.AtomicLong();
+        var profile = new ProgressSave(file, clock::get);
+        int start = profile.bestScore();
+        String original = Files.readString(file);
+        for (int i = 1; i <= 300; i++) {
+            profile.updateBestScore(start + i);
+            profile.processPending(true);
+            clock.addAndGet(3_000_000L);
+        }
+        clock.set(999_999_999L);
+        profile.processPending(true);
+        check(profile.bestScore() == start + 300 && original.equals(Files.readString(file)),
+                "Счёт в памяти обновляется сразу, файл ещё не изменился");
+        clock.incrementAndGet();
+        profile.processPending(true);
+        var saved = new ProgressSave(file);
+        check(saved.bestScore() == start + 300 && wave.equals(saved.checkpoint()),
+                "Серия очков записана через секунду от первого изменения вместе с исходной волной");
+        profile.updateBestScore(start + 301);
+        profile.processPending(false);
+        check(new ProgressSave(file).bestScore() == start + 301, "Пауза сохраняет рекорд сразу");
+        profile.updateBestScore(start + 302);
+        profile.clear(0);
+        saved = new ProgressSave(file);
+        check(saved.bestScore() == start + 302 && saved.checkpoint() == null, "Поражение сохраняет рекорд");
+        profile.updateBestScore(start + 303);
+        profile.save(wave);
+        saved = new ProgressSave(file);
+        check(saved.bestScore() == start + 303 && wave.equals(saved.checkpoint()), "Волна без задержки");
+        profile.updateBestScore(start + 304);
+        profile.flushPendingWrite();
+        check(new ProgressSave(file).bestScore() == start + 304, "Выход до истечения секунды");
+        checkNoTemporaryFiles(file);
+    }
+
     private static void checkProfileProtection(Path file, Checkpoint wave) throws IOException {
         String original = Files.readString(file);
         for (String future : new String[]{"5|12345", "4|12345\n15|future"}) {
@@ -156,7 +194,7 @@ public final class ProgressSaveCheck {
             profile.updateBestScore(50000);
             profile.save(wave);
             profile.clear(60000);
-            profile.retryPendingWrite();
+            profile.processPending(true);
             profile.flushPendingWrite();
             check(future.equals(Files.readString(file)), "Новая версия осталась без изменений");
         }
@@ -172,13 +210,14 @@ public final class ProgressSaveCheck {
         }
         long deadline = System.nanoTime() + 5_000_000_000L;
         while (!recovering.ready() && System.nanoTime() < deadline) {
-            recovering.retryPendingWrite();
+            recovering.processPending(true);
             java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
         }
         check(recovering.ready() && wave.equals(recovering.checkpoint())
                 && original.equals(Files.readString(file)), "Повторное чтение с сохранением волны");
         int score = recovering.bestScore() + 1;
         recovering.updateBestScore(score);
+        recovering.flushPendingWrite();
         check(new ProgressSave(file).bestScore() == score, "Запись после восстановления чтения");
     }
 
@@ -214,6 +253,7 @@ public final class ProgressSaveCheck {
                     com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE)) {
                 check(reader.isOpen(), "Открыт канал с блокировкой замены");
                 profile.updateBestScore(start + 1);
+                profile.processPending(false);
                 profile.clear(start + 2);
                 check(Arrays.equals(original, Files.readAllBytes(file)), "Занятый файл должен остаться целым");
                 checkNoTemporaryFiles(file);
@@ -221,7 +261,7 @@ public final class ProgressSaveCheck {
             // Имитируем кадры Game Over: новых очков и новых событий сохранения нет.
             long deadline = System.nanoTime() + 5_000_000_000L;
             while (Arrays.equals(original, Files.readAllBytes(file)) && System.nanoTime() < deadline) {
-                profile.retryPendingWrite();
+                profile.processPending(false);
                 java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
             }
             var recovered = new ProgressSave(file);

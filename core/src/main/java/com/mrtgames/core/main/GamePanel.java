@@ -18,8 +18,6 @@ import com.mrtgames.core.screens.EvolutionMenu;
 import com.mrtgames.core.screens.MainMenu;
 import com.mrtgames.core.save.ProgressSave;
 import com.mrtgames.core.simulation.GameSimulation;
-import com.mrtgames.core.util.ColorPalette;
-import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -85,7 +83,7 @@ public class GamePanel
     private static final long DAMAGE_SCREEN_EFFECT_DURATION_NANOS = 1_000_000_000L;
     private static final double DAMAGE_SCREEN_SHAKE_ANGULAR_SPEED = 2.0 * Math.PI / 45_000_000.0;
     private static final double DAMAGE_SCREEN_SHAKE_AMPLITUDE = 2.0;
-    private static final int DAMAGE_SCREEN_FLASH_MAX_ALPHA = 75;
+    private float damageFlash;
     /** Симуляция выполняется с частотой 60 шагов в секунду независимо от частоты кадров окна. */
     public static final float UPDATE_RATE = 60.0f;
     /** Общее состояние, к которому обращаются восстановленные экраны и сущности. */
@@ -127,6 +125,7 @@ public class GamePanel
         this.g.setTransform(this.fieldTransform);
         this.g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         this.g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        this.g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
         // Плавно уменьшает изображения высокого разрешения до игрового размера спрайта.
         this.g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
     }
@@ -253,9 +252,9 @@ public class GamePanel
             if (a_msc.isPlaying()) a_msc.stop();
         }
 
-        if (damageEffectActive) {
-            this.finishDamageScreenEffect(damageEffectElapsed);
-        }
+        damageFlash = damageEffectActive
+                ? (75f / 255f) * (1f - (float) damageEffectElapsed / DAMAGE_SCREEN_EFFECT_DURATION_NANOS)
+                : 0f;
         this.g.setTransform(this.baseTransform);
         this.g.setClip(null);
         if (playing) this.renderer.renderHud(this.g, this.simulation);
@@ -419,17 +418,7 @@ public class GamePanel
         this.g.translate(shakeX, shakeY);
     }
 
-    /** Возвращает преобразование кадра и накладывает короткую белую вспышку с затуханием. */
-    private void finishDamageScreenEffect(long elapsedNanos) {
-        this.g.setTransform(this.baseTransform);
-        double progress = Math.min(1.0, elapsedNanos / (double) DAMAGE_SCREEN_EFFECT_DURATION_NANOS);
-        int alpha = (int) Math.round(DAMAGE_SCREEN_FLASH_MAX_ALPHA * (1.0 - progress));
-        if (alpha > 0) {
-            this.g.setColor(ColorPalette.withAlpha(Color.WHITE, alpha));
-            this.g.fillRect(0, hudTop(), fieldWidth, HEIGHT);
-        }
-        this.g.setTransform(this.baseTransform);
-    }
+    float damageFlash() { return damageFlash; }
 
     /** Освобождает буфер Java2D и закрывает все аудиоклипы при завершении приложения. */
     public void dispose() {

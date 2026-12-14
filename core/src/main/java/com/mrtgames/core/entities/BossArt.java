@@ -31,11 +31,11 @@ final class BossArt {
     static BufferedImage layer(Boss type, int mask) {
         int id = type.ordinal();
         if (ATLAS[id][mask] != null) return ATLAS[id][mask];
-        var sprite = new BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB);
+        var sprite = new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB_PRE);
         var g = sprite.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.translate(200, 200);
-        g.scale(2, 2);
+        g.translate(256, 256);
+        g.scale(2.56, 2.56);
         g.setStroke(new BasicStroke(2));
         Color tint = ACCENTS[id];
         for (int side = -1; side <= 1; side += 2) {

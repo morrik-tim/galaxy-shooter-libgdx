@@ -16,8 +16,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import java.awt.image.DataBufferInt;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
+import com.badlogic.gdx.utils.BufferUtils;
 import java.nio.IntBuffer;
 
 /** Окно LibGDX: запускает старый игровой цикл и показывает его кадры как текстуру. */
@@ -30,12 +29,13 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private SpriteBatch batch;
     private StarFlight starFlight;
     private Texture backdropTexture;
-    private Pixmap framePixmap;
+    private Texture whitePixel;
     private Texture frameTexture;
     private int logicalWidth, logicalHeight;
     private int[] argbPixels;
-    private ByteBuffer framePixels;
-    private IntBuffer rgbaPixels;
+    // Формат настольного OpenGL для прямой загрузки TYPE_INT_ARGB_PRE на Windows x64.
+    private static final int GL_BGRA = 0x80E1;
+    private IntBuffer framePixels;
     private int bufferWidth;
     private int bufferHeight;
     private final Vector3 pointerPosition = new Vector3();
@@ -59,35 +59,23 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         backdropTexture = createBackdropTexture();
         backdropTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         starFlight = new StarFlight();
+        Pixmap pixel = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+        pixel.drawPixel(0, 0, 0xffffffff);
+        whitePixel = new Texture(pixel);
+        pixel.dispose();
         Gdx.input.setInputProcessor(new LegacyInput());
         legacyEngine.initialize();
         GameSettings.load();
-    }
-
-    // Снижаем внутреннее разрешение только после устойчивого превышения бюджета кадра.
-    // Конечный размер поля, координаты мыши и частота симуляции остаются прежними.
-    private float playQuality = 1f;
-    private long sampleTime;
-    private int sampleCount;
-
-    private void measurePlayFrame(long nanos) {
-        sampleTime += nanos;
-        if (++sampleCount < 60) return;
-        long average = sampleTime / sampleCount;
-        if (average > 12_500_000L) playQuality = Math.max(.5f, playQuality - .125f);
-        else if (average < 6_000_000L) playQuality = Math.min(1f, playQuality + .125f);
-        sampleCount = 0;
-        sampleTime = 0;
     }
 
     private void resizeFrame(int width, int height) {
         boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
         int worldWidth = playing ? GamePanel.fieldWidth() : GamePanel.WIDTH;
         int worldHeight = playing ? GamePanel.frameHeight() : GamePanel.HEIGHT;
-        float scale = Math.min(3f, Math.min(width / (float) worldWidth, height / (float) worldHeight));
-        scale = Math.max(1f, playing ? scale * playQuality : scale);
-        int newWidth = Math.round(worldWidth * scale);
-        int newHeight = Math.round(worldHeight * scale);
+        // Используем фактический размер области вывода, включая масштабирование Windows.
+        FitViewport active = playing ? viewport : menuViewport;
+        int newWidth = Math.max(1, Math.round(active.getScreenWidth() * (float) width / Gdx.graphics.getWidth()));
+        int newHeight = Math.max(1, Math.round(active.getScreenHeight() * (float) height / Gdx.graphics.getHeight()));
         if (newWidth == bufferWidth && newHeight == bufferHeight
                 && worldWidth == logicalWidth && worldHeight == logicalHeight) return;
         logicalWidth = worldWidth;
@@ -96,10 +84,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         bufferWidth = newWidth;
         bufferHeight = newHeight;
         legacyEngine.resizeFrame(bufferWidth, bufferHeight);
-        framePixmap = new Pixmap(bufferWidth, bufferHeight, Pixmap.Format.RGBA8888);
-        framePixels = framePixmap.getPixels();
-        rgbaPixels = framePixels.order(ByteOrder.LITTLE_ENDIAN).asIntBuffer();
-        frameTexture = new Texture(framePixmap);
+        framePixels = BufferUtils.newIntBuffer(bufferWidth * bufferHeight);
+        frameTexture = new Texture(bufferWidth, bufferHeight, Pixmap.Format.RGBA8888);
         frameTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         argbPixels = ((DataBufferInt) legacyEngine.getFrameImage()
                 .getRaster().getDataBuffer()).getData();
@@ -108,7 +94,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     /** Получает кадр Java2D, выводит текстуру через SpriteBatch. */
     @Override
     public void render() {
-        long frameStart = System.nanoTime();
+        if (Gdx.graphics.getWidth() <= 0 || Gdx.graphics.getHeight() <= 0) return;
         updatePointer();
         legacyEngine.advanceFrame(Gdx.graphics.getDeltaTime());
         boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
@@ -116,24 +102,26 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         ScreenUtils.clear(0.004f, 0.006f, 0.016f, 1f);
         renderSpaceBackdrop();
         legacyEngine.drawFrame();
-        if (framePixmap == null) return;
 
-        // Java2D хранит предварительно умноженные цвета ARGB. В RGBA8888 меняем местами красный и синий.
-        rgbaPixels.clear();
-        for (int pixel : argbPixels) {
-            rgbaPixels.put((pixel & 0xff00ff00) | ((pixel >>> 16) & 255) | ((pixel & 255) << 16));
-        }
-        framePixels.position(0);
-        framePixels.limit(bufferWidth * bufferHeight * 4);
-        frameTexture.draw(framePixmap, 0, 0);
+        framePixels.clear();
+        framePixels.put(argbPixels).flip();
+        frameTexture.bind();
+        Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, 0, bufferWidth, bufferHeight,
+                GL_BGRA, GL20.GL_UNSIGNED_BYTE, framePixels);
 
         FitViewport activeViewport = playing ? viewport : menuViewport;
         activeViewport.apply();
         batch.setProjectionMatrix(activeViewport.getCamera().combined);
         batch.begin();
         batch.draw(frameTexture, 0, 0, logicalWidth, logicalHeight, 0, 0, 1, 1);
+        // Вспышка смешивается на GPU только в пределах арены, без прохода по миллионам пикселей Java2D.
+        float flash = legacyEngine.damageFlash();
+        if (flash > 0) {
+            batch.setColor(flash, flash, flash, flash);
+            batch.draw(whitePixel, 0, GamePanel.hudTop(), logicalWidth, GamePanel.HEIGHT);
+            batch.setColor(1, 1, 1, 1);
+        }
         batch.end();
-        if (playing) measurePlayFrame(System.nanoTime() - frameStart);
     }
 
     /** Сохраняет логические размеры игрового поля при изменении размера окна. */
@@ -153,9 +141,9 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     public void dispose() {
         legacyEngine.dispose();
         if (frameTexture != null) frameTexture.dispose();
-        if (framePixmap != null) framePixmap.dispose();
         if (backdropTexture != null) backdropTexture.dispose();
         if (starFlight != null) starFlight.dispose();
+        if (whitePixel != null) whitePixel.dispose();
         if (batch != null) batch.dispose();
     }
 

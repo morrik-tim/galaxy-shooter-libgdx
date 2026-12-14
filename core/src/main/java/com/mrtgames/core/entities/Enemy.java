@@ -423,7 +423,7 @@ public class Enemy {
         }
         if (cloaked) g.setComposite(AlphaComposite.SrcOver.derive(0.32f));
         g.rotate(Math.atan2(dy, dx) + Math.PI / 2);
-        g.drawImage(EnemySprites.image(spec, hit), -r, -r, 2 * r, 2 * r, null);
+        g.drawImage(EnemySprites.image(g, spec, hit, 2 * r), -r, -r, 2 * r, 2 * r, null);
         drawRepairs(g);
         g.setComposite(composite);
         g.setStroke(MARKER);

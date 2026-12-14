@@ -728,7 +728,20 @@ public class Player {
 
     private static BufferedImage loadImage(String resourcePath) {
         try (InputStream input = Player.class.getResourceAsStream(resourcePath)) {
-            return input == null ? null : ImageIO.read(input);
+            if (input == null) return null;
+            BufferedImage image = ImageIO.read(input);
+            // Уменьшаем большими ступенями один раз, чтобы при поворотах не мерцали тонкие края.
+            while (image != null && image.getWidth() > 320) {
+                var smaller = new BufferedImage(image.getWidth() / 2, image.getHeight() / 2,
+                        BufferedImage.TYPE_INT_ARGB_PRE);
+                var graphics = smaller.createGraphics();
+                graphics.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
+                        java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                graphics.drawImage(image, 0, 0, smaller.getWidth(), smaller.getHeight(), null);
+                graphics.dispose();
+                image = smaller;
+            }
+            return image;
         }
         catch (java.io.IOException e) {
             return null;

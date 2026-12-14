@@ -9,11 +9,14 @@ import java.util.Random;
 /** Звёзды расходятся из центра. У каждой своя скорость и свой момент появления. */
 public final class StarFlight implements Disposable {
     private static final int[] COLORS = {0xd4efff, 0x66cbff, 0x64ffda, 0xffe6a3, 0xffffff, 0xa2baff};
-    private final Star[] stars = new Star[4200];
+    public static final int STAR_COUNT = 4200;
+    private final Star[] stars = new Star[STAR_COUNT];
     private final Texture light;
     private double seconds;
+    // Четыре вершины на звезду. Повторно используем буфер и уже рассчитанное направление полёта.
+    private final float[] vertices = new float[stars.length * 20];
 
-    private record Star(float dx, float dy, float angle, double phase, float rate,
+    private record Star(float dx, float dy, double phase, float rate,
                         float start, float size, float brightness, int color) {}
 
     public StarFlight() {
@@ -22,7 +25,7 @@ public final class StarFlight implements Disposable {
             double angle = random.nextDouble() * Math.PI * 2;
             float depth = random.nextFloat();
             stars[i] = new Star((float) Math.cos(angle), (float) Math.sin(angle),
-                    (float) Math.toDegrees(angle), random.nextDouble(), .045f + depth * depth * .14f,
+                    random.nextDouble(), .045f + depth * depth * .14f,
                     .015f + random.nextFloat() * .28f, .65f + depth * depth * 1.65f,
                     .3f + random.nextFloat() * .7f, COLORS[random.nextInt(COLORS.length)]);
         }
@@ -48,6 +51,7 @@ public final class StarFlight implements Disposable {
         seconds += Math.min(delta, .05f);
         float radius = (float) Math.hypot(width, height) * .5f;
         float scale = Math.max(.75f, Math.min(width, height) / 1080f);
+        int offset = 0;
         for (Star star : stars) {
             double age = star.phase + seconds * star.rate;
             float t = (float) (age - Math.floor(age));
@@ -62,11 +66,25 @@ public final class StarFlight implements Disposable {
             float diameter = scale * (3.4f + star.size * (1 + 3 * t));
             float length = diameter + scale * 115 * star.rate * t * t;
             float tint = alpha / 255f;
-            batch.setColor((star.color >> 16) * tint, ((star.color >> 8) & 255) * tint,
-                    (star.color & 255) * tint, alpha);
-            batch.draw(light, x - length / 2, y - diameter / 2, length / 2, diameter / 2,
-                    length, diameter, 1, 1, star.angle, 0, 0, 64, 64, false, false);
+            float color = com.badlogic.gdx.graphics.Color.toFloatBits((star.color >> 16) * tint,
+                    ((star.color >> 8) & 255) * tint, (star.color & 255) * tint, alpha);
+            float ax = star.dx * length * .5f, ay = star.dy * length * .5f;
+            float bx = -star.dy * diameter * .5f, by = star.dx * diameter * .5f;
+            offset = vertex(offset, x-ax-bx, y-ay-by, color, 0, 1);
+            offset = vertex(offset, x-ax+bx, y-ay+by, color, 0, 0);
+            offset = vertex(offset, x+ax+bx, y+ay+by, color, 1, 0);
+            offset = vertex(offset, x+ax-bx, y+ay-by, color, 1, 1);
         }
+        if (offset > 0) batch.draw(light, vertices, 0, offset);
+    }
+
+    private int vertex(int i, float x, float y, float color, float u, float v) {
+        vertices[i++] = x;
+        vertices[i++] = y;
+        vertices[i++] = color;
+        vertices[i++] = u;
+        vertices[i++] = v;
+        return i;
     }
 
     @Override

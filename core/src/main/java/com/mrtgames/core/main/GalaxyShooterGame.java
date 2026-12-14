@@ -32,7 +32,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private Texture whitePixel;
     private Texture frameTexture;
     private int logicalWidth, logicalHeight;
-    private int[] argbPixels;
+    private IntBuffer argbPixels;
+    private boolean uploaded;
     // Формат настольного OpenGL для прямой загрузки TYPE_INT_ARGB_PRE на Windows x64.
     private static final int GL_BGRA = 0x80E1;
     private IntBuffer framePixels;
@@ -52,7 +53,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         menuCamera.setToOrtho(true, GamePanel.WIDTH, GamePanel.HEIGHT);
         menuViewport = new FitViewport(GamePanel.WIDTH, GamePanel.HEIGHT, menuCamera);
         menuViewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
-        batch = new SpriteBatch();
+        batch = new SpriteBatch(StarFlight.STAR_COUNT);
         batch.setBlendFunction(GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA);
         backdropCamera = new OrthographicCamera();
         updateBackdropCamera(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
@@ -87,8 +88,9 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         framePixels = BufferUtils.newIntBuffer(bufferWidth * bufferHeight);
         frameTexture = new Texture(bufferWidth, bufferHeight, Pixmap.Format.RGBA8888);
         frameTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        argbPixels = ((DataBufferInt) legacyEngine.getFrameImage()
-                .getRaster().getDataBuffer()).getData();
+        argbPixels = IntBuffer.wrap(((DataBufferInt) legacyEngine.getFrameImage()
+                .getRaster().getDataBuffer()).getData());
+        uploaded = false;
     }
 
     /** Получает кадр Java2D, выводит текстуру через SpriteBatch. */
@@ -103,11 +105,17 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         renderSpaceBackdrop();
         legacyEngine.drawFrame();
 
-        framePixels.clear();
-        framePixels.put(argbPixels).flip();
-        frameTexture.bind();
-        Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, 0, bufferWidth, bufferHeight,
-                GL_BGRA, GL20.GL_UNSIGNED_BYTE, framePixels);
+        // Звёзды движутся независимо. Статичное меню не надо каждый кадр отправлять на видеокарту.
+        // В бою почти все кадры разные, поэтому пропускаем сравнение.
+        if (playing || !uploaded || !argbPixels.equals(framePixels)) {
+            framePixels.clear();
+            framePixels.put(argbPixels).flip();
+            argbPixels.rewind();
+            frameTexture.bind();
+            Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, 0, bufferWidth, bufferHeight,
+                    GL_BGRA, GL20.GL_UNSIGNED_BYTE, framePixels);
+            uploaded = true;
+        }
 
         FitViewport activeViewport = playing ? viewport : menuViewport;
         activeViewport.apply();

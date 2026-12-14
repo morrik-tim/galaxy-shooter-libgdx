@@ -4,6 +4,8 @@ import com.mrtgames.core.ui.UiTheme;
 import com.mrtgames.core.main.GamePanel;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 
 /** Снаряд игрока: летит по заданному углу и удаляется за границами игрового поля. */
 public class Bullet {
@@ -73,8 +75,10 @@ public class Bullet {
             Enemy target = null;
             double nearest = Double.POSITIVE_INFINITY;
             for (var enemy : GamePanel.enemies) {
-                double distance = Math.hypot(enemy.getX()-x, enemy.getY()-y);
-                if (!enemy.isDead() && distance < nearest) { nearest = distance; target = enemy; }
+                if (enemy.isDead()) continue;
+                double sx = enemy.getX() - x, sy = enemy.getY() - y;
+                double distance = sx * sx + sy * sy;
+                if (distance < nearest) { nearest = distance; target = enemy; }
             }
             if (target != null) {
                 double angle = Math.atan2(dy,dx);
@@ -110,10 +114,27 @@ public class Bullet {
         }
         g.setColor(TRAIL);
         g.drawLine((int) Math.round(x - dx), (int) Math.round(y - dy), headX, headY);
-        g.setColor(pierced != null ? Perk.PIERCE.color : bounces > 0 ? Perk.BOUNCE.color : UiTheme.GOLD);
-        g.fillOval(headX - r, headY - r, 2 * r, 2 * r);
-        g.setColor(UiTheme.TEXT);
-        g.fillOval(headX - 1, headY - 1, 2, 2);
+        BufferedImage tip = pierced != null ? Tips.PIERCE : bounces > 0 ? Tips.BOUNCE : Tips.NORMAL;
+        g.drawImage(tip, headX - r, headY - r, 2 * r, 2 * r, null);
+    }
+
+    /** Одинаковые двухцветные головки рисуем один раз в повышенном разрешении. */
+    private static final class Tips {
+        static final BufferedImage NORMAL = create(UiTheme.GOLD);
+        static final BufferedImage PIERCE = create(Perk.PIERCE.color);
+        static final BufferedImage BOUNCE = create(Perk.BOUNCE.color);
+
+        static BufferedImage create(Color color) {
+            var image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB_PRE);
+            var brush = image.createGraphics();
+            brush.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            brush.setColor(color);
+            brush.fillOval(0, 0, 16, 16);
+            brush.setColor(UiTheme.TEXT);
+            brush.fillOval(4, 4, 8, 8);
+            brush.dispose();
+            return image;
+        }
     }
 
     /** Сохраняет положение относительно границ при изменении пропорций окна. */

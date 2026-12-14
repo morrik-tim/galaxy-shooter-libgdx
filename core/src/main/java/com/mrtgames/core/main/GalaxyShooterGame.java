@@ -12,7 +12,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.mrtgames.core.rendering.StarFlight;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
@@ -20,30 +20,21 @@ import java.awt.image.DataBufferInt;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
-import java.util.Random;
 
 /** Окно LibGDX: запускает старый игровой цикл и показывает его кадры как текстуру. */
 public final class GalaxyShooterGame extends ApplicationAdapter {
     private static final int BACKDROP_TEXTURE_SIZE = 512;
-    private static final int BACKDROP_STAR_COUNT = 150;
-    private static final float[][] STAR_COLORS = {
-            {0.72f, 0.84f, 1.0f},
-            {0.34f, 0.76f, 1.0f},
-            {1.0f, 0.78f, 0.52f}
-    };
     private final GamePanel legacyEngine = new GamePanel();
     private FitViewport viewport;
     private FitViewport menuViewport;
     private OrthographicCamera backdropCamera;
     private SpriteBatch batch;
-    private ShapeRenderer backdropStarRenderer;
+    private StarFlight starFlight;
     private Texture backdropTexture;
-    private record Star(float x, float y, float radius, float phase, float frequency, float opacity, int color) {}
-    private final Star[] backdropStars = new Star[BACKDROP_STAR_COUNT];
     private Pixmap framePixmap;
     private Texture frameTexture;
     private TextureRegion menuFrameRegion;
-    private int[] bgrPixels;
+    private int[] argbPixels;
     private ByteBuffer framePixels;
     private IntBuffer rgbaPixels;
     private int bufferWidth;
@@ -62,13 +53,12 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         menuViewport = new FitViewport(GamePanel.WIDTH, GamePanel.HEIGHT, menuCamera);
         menuViewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
         batch = new SpriteBatch();
-        batch.disableBlending();
+        batch.setBlendFunction(GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA);
         backdropCamera = new OrthographicCamera();
         updateBackdropCamera(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         backdropTexture = createBackdropTexture();
         backdropTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        backdropStarRenderer = new ShapeRenderer();
-        initializeBackdropStars();
+        starFlight = new StarFlight();
         Gdx.input.setInputProcessor(new LegacyInput());
         legacyEngine.initialize();
         GameSettings.load();
@@ -113,7 +103,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 bufferWidth, Math.round(GamePanel.HEIGHT * scale));
         // Java2D сохраняет кадр сверху вниз, поэтому обрезанный регион нужно перевернуть по Y.
         menuFrameRegion.flip(false, true);
-        bgrPixels = ((DataBufferInt) legacyEngine.getFrameImage()
+        argbPixels = ((DataBufferInt) legacyEngine.getFrameImage()
                 .getRaster().getDataBuffer()).getData();
     }
 
@@ -128,10 +118,11 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         legacyEngine.renderFrame(Gdx.graphics.getDeltaTime());
         if (framePixmap == null) return;
 
-        // TYPE_INT_BGR в little-endian уже хранит байты RGB в порядке текстуры.
-        // Кадр непрозрачный, поэтому четвёртый байт не участвует в смешивании.
+        // Java2D хранит предварительно умноженные цвета ARGB. В RGBA8888 меняем местами красный и синий.
         rgbaPixels.clear();
-        rgbaPixels.put(bgrPixels);
+        for (int pixel : argbPixels) {
+            rgbaPixels.put((pixel & 0xff00ff00) | ((pixel >>> 16) & 255) | ((pixel & 255) << 16));
+        }
         framePixels.position(0);
         framePixels.limit(bufferWidth * bufferHeight * 4);
         frameTexture.draw(framePixmap, 0, 0);
@@ -168,7 +159,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         if (frameTexture != null) frameTexture.dispose();
         if (framePixmap != null) framePixmap.dispose();
         if (backdropTexture != null) backdropTexture.dispose();
-        if (backdropStarRenderer != null) backdropStarRenderer.dispose();
+        if (starFlight != null) starFlight.dispose();
         if (batch != null) batch.dispose();
     }
 
@@ -194,51 +185,19 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         return texture;
     }
 
-    /** Записывает неподвижные точки звёзд; меняется только их мягкое мерцание. */
-    private void initializeBackdropStars() {
-        Random random = new Random(0x47414C415859L);
-        for (int i = 0; i < backdropStars.length; i++) {
-            backdropStars[i] = new Star(random.nextFloat(), random.nextFloat(), 0.45f + random.nextFloat(),
-                    random.nextFloat() * (float) (Math.PI * 2.0), 0.35f + random.nextFloat() * 0.9f,
-                    0.22f + random.nextFloat() * 0.5f, random.nextInt(STAR_COLORS.length));
-        }
-    }
-
-    /** Рисует общий космический фон под вписанным кадром, в том числе в чёрных полях окна. */
+    /** Фон рисуется в физических пикселях экрана независимо от качества слоя Java2D. */
     private void renderSpaceBackdrop() {
         int width = Gdx.graphics.getBackBufferWidth();
         int height = Gdx.graphics.getBackBufferHeight();
-        if (width <= 0 || height <= 0 || backdropCamera == null) return;
-
+        if (width <= 0 || height <= 0) return;
         Gdx.gl.glViewport(0, 0, width, height);
-        float size = Math.max(width, height);
         batch.setProjectionMatrix(backdropCamera.combined);
         batch.begin();
-        batch.setColor(1f, 1f, 1f, 1f);
-        batch.draw(backdropTexture, (width - size) / 2f, (height - size) / 2f, size, size);
+        batch.setColor(.44f, .62f, .64f, 1f);
+        batch.draw(backdropTexture, 0, 0, width, height);
+        starFlight.draw(batch, width, height, Gdx.graphics.getDeltaTime());
+        batch.setColor(1, 1, 1, 1);
         batch.end();
-
-        Gdx.gl.glEnable(GL20.GL_BLEND);
-        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-        backdropStarRenderer.setProjectionMatrix(backdropCamera.combined);
-        backdropStarRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        float time = System.nanoTime() / 1_000_000_000f;
-        for (Star star : backdropStars) {
-            float[] color = STAR_COLORS[star.color()];
-            float twinkle = 0.48f + 0.52f * (float) Math.sin(time * star.frequency() + star.phase());
-            float alpha = star.opacity() * twinkle;
-            float x = star.x() * width;
-            float y = star.y() * height;
-            float radius = star.radius();
-            if (radius > 1.0f) {
-                backdropStarRenderer.setColor(color[0], color[1], color[2], alpha * 0.12f);
-                backdropStarRenderer.circle(x, y, radius * 2.6f, 8);
-            }
-            backdropStarRenderer.setColor(color[0], color[1], color[2], alpha);
-            backdropStarRenderer.circle(x, y, radius, 6);
-        }
-        backdropStarRenderer.end();
-        Gdx.gl.glDisable(GL20.GL_BLEND);
     }
 
     /** Подгоняет координаты фонового слоя к физическому размеру буфера окна. */

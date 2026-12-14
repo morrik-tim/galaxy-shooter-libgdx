@@ -9,15 +9,10 @@ import com.mrtgames.core.ui.UiTheme;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.Shape;
 import java.awt.Stroke;
-import java.io.IOException;
-import java.net.URL;
 
 /** Рисует игровое поле, эффекты и интерфейс в буфер Java2D для последующей передачи в LibGDX. */
 public final class GameRenderer {
-    private static final Color BACKGROUND_COLOR = new Color(0, 0, 25);
-    private static final Color SPACE_DARK_OVERLAY = new Color(0, 0, 25, 60);
     private static final Color SLOW_OVERLAY_COLOR = new Color(255, 255, 255, 30);
     private static final Color LIFE_COLOR = new Color(255, 127, 181);
     private static final Color HUD_BAND_OVERLAY = new Color(1, 3, 10, 145);
@@ -29,83 +24,18 @@ public final class GameRenderer {
     private static final Color[] WAVE_COLORS = createWaveColors();
     private static final int PAUSE_BUTTON_WIDTH = 32;
     private static final int PAUSE_BUTTON_HEIGHT = 32;
-    private static final int STARFIELD_IMAGE_WIDTH = 400;
-    private static final int STARFIELD_IMAGE_HEIGHT = 600;
-
-    private final AnimatedGifBackground starfieldImage;
-    private final long starfieldStartNanos = System.nanoTime();
-    private final int starfieldDrawX;
-    private final int starfieldDrawY;
-    private final int starfieldDrawWidth;
-    private final int starfieldDrawHeight;
-    private final int hudBackdropDrawX;
-    private final int hudBackdropDrawY;
-    private final int hudBackdropDrawWidth;
-    private final int hudBackdropDrawHeight;
     private boolean pauseButtonHovered;
 
-    public GameRenderer() {
-        double scale = Math.max(
-                (double) GamePanel.WIDTH / STARFIELD_IMAGE_WIDTH,
-                (double) GamePanel.HEIGHT / STARFIELD_IMAGE_HEIGHT);
-        this.starfieldDrawWidth = (int) Math.ceil(STARFIELD_IMAGE_WIDTH * scale);
-        this.starfieldDrawHeight = (int) Math.ceil(STARFIELD_IMAGE_HEIGHT * scale);
-        this.starfieldDrawX = (GamePanel.WIDTH - this.starfieldDrawWidth) / 2;
-        this.starfieldDrawY = (GamePanel.HEIGHT - this.starfieldDrawHeight) / 2;
-        double frameScale = Math.max(
-                (double) GamePanel.WIDTH / STARFIELD_IMAGE_WIDTH,
-                (double) GamePanel.FRAME_HEIGHT / STARFIELD_IMAGE_HEIGHT);
-        this.hudBackdropDrawWidth = (int) Math.ceil(STARFIELD_IMAGE_WIDTH * frameScale);
-        this.hudBackdropDrawHeight = (int) Math.ceil(STARFIELD_IMAGE_HEIGHT * frameScale);
-        this.hudBackdropDrawX = (GamePanel.WIDTH - this.hudBackdropDrawWidth) / 2;
-        this.hudBackdropDrawY = (GamePanel.FRAME_HEIGHT - this.hudBackdropDrawHeight) / 2;
-        URL starfield = GameRenderer.class.getResource("/com/mrtGames/res/img/space-flythrough-background.gif");
-        if (starfield == null) {
-            throw new IllegalStateException("Не найден GIF-фон игры: space-flythrough-background.gif");
-        }
-        try {
-            this.starfieldImage = AnimatedGifBackground.load(starfield, STARFIELD_IMAGE_WIDTH, STARFIELD_IMAGE_HEIGHT);
-        } catch (IOException exception) {
-            throw new IllegalStateException("Не удалось загрузить GIF-фон игры", exception);
-        }
-    }
-
-    /** Заполняет полосы HUD приглушёнными звёздами и отделяет их тонкой линией от игрового поля. */
-    public void renderHudBackdrop(Graphics2D g, boolean dimForHud) {
-        int bottomBandY = GamePanel.HUD_TOP_HEIGHT + GamePanel.HEIGHT;
+    /** Затемняем только полосы приборов и обозначаем границы поля на общем фоне. */
+    public void renderHudBackdrop(Graphics2D g) {
+        int bottom = GamePanel.HUD_TOP_HEIGHT + GamePanel.HEIGHT;
         Color oldColor = g.getColor();
-        Shape oldClip = g.getClip();
-        long elapsedNanos = System.nanoTime() - starfieldStartNanos;
-
-        g.clipRect(0, 0, GamePanel.WIDTH, GamePanel.HUD_TOP_HEIGHT);
-        starfieldImage.draw(g, hudBackdropDrawX, hudBackdropDrawY,
-                hudBackdropDrawWidth, hudBackdropDrawHeight, elapsedNanos);
-        g.setClip(oldClip);
-
-        g.clipRect(0, bottomBandY, GamePanel.WIDTH, GamePanel.HUD_BOTTOM_HEIGHT);
-        starfieldImage.draw(g, hudBackdropDrawX, hudBackdropDrawY,
-                hudBackdropDrawWidth, hudBackdropDrawHeight, elapsedNanos);
-        g.setClip(oldClip);
-
-        if (dimForHud) {
-            g.setColor(HUD_BAND_OVERLAY);
-            g.fillRect(0, 0, GamePanel.WIDTH, GamePanel.HUD_TOP_HEIGHT);
-            g.fillRect(0, bottomBandY, GamePanel.WIDTH, GamePanel.HUD_BOTTOM_HEIGHT);
-            g.setColor(HUD_BAND_SEPARATOR);
-            g.drawLine(0, GamePanel.HUD_TOP_HEIGHT, GamePanel.WIDTH, GamePanel.HUD_TOP_HEIGHT);
-            g.drawLine(0, bottomBandY, GamePanel.WIDTH, bottomBandY);
-        }
+        g.setColor(HUD_BAND_OVERLAY);
+        g.fillRect(0, 0, GamePanel.WIDTH, GamePanel.HUD_TOP_HEIGHT);
+        g.fillRect(0, bottom, GamePanel.WIDTH, GamePanel.HUD_BOTTOM_HEIGHT);
+        g.setColor(HUD_BAND_SEPARATOR);
+        g.drawRect(0, GamePanel.HUD_TOP_HEIGHT, GamePanel.WIDTH - 1, GamePanel.HEIGHT);
         g.setColor(oldColor);
-    }
-
-    /** Рисует зацикленный GIF-фон, подогнанный к размеру игрового поля. */
-    public void renderBackground(Graphics2D g) {
-        g.setColor(BACKGROUND_COLOR);
-        g.fillRect(0, 0, GamePanel.WIDTH, GamePanel.HEIGHT);
-        starfieldImage.draw(g, starfieldDrawX, starfieldDrawY, starfieldDrawWidth, starfieldDrawHeight,
-                System.nanoTime() - starfieldStartNanos);
-        g.setColor(SPACE_DARK_OVERLAY);
-        g.fillRect(0, 0, GamePanel.WIDTH, GamePanel.HEIGHT);
     }
 
     /** Подсвечивает кнопку паузы и переводит игру в меню при нажатии на неё. */

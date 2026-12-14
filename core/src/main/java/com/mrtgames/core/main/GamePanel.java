@@ -63,7 +63,6 @@ public class GamePanel
     private static final double DAMAGE_SCREEN_SHAKE_ANGULAR_SPEED = 2.0 * Math.PI / 45_000_000.0;
     private static final double DAMAGE_SCREEN_SHAKE_AMPLITUDE = 2.0;
     private static final int DAMAGE_SCREEN_FLASH_MAX_ALPHA = 75;
-    private static final Color DAMAGE_BACKGROUND_COLOR = new Color(0, 0, 25);
     /** Симуляция выполняется с частотой 60 шагов в секунду независимо от частоты кадров окна. */
     public static final float UPDATE_RATE = 60.0f;
     /** Общее состояние, к которому обращаются восстановленные экраны и сущности. */
@@ -94,7 +93,7 @@ public class GamePanel
     public void resizeFrame(int width, int height) {
         if (g != null) g.dispose();
         this.image = new BufferedImage(width, height,
-                BufferedImage.TYPE_INT_BGR);
+                BufferedImage.TYPE_INT_ARGB_PRE);
         this.g = this.image.createGraphics();
         this.g.scale(width / (double) WIDTH, height / (double) FRAME_HEIGHT);
         this.baseTransform = this.g.getTransform();
@@ -180,16 +179,16 @@ public class GamePanel
         boolean damageEffectActive = states == STATES.PLAY && damageEffectElapsed >= 0L
                 && damageEffectElapsed < DAMAGE_SCREEN_EFFECT_DURATION_NANOS;
         this.g.setTransform(this.baseTransform);
-        this.g.setColor(DAMAGE_BACKGROUND_COLOR);
+        this.g.setComposite(java.awt.AlphaComposite.Clear);
         this.g.fillRect(0, 0, WIDTH, FRAME_HEIGHT);
-        this.renderer.renderHudBackdrop(this.g, states == STATES.PLAY);
+        this.g.setComposite(java.awt.AlphaComposite.SrcOver);
+        if (states == STATES.PLAY) this.renderer.renderHudBackdrop(this.g);
         if (damageEffectActive) {
             this.beginDamageScreenEffect(damageEffectElapsed);
         } else {
             this.g.setTransform(this.fieldTransform);
         }
 
-        this.renderer.renderBackground(this.g);
 
         if (states == STATES.MENUDEF) {
             mainMenu.update();

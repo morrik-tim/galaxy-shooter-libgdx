@@ -119,20 +119,14 @@ final class GitHubUpdateChecker {
         long wrapperPid = game.parent().filter(parent -> parent.info().command()
                 .map(Path::of).filter(launcher::equals).isPresent()).map(ProcessHandle::pid).orElse(0L);
         new ProcessBuilder(helper.toString(), installer.toString(), root.toString(), version,
-                Long.toString(game.pid()), Long.toString(wrapperPid), expectedDigest)
+                Long.toString(game.pid()), Long.toString(wrapperPid), expectedDigest, Lwjgl3Launcher.sessionId())
                 .directory(cache.toFile()).start();
     }
 
     /** Читает стабильный релиз и находит установщик текущего формата. */
     private static Release fetchLatestRelease() throws IOException, InterruptedException {
         HttpRequest request = request(LATEST_RELEASE_URI, CHECK_TIMEOUT, "application/vnd.github+json");
-        HttpResponse<String> response = HTTP.send(request,
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (response.statusCode() != 200 || !"api.github.com".equalsIgnoreCase(response.uri().getHost())) {
-            throw new IOException("GitHub API вернул HTTP " + response.statusCode());
-        }
-
-        JsonValue root = new JsonReader().parse(response.body());
+        JsonValue root = new JsonReader().parse(readText(request, 2 * 1024 * 1024));
         if (root.getBoolean("draft", false) || root.getBoolean("prerelease", false)) return null;
 
         String tag = root.getString("tag_name", "");
@@ -175,18 +169,25 @@ final class GitHubUpdateChecker {
         if (release.checksum() == null) throw new IOException("В релизе нет файла SHA-256");
 
         HttpRequest request = request(release.checksum().downloadUri(), CHECK_TIMEOUT, "text/plain");
-        HttpResponse<String> response = HTTP.send(request,
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (response.statusCode() != 200 || isUntrustedGitHubHost(response.uri().getHost())) {
-            throw new IOException("Не удалось скачать SHA-256 из GitHub");
-        }
-        if (response.body().length() > 8192) throw new IOException("Файл SHA-256 слишком велик");
-
+        String checksum = readText(request, 8192);
         Pattern checksumLine = Pattern.compile("(?m)^([0-9a-fA-F]{64})\\s+\\*?"
                 + Pattern.quote(release.installer().name()) + "\\s*$");
-        Matcher matcher = checksumLine.matcher(response.body());
+        Matcher matcher = checksumLine.matcher(checksum);
         if (!matcher.find()) throw new IOException("В файле релиза не найден SHA-256 установщика");
         return matcher.group(1).toLowerCase(Locale.ROOT);
+    }
+
+    private static String readText(HttpRequest request, int limit) throws IOException, InterruptedException {
+        var response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        try (InputStream input = response.body()) {
+            boolean valid = request.uri().equals(LATEST_RELEASE_URI)
+                    ? "api.github.com".equalsIgnoreCase(response.uri().getHost())
+                    : !isUntrustedGitHubHost(response.uri().getHost());
+            if (!valid || response.statusCode() != 200) throw new IOException("GitHub HTTP " + response.statusCode());
+            var bytes = new java.io.ByteArrayOutputStream();
+            UpdateTransfer.copy(input, bytes, limit, CHECK_TIMEOUT, CHECK_TIMEOUT, ignored -> {});
+            return bytes.toString(StandardCharsets.UTF_8);
+        }
     }
 
     /** Показывает ход загрузки, чтобы большой установщик не выглядел зависшим. */
@@ -195,7 +196,7 @@ final class GitHubUpdateChecker {
         try (var progress = new java.io.PrintWriter(dialog.getOutputStream(), true)) {
             return downloadInstaller(release, expectedDigest, progress::println);
         } finally {
-            dialog.waitFor();
+            if (!dialog.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) dialog.destroyForcibly();
         }
     }
 
@@ -217,39 +218,17 @@ final class GitHubUpdateChecker {
         Path destination = Files.createTempFile("Galaxy-Shooter-" + release.version() + "-", "-Setup.exe");
         boolean complete = false;
         try {
-            HttpRequest request = request(asset.downloadUri(), Duration.ofMinutes(10), "application/octet-stream");
+            HttpRequest request = request(asset.downloadUri(), Duration.ofSeconds(30), "application/octet-stream");
             HttpResponse<InputStream> response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            if (response.statusCode() != 200 || isUntrustedGitHubHost(response.uri().getHost())) {
-                try (InputStream body = response.body()) {
-                    body.transferTo(OutputStream.nullOutputStream());
+            try (InputStream input = response.body()) {
+                if (response.statusCode() != 200 || isUntrustedGitHubHost(response.uri().getHost())) {
+                    throw new IOException("GitHub HTTP " + response.statusCode() + " при загрузке установщика");
                 }
-                throw new IOException("GitHub вернул HTTP " + response.statusCode() + " при загрузке установщика");
-            }
-
-            long total = 0;
-            int lastPercent = -1;
-            try (InputStream input = response.body(); OutputStream output = Files.newOutputStream(destination)) {
-                byte[] buffer = new byte[16 * 1024];
-                int read;
-                while ((read = input.read(buffer)) != -1) {
-                    total += read;
-                    if (total > asset.size()) {
-                        throw new IOException("Размер скачанного установщика превышает размер релиза");
-                    }
-                    output.write(buffer, 0, read);
-                    // Последний процент показываем после проверки контрольной суммы.
-                    int percent = (int) Math.min(99, total * 100 / asset.size());
-                    if (percent != lastPercent) {
-                        reportProgress.accept(percent);
-                        lastPercent = percent;
-                    }
+                long declared = response.headers().firstValueAsLong("Content-Length").orElse(asset.size());
+                if (declared != asset.size()) throw new IOException("Размер установщика отличается от релиза");
+                try (OutputStream output = Files.newOutputStream(destination)) {
+                    UpdateTransfer.installer(input, output, asset.size(), expectedDigest, reportProgress);
                 }
-            }
-
-            if (total != asset.size()) throw new IOException("Установщик скачан не полностью");
-            String actualDigest = calculateSha256(destination);
-            if (!actualDigest.equalsIgnoreCase(expectedDigest)) {
-                throw new IOException("Контрольная сумма установщика не совпала; запуск отменён");
             }
             reportProgress.accept(100);
             complete = true;

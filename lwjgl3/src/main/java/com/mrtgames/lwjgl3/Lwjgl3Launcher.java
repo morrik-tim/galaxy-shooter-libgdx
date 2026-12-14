@@ -3,6 +3,15 @@ package com.mrtgames.lwjgl3;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.mrtgames.core.main.GalaxyShooterGame;
+import com.mrtgames.core.main.GameDataDirectory;
+import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.Locale;
+import java.util.UUID;
 
 /** Создаёт окно LWJGL3 и запускает основной LibGDX-класс игры. */
 public final class Lwjgl3Launcher {
@@ -11,8 +20,34 @@ public final class Lwjgl3Launcher {
 
     /** Настраивает размер и частоту кадров окна, затем передаёт управление LibGDX. */
     public static void main(String[] args) {
-        if (!GitHubUpdateChecker.checkAndUpdate()) return;
+        // Игра и помощник Windows по очереди владеют одним профилем. Другие установки независимы.
+        try (var channel = openSession(sessionId()); var lock = channel.tryLock(0, 1, false)) {
+            if (lock == null) {
+                showLaunchError("Эта копия Galaxy Shooter уже запущена или обновляется.");
+                return;
+            }
+            if (GitHubUpdateChecker.checkAndUpdate()) runGame();
+        } catch (IOException error) {
+            showLaunchError("Не удалось заблокировать профиль: " + error.getMessage());
+        }
+    }
 
+    private static void showLaunchError(String message) {
+        javax.swing.JOptionPane.showMessageDialog(null, message, "Galaxy Shooter",
+                javax.swing.JOptionPane.WARNING_MESSAGE);
+    }
+
+    static String sessionId() {
+        String path = GameDataDirectory.resolve("progress.sav").toAbsolutePath().normalize().toString();
+        return UUID.nameUUIDFromBytes(path.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    static FileChannel openSession(String id) throws IOException {
+        var folder = Files.createDirectories(Path.of(System.getProperty("java.io.tmpdir"), "GalaxyShooter-updater"));
+        return FileChannel.open(folder.resolve(id + ".lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+    }
+
+    private static void runGame() {
         Lwjgl3ApplicationConfiguration configuration = new Lwjgl3ApplicationConfiguration();
         configuration.setTitle("Galaxy Shooter");
         String icons = "com/mrtGames/res/img/logo";

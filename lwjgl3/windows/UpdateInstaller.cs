@@ -55,7 +55,7 @@ internal static class UpdateInstaller {
             ui.window.ShowDialog();
             return;
         }
-        if (args.Length != 6) return;
+        if (args.Length != 7) return;
         using (var guard = new Mutex(false, @"Local\GalaxyShooterUpdateInstaller")) {
             bool acquired;
             try { acquired = guard.WaitOne(0); }
@@ -83,18 +83,45 @@ internal static class UpdateInstaller {
         } catch (ArgumentException) { /* Игра уже завершилась. */ }
     }
 
+    private static readonly string[] SaveNames = { "rec.score", "progress.sav", "rec.txt" };
+
+    // Не затираем более свежую копию. При конфликте оставляем оба файла для восстановления.
+    internal static void RestoreProfile(string backup, string root) {
+        Directory.CreateDirectory(root);
+        bool conflict = false;
+        foreach (string name in SaveNames) {
+            string source = Path.Combine(backup, name);
+            if (!File.Exists(source)) continue;
+            string target = Path.Combine(root, name);
+            if (!File.Exists(target)) File.Copy(source, target);
+            else if (!System.Linq.Enumerable.SequenceEqual(File.ReadAllBytes(source), File.ReadAllBytes(target)))
+                conflict = true;
+        }
+        if (conflict) throw new IOException("Сохранение изменилось при обновлении. Обе копии сохранены.");
+    }
+
     private static void Install(string[] args) {
         string setup = args[0], root = args[1], version = args[2];
         string launcher = Path.Combine(root, "Galaxy Shooter.exe");
         string backup = Path.Combine(Path.GetTempPath(), "GalaxyShooter-save-" + Guid.NewGuid());
         string log = setup + ".log";
+        FileStream session = null;
+        bool restoreOnFailure = false;
         try {
             WaitForExit(args[3]);
             WaitForExit(args[4]);
+            string id = Guid.ParseExact(args[6], "D").ToString("D");
+            string folder = Path.Combine(Path.GetTempPath(), "GalaxyShooter-updater");
+            Directory.CreateDirectory(folder);
+            session = new FileStream(Path.Combine(folder, id + ".lock"), FileMode.OpenOrCreate,
+                                     FileAccess.Write, FileShare.ReadWrite);
+            try { session.Lock(0, 1); }
+            catch (IOException) { throw new IOException("Игра снова запущена. Закройте её и повторите обновление."); }
             Directory.CreateDirectory(backup);
-            foreach (string name in new[] { "rec.score", "progress.sav" }) {
+            foreach (string name in SaveNames) {
                 string path = Path.Combine(root, name);
-                if (File.Exists(path)) File.Copy(path, Path.Combine(backup, name));
+                try { File.Copy(path, Path.Combine(backup, name)); }
+                catch (FileNotFoundException) { /* Профиль или старый рекорд ещё не созданы. */ }
             }
             // Держим проверенный файл открытым только для чтения до выхода установщика.
             using (var file = File.Open(setup, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -106,6 +133,7 @@ internal static class UpdateInstaller {
                 MsiPayload.ExtractMsi(setup, msi);
                 var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"),
                     "/i \"" + msi + "\" /quiet /norestart INSTALLDIR=\"" + root + "\" /L*v \"" + log + "\"") { UseShellExecute = false };
+                restoreOnFailure = true;
                 using (var installer = Process.Start(start)) {
                     installer.WaitForExit();
                     if (installer.ExitCode == 3010) throw new IOException("Для завершения установки перезагрузите Windows.");
@@ -114,20 +142,28 @@ internal static class UpdateInstaller {
             }
             if (!File.Exists(launcher) || FileVersionInfo.GetVersionInfo(launcher).ProductVersion != version)
                 throw new IOException("В папке игры не найден установленный Galaxy Shooter " + version + ".");
-            foreach (var path in Directory.GetFiles(backup)) {
-                var target = Path.Combine(root, Path.GetFileName(path));
-                if (!File.Exists(target)) File.Copy(path, target);
-            }
+            restoreOnFailure = false;
+            RestoreProfile(backup, root);
+            session.Dispose();
+            session = null;
             Process.Start(new ProcessStartInfo(launcher) { WorkingDirectory = root, UseShellExecute = false });
         } catch (Exception ex) {
-            throw new IOException(ex.Message + "\nЖурнал установки: " + log + "\nПапка резервной копии: " + backup, ex);
+            string message = ex.Message;
+            if (restoreOnFailure) {
+                try { RestoreProfile(backup, root); }
+                catch (Exception recovery) { message += "\nПроверка сохранений: " + recovery.Message; }
+            }
+            if (File.Exists(log)) message += "\nЖурнал установки: " + log;
+            if (Directory.Exists(backup)) message += "\nПапка резервной копии: " + backup;
+            throw new IOException(message, ex);
         } finally {
+            if (session != null) session.Dispose();
             try { File.Delete(setup); } catch (IOException) { }
             try { File.Delete(setup + ".msi"); } catch (IOException) { }
         }
         // Удаляем только созданные нами временные файлы после успешного запуска.
         try {
-            foreach (var path in Directory.GetFiles(backup)) File.Delete(path);
+            foreach (string name in SaveNames) File.Delete(Path.Combine(backup, name));
             Directory.Delete(backup);
             File.Delete(log);
         } catch (IOException) { }

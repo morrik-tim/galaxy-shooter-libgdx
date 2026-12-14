@@ -10,7 +10,6 @@ import java.util.List;
 /** На экране выбора меняется только предпросмотр. Забег продолжается после подтверждения. */
 public final class EvolutionMenu {
     private final List<Evolution.Hull> options;
-    private final long opened = System.nanoTime();
     private int selected;
     private final List<Evolution> previews;
 
@@ -23,7 +22,6 @@ public final class EvolutionMenu {
     public void select(int index) { selected = index; }
     public void move(int step) { selected = Math.floorMod(selected + step, 3); }
     public Evolution.Hull choice() { return options.get(selected); }
-    public long elapsed() { return System.nanoTime() - opened; }
 
     public boolean draw(Graphics2D g) {
         var player = GamePanel.player;

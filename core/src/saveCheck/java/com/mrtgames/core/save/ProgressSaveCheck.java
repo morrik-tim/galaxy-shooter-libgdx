@@ -106,6 +106,7 @@ public final class ProgressSaveCheck {
                 check(cp.equals(new ProgressSave(file).checkpoint()), "Нулевой запас ракет после загрузки");
             }
             checkHullLinksAndBreach(file);
+            com.mrtgames.core.main.PauseCheck.run(new ProgressSave(file));
             System.out.println("ProgressSave checks passed");
         } finally {
             Files.deleteIfExists(legacy);

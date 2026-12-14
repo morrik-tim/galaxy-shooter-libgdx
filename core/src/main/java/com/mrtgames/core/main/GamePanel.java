@@ -1,5 +1,7 @@
 package com.mrtgames.core.main;
 
+import com.mrtgames.core.simulation.CombatClock;
+
 import com.mrtgames.core.spawning.RivalFleet;
 
 import com.badlogic.gdx.Gdx;
@@ -85,7 +87,7 @@ public class GamePanel
     private static final double DAMAGE_SCREEN_SHAKE_AMPLITUDE = 2.0;
     private float damageFlash;
     /** Симуляция выполняется с частотой 60 шагов в секунду независимо от частоты кадров окна. */
-    public static final float UPDATE_RATE = 60.0f;
+    public static final float UPDATE_RATE = CombatClock.TICKS_PER_SECOND;
     /** Общее состояние, к которому обращаются восстановленные экраны и сущности. */
     public static Player player;
     public static ArrayList<Bullet> bullets;
@@ -132,8 +134,13 @@ public class GamePanel
 
     /** Создаёт игрока, списки объектов, экраны и заранее загружает звуки. */
     public void initialize() {
+        initializeRun(new ProgressSave());
+        initializeAudio();
+    }
+
+    GameSimulation initializeRun(ProgressSave savedProfile) {
         player = new Player();
-        profile = new ProgressSave();
+        profile = savedProfile;
         selectedMode = GameMode.NORMAL;
         gameMode = GameMode.NORMAL;
         bullets = new ArrayList<>();
@@ -154,6 +161,10 @@ public class GamePanel
         this.titleTimer = 0L;
         this.fps = 0;
         this.updates = 0;
+        return this.simulation;
+    }
+
+    private void initializeAudio() {
         a_fire = new Audio("/com/mrtGames/res/snd/fire.wav", 0.4);
         a_dead = new Audio("/com/mrtGames/res/snd/dead.wav", 0.55);
         a_hit = new Audio("/com/mrtGames/res/snd/hit.wav", 0.55);
@@ -277,7 +288,6 @@ public class GamePanel
     public static void confirmEvolution() {
         if (states != STATES.EVOLUTION) return;
         player.evolve(evolutionMenu.choice(), activeSimulation.runSeed());
-        activeSimulation.resumeTimers(evolutionMenu.elapsed());
         evolutionMenu = null;
         clearRunInput();
         states = STATES.PLAY;
@@ -425,14 +435,13 @@ public class GamePanel
             player.setUp(false);
             player.setDown(false);
             player.setFiring(false);
-            player.setShifting(false);
         }
     }
 
     /** Возвращает время с момента получения урона, пока корабль ещё находится в защите. */
     private long getDamageEffectElapsedNanos() {
         if (player == null || player.isVulnerable()) return -1L;
-        return Math.max(0L, System.nanoTime() - player.getRecoveryStartedAtNanos());
+        return Math.max(0L, CombatClock.nanos() - player.getRecoveryStartedAtNanos());
     }
 
     /** Трясёт только игровое поле, оставляя внешний космический фон и HUD неподвижными. */
@@ -472,8 +481,8 @@ public class GamePanel
         return activeSimulation == null ? 0 : activeSimulation.getWaveNumber();
     }
 
-    public static void setShiftTimer(long value) {
-        if (activeSimulation != null) activeSimulation.setShiftTimer(value);
+    static void setBoostHeld(boolean held) {
+        if (activeSimulation != null) activeSimulation.setBoostHeld(held);
     }
 
     static {

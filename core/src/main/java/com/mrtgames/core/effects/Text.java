@@ -1,5 +1,7 @@
 package com.mrtgames.core.effects;
 
+import com.mrtgames.core.simulation.CombatClock;
+
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
 import com.mrtgames.core.util.ColorPalette;
@@ -34,7 +36,7 @@ public final class Text {
         this.message = message;
         this.color = color;
         this.brightColor = color.brighter();
-        this.startedAtNanos = System.nanoTime();
+        this.startedAtNanos = CombatClock.nanos();
     }
 
     /** Проверяет, истекло ли время показа сообщения. */
@@ -93,7 +95,7 @@ public final class Text {
     }
 
     private long elapsedMillis() {
-        return Math.max(0L, (System.nanoTime() - startedAtNanos) / 1_000_000L);
+        return Math.max(0L, (CombatClock.nanos() - startedAtNanos) / 1_000_000L);
     }
 
     /** Ограничивает карточку игровым полем с учётом её фактического размера. */

@@ -41,7 +41,7 @@ public final class GameSimulation {
     private static final int CRITICAL_AMMO_WEIGHT = 64;
     private static final int ARMOR_WEIGHT = 12;
 
-    // Таймеры волн измеряются через nanoTime; разность переводится в миллисекунды.
+    // Время начала волны хранится в наносекундах боя, длительность для HUD — в миллисекундах.
     private long waveStartTimer;
     private long waveStartTimerDiff;
     private int waveNumber;
@@ -60,6 +60,7 @@ public final class GameSimulation {
     private long slowDownTimer;
     private long slowDownTimerDiff;
     private static final int SLOW_DOWN_LENGTH = 6000;
+    private boolean boostHeld;
     private long shiftTimer;
     private long shiftDiffTimer;
     private static final int SHIFT_LENGTH = 8000;
@@ -80,6 +81,7 @@ public final class GameSimulation {
         waveNumber = 0;
         runSeed = ThreadLocalRandom.current().nextLong();
         fleet = RivalFleet.EMPTY;
+        boostHeld = false;
         supplyTicks = 0;
         waveStart = true;
         slowDownTimer = 0L;
@@ -110,27 +112,22 @@ public final class GameSimulation {
         GamePanel.player.progress().beginWave(number);
         waveNumber = number;
         waveStart = false;
-        waveStartTimer = System.nanoTime();
+        waveStartTimer = CombatClock.nanos();
         waveStartTimerDiff = 0L;
         GamePanel.saveProgress();
-    }
-
-    /** Ожидание выбора корпуса не расходует защиту, ускорение и замедление. */
-    public void resumeTimers(long elapsed) {
-        if (waveStartTimer != 0) waveStartTimer += elapsed;
-        if (slowDownTimer != 0) slowDownTimer += elapsed;
-        if (shiftTimer != 0) shiftTimer += elapsed;
-        GamePanel.player.resumeTimers(elapsed);
     }
 
     public int getWaveNumber() {
         return waveNumber;
     }
 
-    /** Запускает таймер рывка или сбрасывает его, если передано 0. */
-    public void setShiftTimer(long value) {
-        shiftTimer = value;
-        if (value == 0L) shiftDiffTimer = 0L;
+    /** Удержание кнопки через паузу не перезапускает восьмисекундный рывок. */
+    public void setBoostHeld(boolean held) {
+        if (boostHeld == held) return;
+        boostHeld = held;
+        GamePanel.player.setShifting(held);
+        shiftTimer = GamePanel.player.getShifting() ? CombatClock.nanos() : 0L;
+        shiftDiffTimer = 0L;
     }
 
     public long getWaveStartTimer() {
@@ -171,6 +168,7 @@ public final class GameSimulation {
 
     /** Выполняет один шаг симуляции: волны, движение, столкновения, бонусы и таймеры эффектов. */
     public void update() {
+        CombatClock.advance();
         double dy;
         double dx;
         int i;
@@ -179,9 +177,9 @@ public final class GameSimulation {
         // Новая волна начинается после уничтожения всех врагов; перед следующим составом есть пауза.
         if (waveStartTimer == 0L && GamePanel.enemies.isEmpty()) {
             beginWave(waveNumber + 1);
-        } else {
-            waveStartTimerDiff = (System.nanoTime() - waveStartTimer) / 1000000L;
-            if (waveStartTimerDiff > WAVE_DELAY) {
+        } else if (waveStartTimer != 0L) {
+            waveStartTimerDiff = (CombatClock.nanos() - waveStartTimer) / 1000000L;
+            if (waveStartTimerDiff >= WAVE_DELAY) {
                 waveStart = true;
                 waveStartTimer = 0L;
                 waveStartTimerDiff = 0L;
@@ -341,7 +339,7 @@ public final class GameSimulation {
                 GamePanel.a_powerup.sound();
             }
             if (type == 4) {
-                this.slowDownTimer = System.nanoTime();
+                this.slowDownTimer = CombatClock.nanos();
                 for (j = 0; j < GamePanel.enemies.size(); ++j) {
                     GamePanel.enemies.get(j).setSlow(true);
                 }
@@ -411,8 +409,8 @@ public final class GameSimulation {
         GamePanel.texts.removeIf(FINISHED_TEXT);
         if (this.slowDownTimer != 0L) {
             int j;
-            this.slowDownTimerDiff = (System.nanoTime() - this.slowDownTimer) / 1000000L;
-            if (this.slowDownTimerDiff > SLOW_DOWN_LENGTH) {
+            this.slowDownTimerDiff = (CombatClock.nanos() - this.slowDownTimer) / 1000000L;
+            if (this.slowDownTimerDiff >= SLOW_DOWN_LENGTH) {
                 this.slowDownTimer = 0L;
                 for (j = 0; j < GamePanel.enemies.size(); ++j) {
                     GamePanel.enemies.get(j).setSlow(false);
@@ -424,8 +422,8 @@ public final class GameSimulation {
             }
         }
         if (shiftTimer != 0L) {
-            this.shiftDiffTimer = (System.nanoTime() - shiftTimer) / 1000000L;
-            if (this.shiftDiffTimer > SHIFT_LENGTH || !GamePanel.player.getShifting()) {
+            this.shiftDiffTimer = (CombatClock.nanos() - shiftTimer) / 1000000L;
+            if (this.shiftDiffTimer >= SHIFT_LENGTH || !GamePanel.player.getShifting()) {
                 shiftTimer = 0L;
                 shiftDiffTimer = 0L;
                 GamePanel.player.setShifting(false);

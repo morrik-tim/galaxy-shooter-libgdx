@@ -1,5 +1,7 @@
 package com.mrtgames.core.effects;
 
+import com.mrtgames.core.simulation.CombatClock;
+
 import com.mrtgames.core.util.ColorPalette;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -26,18 +28,18 @@ public final class PickupEffect {
         this.y = y;
         this.color = color;
         this.brightColor = color.brighter();
-        this.startedAtNanos = System.nanoTime();
+        this.startedAtNanos = CombatClock.nanos();
     }
 
     /** Удаляет эффект после завершения анимации. */
     public boolean update() {
-        return System.nanoTime() - startedAtNanos >= DURATION_NANOS;
+        return CombatClock.nanos() - startedAtNanos >= DURATION_NANOS;
     }
 
     /** Рисует расширяющиеся кольца и цветные искры, не меняя состояние Graphics2D. */
     public void draw(Graphics2D g) {
         double progress = Math.min(1.0, Math.max(0.0,
-                (System.nanoTime() - startedAtNanos) / (double) DURATION_NANOS));
+                (CombatClock.nanos() - startedAtNanos) / (double) DURATION_NANOS));
         float fade = (float) (1.0 - progress);
         double remaining = 1.0 - progress;
         double easedProgress = 1.0 - remaining * remaining;

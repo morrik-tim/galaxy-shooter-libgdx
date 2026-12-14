@@ -1,5 +1,7 @@
 package com.mrtgames.core.entities;
 
+import com.mrtgames.core.simulation.CombatClock;
+
 import com.mrtgames.core.ui.UiTheme;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.main.GameMode;
@@ -77,11 +79,6 @@ public class Player {
         return (200 - 10 * powerLevel) / shotsPerInterval;
     }
 
-    public void resumeTimers(long elapsed) {
-        if (recovering) recoveryTimer += elapsed;
-        firingTimer += elapsed;
-    }
-
     private double x;
     private double y;
     private double velocityX;
@@ -143,7 +140,7 @@ public class Player {
     public Player() {
         this.x = GamePanel.fieldWidth() / 2.0;
         this.y = GamePanel.HEIGHT / 2.0 + 200;
-        this.firingTimer = System.nanoTime();
+        this.firingTimer = CombatClock.nanos();
         this.img = loadImage("/com/mrtGames/res/img/ship.png");
         this.imgI = loadImage("/com/mrtGames/res/img/ship2.png");
     }
@@ -240,7 +237,7 @@ public class Player {
 
     private void startDamageRecovery() {
         this.recovering = true;
-        this.recoveryTimer = System.nanoTime();
+        this.recoveryTimer = CombatClock.nanos();
     }
 
     /** В Hardcore ящик даёт больше патронов по мере роста залпа, даже при пустом магазине. */
@@ -365,7 +362,7 @@ public class Player {
         this.up = false;
         this.down = false;
         this.firing = false;
-        this.firingTimer = System.nanoTime();
+        this.firingTimer = CombatClock.nanos();
         this.shifting = false;
         this.recovering = false;
         this.recoveryTimer = 0L;
@@ -421,9 +418,9 @@ public class Player {
         this.updateRotation();
         this.flamePhase += 0.47;
 
-        if (this.firing && ((System.nanoTime() - this.firingTimer) / 1000000L) > fireDelay()
+        if (this.firing && ((CombatClock.nanos() - this.firingTimer) / 1000000L) > fireDelay()
                 && (!this.gameMode.hasLimitedAmmo() || this.ammo > 0)) {
-            this.firingTimer = System.nanoTime();
+            this.firingTimer = CombatClock.nanos();
             int projectileCount = volleySize();
             double headingRadians = Math.toRadians(this.headingDegrees);
             double spreadX = Math.cos(headingRadians);
@@ -444,7 +441,7 @@ public class Player {
             if (projectileCount > 0) GamePanel.a_fire.playPolyphonic();
         }
         if (faultTicks > 0 && --faultTicks == 0) clearFault();
-        if (this.recovering && System.nanoTime() - this.recoveryTimer >= DAMAGE_FEEDBACK_DURATION_NANOS) {
+        if (this.recovering && CombatClock.nanos() - this.recoveryTimer >= DAMAGE_FEEDBACK_DURATION_NANOS) {
             this.recovering = false;
             this.recoveryTimer = 0L;
         }
@@ -542,7 +539,7 @@ public class Player {
         int shakeY = 0;
         if (this.recovering) {
             // Смещается только изображение: координаты движения и столкновений игрока не меняются.
-            double phase = (System.nanoTime() - this.recoveryTimer) * DAMAGE_SHAKE_ANGULAR_SPEED;
+            double phase = (CombatClock.nanos() - this.recoveryTimer) * DAMAGE_SHAKE_ANGULAR_SPEED;
             shakeX = (int) Math.round(Math.sin(phase) * DAMAGE_SHAKE_X_AMPLITUDE);
             shakeY = (int) Math.round(Math.cos(phase * 1.3) * DAMAGE_SHAKE_Y_AMPLITUDE);
         }

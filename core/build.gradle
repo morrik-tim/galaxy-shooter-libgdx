@@ -14,7 +14,7 @@ sourceSets.main.resources.srcDirs += rootProject.file('assets')
 sourceSets {
     saveCheck {
         compileClasspath += sourceSets.main.output
-        runtimeClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath
     }
 }
 tasks.register('checkSaves', JavaExec) {

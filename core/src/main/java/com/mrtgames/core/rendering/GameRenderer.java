@@ -84,8 +84,8 @@ public final class GameRenderer {
             GamePanel.texts.get(i).draw(g);
         }
         if (simulation.getWaveStartTimer() != 0L) {
-            long progressNanos = Math.max(0L, Math.min(simulation.getWaveDelay(), simulation.getWaveStartTimerDiff()));
-            int alpha = (int) Math.round(220.0 * Math.sin(Math.PI * progressNanos / simulation.getWaveDelay()));
+            long progressMillis = Math.max(0L, Math.min(simulation.getWaveDelay(), simulation.getWaveStartTimerDiff()));
+            int alpha = (int) Math.round(220.0 * Math.sin(Math.PI * progressMillis / simulation.getWaveDelay()));
             alpha = Math.max(0, Math.min(255, alpha));
             int wave = simulation.getWaveNumber();
             var rival = simulation.rival();

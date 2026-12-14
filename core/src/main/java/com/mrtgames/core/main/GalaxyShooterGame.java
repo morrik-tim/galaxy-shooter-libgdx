@@ -203,7 +203,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     }
 
     private boolean crosshairActive;
-    private boolean leftWasDown, missileHeld, boostHeld;
+    private boolean leftWasDown, missileHeld;
     private boolean firingWithMouse;
 
     /** Переводит координаты указателя из размера окна в логические координаты игры. */
@@ -232,12 +232,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             GamePanel.player.setDown(playing && Controls.DOWN.held(mouse));
             GamePanel.player.setLeft(playing && Controls.LEFT.held(mouse));
             GamePanel.player.setRight(playing && Controls.RIGHT.held(mouse));
-            boolean boost = playing && Controls.BOOST.held(mouse);
-            if (boost != boostHeld) {
-                GamePanel.player.setShifting(boost);
-                GamePanel.setShiftTimer(boost ? System.nanoTime() : 0L);
-            }
-            boostHeld = boost;
+            if (playing) GamePanel.setBoostHeld(Controls.BOOST.held(mouse));
             boolean launch = playing && Controls.MISSILE.held(mouse);
             if (launch && !missileHeld) GamePanel.player.launchMissile();
             missileHeld = launch;

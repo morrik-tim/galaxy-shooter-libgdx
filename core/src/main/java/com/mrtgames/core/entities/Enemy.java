@@ -1,5 +1,7 @@
 package com.mrtgames.core.entities;
 
+import com.mrtgames.core.simulation.CombatClock;
+
 import com.mrtgames.core.ui.UiTheme;
 import com.mrtgames.core.spawning.Rival;
 import com.mrtgames.core.spawning.RivalFleet;
@@ -218,7 +220,7 @@ public class Enemy {
             this.dead = true;
         }
         this.hit = true;
-        this.hitTimer = System.nanoTime();
+        this.hitTimer = CombatClock.nanos();
     }
 
     /** Дроны не размножаются. Лимит общий для обломков и всех авианосцев. */
@@ -356,7 +358,7 @@ public class Enemy {
         if (this.y >= (double)(GamePanel.HEIGHT - this.r) && this.dy > 0.0) {
             this.dy = -this.dy;
         }
-        if (this.hit && ((System.nanoTime() - this.hitTimer) / 1000000L) > 50L) {
+        if (this.hit && ((CombatClock.nanos() - this.hitTimer) / 1000000L) > 50L) {
             this.hit = false;
             this.hitTimer = 0L;
         }

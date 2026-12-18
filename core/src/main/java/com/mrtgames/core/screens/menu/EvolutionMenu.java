@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.menu;
 
+import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.entities.player.PlayerArt;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.main.GamePanel;
@@ -32,7 +33,9 @@ public final class EvolutionMenu {
         return GamePanel.leftMouse && UiTheme.contains(mx, my, 200, 534, 306, 52);
     }
 
-    public void draw(Graphics2D g) {
+    private record Preview(Evolution.Hull hull,int marks) {}
+
+    public void draw(UiCanvas g) {
         var player = GamePanel.player;
         var ship = player.progress();
         var model = ship.evolution();
@@ -45,17 +48,21 @@ public final class EvolutionMenu {
             int y = 150 + 108 * i;
             var hull = options.get(i);
             boolean hover = UiTheme.contains(mx, my, 200, y, 338, 98);
-            var card = (Graphics2D) g.create();
+            var card = g;
+            var oldStroke = g.getStroke();
             card.setColor(i == selected ? new Color(0x113350) : new Color(0x091929));
             card.fillRoundRect(31, y - 49, 338, 98, 18, 18);
             card.setColor(i == selected ? hull.color : hover ? UiTheme.TEXT : new Color(0x285171));
             card.setStroke(new BasicStroke(i == selected ? 2f : 1f));
             card.drawRoundRect(31, y - 49, 338, 98, 18, 18);
-            card.translate(87, y);
-            double zoom = 2.45 * previews.get(i).size();
-            card.scale(zoom, zoom);
-            PlayerArt.drawPreview(card, previews.get(i));
-            card.dispose();
+            card.setStroke(oldStroke);
+            var preview = previews.get(i);
+            double zoom = 2.45 * preview.size();
+            card.preview(new Preview(hull, Math.min(5,preview.mark())),87,y,32*zoom,brush -> {
+                brush.translate(16*zoom,16*zoom);
+                brush.scale(zoom,zoom);
+                PlayerArt.drawPreview(brush,preview);
+            });
             UiTheme.drawCenteredText(g, (i + 1) + "   " + hull.name(), 247, y - 17, UiTheme.BUTTON_FONT, hull.color);
             UiTheme.drawCenteredText(g, hull.bonus, 247, y + 7, UiTheme.BODY_FONT, UiTheme.TEXT);
             UiTheme.drawCenteredText(g, hull.penalty, 247, y + 28, UiTheme.LABEL_FONT, UiTheme.DANGER);

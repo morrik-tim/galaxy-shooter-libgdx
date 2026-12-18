@@ -1,12 +1,12 @@
 package com.mrtgames.core.screens.report;
 
+import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.MenuButton;
 import com.mrtgames.core.ui.UiTheme;
 
-import java.awt.Graphics2D;
 import java.util.Locale;
 
 /** Одна и та же сводка доступна во время паузы и после поражения. */
@@ -24,7 +24,7 @@ public final class ShipReport {
         return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, x, y, width, 32);
     }
 
-    public void drawOpenButton(Graphics2D g, int y) {
+    public void drawOpenButton(UiCanvas g, int y) {
         UiTheme.drawButton(g, "SHIP REPORT", CENTER, y, 270, 32, hover(CENTER, y, 270), false);
     }
 
@@ -73,7 +73,7 @@ public final class ShipReport {
         }
     }
 
-    public void draw(Graphics2D g) {
+    public void draw(UiCanvas g) {
         if (section == Page.DOSSIER) { drawDossier(g); return; }
         if (section == Page.GUIDE) {
             guide.draw(g);
@@ -117,7 +117,7 @@ public final class ShipReport {
     }
 
     /** Журнал открывается из сводки как во время забега, так и после поражения. */
-    private void drawDossier(Graphics2D g) {
+    private void drawDossier(UiCanvas g) {
         var fleet = GamePanel.rivalFleet();
         UiTheme.drawPanel(g, CENTER, 300, 360, 554);
         UiTheme.drawTitle(g, "RIVAL DOSSIER", CENTER, 74, UiTheme.CYAN);
@@ -150,7 +150,7 @@ public final class ShipReport {
         RETURN.draw(g, "BACK");
     }
 
-    private void line(Graphics2D g, String text, int y) {
+    private void line(UiCanvas g, String text, int y) {
         UiTheme.drawCenteredText(g, text, CENTER, y, UiTheme.BODY_FONT, UiTheme.TEXT);
     }
 }

@@ -7,7 +7,6 @@ import java.awt.Font;
 import java.awt.FontFormatException;
 import java.awt.FontMetrics;
 import java.awt.GradientPaint;
-import java.awt.Graphics2D;
 import java.awt.Paint;
 import java.awt.Stroke;
 import java.io.IOException;
@@ -77,7 +76,7 @@ public final class UiTheme {
     }
 
     /** Рисует полупрозрачную карточку с мягким градиентом и тонкой рамкой. */
-    public static void drawPanel(Graphics2D g, int centerX, int centerY, int width, int height) {
+    public static void drawPanel(UiCanvas g, int centerX, int centerY, int width, int height) {
         int x = centerX - width / 2;
         int y = centerY - height / 2;
         Paint oldPaint = g.getPaint();
@@ -94,7 +93,7 @@ public final class UiTheme {
     }
 
     /** Рисует заголовок с небольшим цветным свечением. */
-    public static void drawTitle(Graphics2D g, String title, int centerX, int baselineY, Color accent) {
+    public static void drawTitle(UiCanvas g, String title, int centerX, int baselineY, Color accent) {
         Font oldFont = g.getFont();
         Color oldColor = g.getColor();
         g.setFont(TITLE_FONT);
@@ -105,7 +104,7 @@ public final class UiTheme {
     }
 
     /** Рисует строку с выравниванием по горизонтальному центру. */
-    public static void drawCenteredText(Graphics2D g, String text, int centerX, int baselineY, Font font, Color color) {
+    public static void drawCenteredText(UiCanvas g, String text, int centerX, int baselineY, Font font, Color color) {
         Font oldFont = g.getFont();
         Color oldColor = g.getColor();
         g.setFont(font);
@@ -117,7 +116,7 @@ public final class UiTheme {
     }
 
     /** Рисует небольшую капсулу для версии или подсказки. */
-    public static void drawBadge(Graphics2D g, String text, int centerX, int centerY) {
+    public static void drawBadge(UiCanvas g, String text, int centerX, int centerY) {
         Font oldFont = g.getFont();
         Color oldColor = g.getColor();
         int width = g.getFontMetrics(SMALL_FONT).stringWidth(text) + 24;
@@ -138,7 +137,7 @@ public final class UiTheme {
     }
 
     /** Рисует карточку со счётчиком или другим коротким значением. */
-    public static void drawStatCard(Graphics2D g, String label, String value, int centerX, int centerY,
+    public static void drawStatCard(UiCanvas g, String label, String value, int centerX, int centerY,
             int width, int height, Color accent) {
         Font oldFont = g.getFont();
         Color oldColor = g.getColor();
@@ -161,7 +160,7 @@ public final class UiTheme {
     }
 
     /** Рисует основную или второстепенную кнопку с плавными углами и состоянием наведения. */
-    public static void drawButton(Graphics2D g, String label, int centerX, int centerY, int width, int height,
+    public static void drawButton(UiCanvas g, String label, int centerX, int centerY, int width, int height,
             boolean hovered, boolean primary) {
         Font oldFont = g.getFont();
         Color oldColor = g.getColor();
@@ -194,16 +193,17 @@ public final class UiTheme {
     }
 
     /** Рисует заполнение индикатора с округлыми концами. */
-    public static void drawProgressBar(Graphics2D g, int x, int y, int width, int height,
+    public static void drawProgressBar(UiCanvas g, int x, int y, int width, int height,
             double progress, Color accent) {
         double clampedProgress = Math.max(0.0, Math.min(1.0, progress));
         int arcDiameter = Math.min(width, height);
         g.setColor(PROGRESS_BACKGROUND);
         g.fillRoundRect(x, y, width, height, arcDiameter, arcDiameter);
-        int fillWidth = (int) Math.round((width - 4) * clampedProgress);
+        int inset = height <= 5 ? 1 : 2;
+        int fillWidth = (int) Math.round((width - 2*inset) * clampedProgress);
         if (fillWidth > 0) {
             g.setColor(ColorPalette.withAlpha(accent, 235));
-            g.fillRoundRect(x + 2, y + 2, fillWidth, height - 4, arcDiameter, arcDiameter);
+            g.fillRoundRect(x + inset, y + inset, fillWidth, height - 2*inset, arcDiameter, arcDiameter);
         }
     }
 }

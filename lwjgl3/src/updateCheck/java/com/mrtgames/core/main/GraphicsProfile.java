@@ -33,7 +33,7 @@ public final class GraphicsProfile extends ApplicationAdapter {
     private final List<String> rows = new ArrayList<>();
     private boolean timer;
     private int scene, frame = -WARM, calls, resets, misses, fallbacks;
-    private long previous, cpu, gcCount, gcMs, simulation, overlay, upload, bytes, heap;
+    private long previous, cpu, gcCount, gcMs, simulation, overlay, uiTime, upload, bytes, heap;
 
     public static void main(String[] args) {
         Path dir = Path.of("").toAbsolutePath().normalize();
@@ -61,7 +61,7 @@ public final class GraphicsProfile extends ApplicationAdapter {
         System.out.println("GPU: " + glGetString(GL_RENDERER) + " / " + glGetString(GL_VERSION)
                 + " / PID " + ProcessHandle.current().pid() + " / " + Gdx.graphics.getBackBufferWidth()
                 + "x" + Gdx.graphics.getBackBufferHeight());
-        rows.add("scene,fps,low1_fps,mean_ms,p99_ms,max_ms,over16_67,over33_33,cpu_cores,gl_interval_ms,sim_ms,overlay_ms,upload_ms,frame_mib,textures_mib,draw_calls,heap_peak_mib,gc_count,gc_ms,atlas_resets,atlas_inserts,fallbacks");
+        rows.add("scene,fps,low1_fps,mean_ms,p99_ms,max_ms,over16_67,over33_33,cpu_cores,gl_interval_ms,sim_ms,overlay_ms,upload_ms,frame_mib,textures_mib,draw_calls,heap_peak_mib,gc_count,gc_ms,atlas_resets,atlas_inserts,fallbacks,ui_ms");
         System.out.println(rows.get(0));
         setup();
     }
@@ -126,7 +126,7 @@ public final class GraphicsProfile extends ApplicationAdapter {
             resets = stats.resets;
             misses = stats.misses;
             fallbacks = stats.fallbacks;
-            simulation = overlay = upload = bytes = heap = calls = 0;
+            simulation = overlay = uiTime = upload = bytes = heap = calls = 0;
         }
         long now = System.nanoTime();
         if (frame > 0) times[frame-1] = now - previous;
@@ -144,6 +144,7 @@ public final class GraphicsProfile extends ApplicationAdapter {
             calls += stats.calls;
             simulation += stats.simulation;
             overlay += stats.overlay;
+            uiTime += stats.uiTime;
             upload += stats.upload;
             bytes += stats.bytes;
             Runtime rt = Runtime.getRuntime();
@@ -164,12 +165,12 @@ public final class GraphicsProfile extends ApplicationAdapter {
         double slow = Arrays.stream(times, N-N/100, N).average().orElseThrow();
         String label = scene == 0 ? "live" : scene == LOAD.length-1 ? "effects" : LOAD[scene][0] + "x" + LOAD[scene][1];
         String row = String.format(Locale.ROOT,
-                "%s,%.1f,%.1f,%.3f,%.3f,%.3f,%d,%d,%.2f,%.3f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%.1f,%d,%d,%d,%d,%d",
+                "%s,%.1f,%.1f,%.3f,%.3f,%.3f,%d,%d,%.2f,%.3f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%.1f,%d,%d,%d,%d,%d,%.4f",
                 label, N*1e9/total, 1e9/slow, total/N/1e6, times[N*99/100-1]/1e6, times[N-1]/1e6,
                 Arrays.stream(times).filter(t -> t > 1e9/60).count(), Arrays.stream(times).filter(t -> t > 1e9/30).count(),
                 used/total, timer ? gpu/1e6/N : Double.NaN, simulation/1e6/N, overlay/1e6/N, upload/1e6/N,
                 bytes/1048576.0/N, stats.textureBytes/1048576.0, (double)calls/N, heap/1048576.0, collections, pause,
-                stats.resets-resets, stats.misses-misses, stats.fallbacks-fallbacks);
+                stats.resets-resets, stats.misses-misses, stats.fallbacks-fallbacks,uiTime/1e6/N);
         rows.add(row);
         System.out.println(row);
     }

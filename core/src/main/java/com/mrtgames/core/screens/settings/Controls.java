@@ -1,11 +1,11 @@
 package com.mrtgames.core.screens.settings;
 
+import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
 
-import java.awt.Graphics2D;
 
 /** Два независимых назначения на действие. Отрицательные номера обозначают кнопки мыши. */
 public enum Controls {
@@ -72,7 +72,7 @@ public enum Controls {
         return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 175 + i * 114, 146 + 47 * ordinal(), 108, 34);
     }
 
-    public static void draw(Graphics2D g) {
+    public static void draw(UiCanvas g) {
         UiTheme.drawPanel(g,200,300,370,540);
         UiTheme.drawTitle(g,"CONTROLS",200,90,UiTheme.CYAN);
         for(var action:values()) {

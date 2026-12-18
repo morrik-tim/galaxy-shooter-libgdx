@@ -1,9 +1,9 @@
 package com.mrtgames.core.screens.menu;
 
+import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
 
-import java.awt.Graphics2D;
 
 /** Подтверждение замены забега доступно только отдельным кликом. */
 public final class RestartPrompt {
@@ -19,7 +19,7 @@ public final class RestartPrompt {
         return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, CENTER, y, WIDTH, HEIGHT);
     }
 
-    public static void draw(Graphics2D g) {
+    public static void draw(UiCanvas g) {
         UiTheme.drawPanel(g, CENTER, 300, 348, 268);
         UiTheme.drawTitle(g, "NEW RUN?", CENTER, 218, UiTheme.CYAN);
         UiTheme.drawCenteredText(g, "CURRENT PROGRESS WILL BE LOST", CENTER, 254,

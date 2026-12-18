@@ -11,7 +11,7 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Vector3;
-import com.badlogic.gdx.utils.BufferUtils;
+import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.mrtgames.core.entities.enemy.Enemy;
@@ -20,10 +20,8 @@ import com.mrtgames.core.rendering.sprites.ProjectileRenderer;
 import com.mrtgames.core.screens.settings.Controls;
 import com.mrtgames.core.screens.settings.GameSettings;
 
-import java.awt.image.DataBufferInt;
-import java.nio.IntBuffer;
 
-/** Окно LibGDX: запускает старый игровой цикл и показывает его кадры как текстуру. */
+/** Окно LibGDX, управление вводом и вывод графических слоёв через SpriteBatch. */
 public final class GalaxyShooterGame extends ApplicationAdapter {
     private static final int BACKDROP_TEXTURE_SIZE = 512;
     private final GamePanel legacyEngine = new GamePanel();
@@ -36,15 +34,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private ShipAtlas ships;
     private Texture backdropTexture;
     private Texture whitePixel;
-    private Texture frameTexture;
-    private int logicalWidth, logicalHeight;
-    private IntBuffer argbPixels;
-    private boolean uploaded;
-    // Формат настольного OpenGL для прямой загрузки TYPE_INT_ARGB_PRE на Windows x64.
-    private static final int GL_BGRA = 0x80E1;
-    private IntBuffer framePixels;
-    private int bufferWidth;
-    private int bufferHeight;
+    private UiCanvas ui;
+    private float uiScale = 1;
     private final Vector3 pointerPosition = new Vector3();
 
     /** Создаёт графические ресурсы, подключает ввод и инициализирует игровой цикл. */
@@ -67,7 +58,9 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         backdropTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         starFlight = new StarFlight();
         projectiles = new ProjectileRenderer();
-        ships = new ShipAtlas();
+        ships = new ShipAtlas(true);
+        ui = new UiCanvas(batch);
+        ui.setFieldViewport(viewport);
         legacyEngine.setShipAtlas(ships);
         Pixmap pixel = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         pixel.drawPixel(0, 0, 0xffffffff);
@@ -78,31 +71,6 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         GameSettings.load();
     }
 
-    private void resizeFrame(int width, int height) {
-        boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
-        int worldWidth = playing ? GamePanel.fieldWidth() : GamePanel.WIDTH;
-        int worldHeight = playing ? GamePanel.frameHeight() : GamePanel.HEIGHT;
-        // Используем фактический размер области вывода, включая масштабирование Windows.
-        FitViewport active = playing ? viewport : menuViewport;
-        int newWidth = Math.max(1, Math.round(active.getScreenWidth() * (float) width / Gdx.graphics.getWidth()));
-        int newHeight = Math.max(1, Math.round(active.getScreenHeight() * (float) height / Gdx.graphics.getHeight()));
-        if (newWidth == bufferWidth && newHeight == bufferHeight
-                && worldWidth == logicalWidth && worldHeight == logicalHeight) return;
-        logicalWidth = worldWidth;
-        logicalHeight = worldHeight;
-        if (frameTexture != null) frameTexture.dispose();
-        bufferWidth = newWidth;
-        bufferHeight = newHeight;
-        legacyEngine.resizeFrame(bufferWidth, bufferHeight);
-        framePixels = BufferUtils.newIntBuffer(bufferWidth * bufferHeight);
-        frameTexture = new Texture(bufferWidth, bufferHeight, Pixmap.Format.RGBA8888);
-        frameTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        argbPixels = IntBuffer.wrap(((DataBufferInt) legacyEngine.getFrameImage()
-                .getRaster().getDataBuffer()).getData());
-        uploaded = false;
-    }
-
-    /** Получает кадр Java2D, выводит текстуру через SpriteBatch. */
     @Override
     public void render() {
         if (Gdx.graphics.getWidth() <= 0 || Gdx.graphics.getHeight() <= 0) return;
@@ -112,7 +80,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
 
     /** Только стенд измерений передаёт счётчики и может зафиксировать состав сцены. */
     static final class FrameStats {
-        long simulation, overlay, upload, bytes, textureBytes;
+        long simulation, overlay, uiTime, upload, bytes, textureBytes;
         int calls, resets, misses, fallbacks;
     }
 
@@ -122,32 +90,13 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         if (delta >= 0) legacyEngine.advanceFrame(delta);
         if (stats != null) stats.simulation = System.nanoTime() - start;
         boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
-        resizeFrame(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+
         ScreenUtils.clear(0.004f, 0.006f, 0.016f, 1f);
         renderSpaceBackdrop();
         ships.beginFrame();
         if (stats != null) start = System.nanoTime();
-        legacyEngine.drawFrame();
-        if (stats != null) {
-            stats.overlay = System.nanoTime() - start;
-            start = System.nanoTime();
-            stats.bytes = 0;
-        }
-
-        // Звёзды движутся независимо. Статичное меню не надо каждый кадр отправлять на видеокарту.
-        // В бою почти все кадры разные, поэтому пропускаем сравнение.
-        if (playing || !uploaded || !argbPixels.equals(framePixels)) {
-            framePixels.clear();
-            framePixels.put(argbPixels).flip();
-            argbPixels.rewind();
-            frameTexture.bind();
-            Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, 0, bufferWidth, bufferHeight,
-                    GL_BGRA, GL20.GL_UNSIGNED_BYTE, framePixels);
-            uploaded = true;
-            if (stats != null) stats.bytes = 4L * bufferWidth * bufferHeight;
-        }
-
-        if (stats != null) stats.upload = System.nanoTime() - start;
+        legacyEngine.prepareFrame();
+        if (stats != null) stats.overlay = System.nanoTime() - start;
         FitViewport activeViewport = playing ? viewport : menuViewport;
         activeViewport.apply();
         batch.setProjectionMatrix(activeViewport.getCamera().combined);
@@ -156,18 +105,28 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             projectiles.draw(batch, viewport, GamePanel.bullets, GamePanel.hudTop(), GamePanel.hudBottom(),
                     legacyEngine.shakeX(), legacyEngine.shakeY(), ships);
         }
-        batch.draw(frameTexture, 0, 0, logicalWidth, logicalHeight, 0, 0, 1, 1);
+        if (stats != null) start = System.nanoTime();
+        ui.begin(playing ? uiScale : activeViewport.getScreenHeight() * (float)Gdx.graphics.getBackBufferHeight()
+                / Gdx.graphics.getHeight() / GamePanel.HEIGHT);
+        legacyEngine.drawInterface(ui);
+        batch.setColor(1,1,1,1);
+        if (stats != null) {
+            stats.bytes = ui.bytes();
+            stats.upload = ui.uploadNanos();
+            stats.uiTime = System.nanoTime() - start - stats.upload;
+            stats.overlay += stats.uiTime;
+        }
         // Вспышка смешивается на GPU только в пределах арены, без прохода по миллионам пикселей Java2D.
         float flash = legacyEngine.damageFlash();
         if (flash > 0) {
             batch.setColor(flash, flash, flash, flash);
-            batch.draw(whitePixel, 0, GamePanel.hudTop(), logicalWidth, GamePanel.HEIGHT);
+            batch.draw(whitePixel, 0, GamePanel.hudTop(), GamePanel.fieldWidth(), GamePanel.HEIGHT);
             batch.setColor(1, 1, 1, 1);
         }
         batch.end();
         if (stats != null) {
             // Объём RGBA8 без служебных буферов драйвера и оконной системы.
-            stats.textureBytes = 4L * (bufferWidth * bufferHeight + backdropTexture.getWidth() * backdropTexture.getHeight()
+            stats.textureBytes = 4L * (ui.texturePixels() + backdropTexture.getWidth() * backdropTexture.getHeight()
                     + 1 + ships.texturePixels() + projectiles.texturePixels() + starFlight.texturePixels());
             stats.calls = batch.totalRenderCalls - calls;
             stats.resets = ships.resets();
@@ -185,6 +144,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             viewport.update(width, height, true);
             menuViewport.update(width, height, true);
             updateBackdropCamera(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+            uiScale = viewport.getScreenHeight() * (float)Gdx.graphics.getBackBufferHeight() / height / GamePanel.frameHeight();
+            legacyEngine.resizeFrame(Math.round(GamePanel.fieldWidth()*uiScale),Math.round(GamePanel.frameHeight()*uiScale));
         }
     }
 
@@ -198,7 +159,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     @Override
     public void dispose() {
         legacyEngine.dispose();
-        if (frameTexture != null) frameTexture.dispose();
+        if (ui != null) ui.dispose();
         if (backdropTexture != null) backdropTexture.dispose();
         if (starFlight != null) starFlight.dispose();
         if (ships != null) ships.dispose();

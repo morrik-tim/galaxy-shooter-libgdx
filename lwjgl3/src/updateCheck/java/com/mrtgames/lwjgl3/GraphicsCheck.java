@@ -47,6 +47,7 @@ public final class GraphicsCheck extends ApplicationAdapter {
 
     @Override public void render() {
         if (frame == 0) {
+            new com.mrtgames.core.main.InterfaceCheck(game).run();
             check(fieldWidth() == 1273, "Full HD");
             game.resize(480, 900);
             check(fieldWidth() == 410, "Портретная арена");

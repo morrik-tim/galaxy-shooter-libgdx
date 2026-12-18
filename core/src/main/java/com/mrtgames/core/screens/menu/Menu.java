@@ -1,10 +1,10 @@
 package com.mrtgames.core.screens.menu;
 
+import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
 
-import java.awt.Graphics2D;
 
 /** Экран паузы со сводкой забега, возвратом в главное меню, перезапуском и выходом. */
 public class Menu {
@@ -42,7 +42,7 @@ public class Menu {
     }
 
     /** Показывает счёт, волну и кнопки управления паузой. */
-    public void draw(Graphics2D g) {
+    public void draw(UiCanvas g) {
         int centerX = GamePanel.WIDTH / 2;
         int centerY = GamePanel.HEIGHT / 2;
         UiTheme.drawPanel(g, centerX, centerY, 360, 460);

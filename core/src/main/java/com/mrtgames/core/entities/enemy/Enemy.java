@@ -18,6 +18,7 @@ import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import com.mrtgames.core.ui.UiCanvas;
 import java.util.Random;
 
 /** Враг с параметрами, зависящими от типа и ранга; враги движутся и отскакивают от краёв поля. */
@@ -398,7 +399,11 @@ public class Enemy {
         }
     }
 
-    private void drawCallsign(Graphics2D g) {
+    public boolean hasLabels() { return boss != null || callsign != null; }
+
+    public void drawLabels(UiCanvas g) {
+        if (boss != null) BossArt.labels(g,spec.boss(),boss,x,y,r,health/(maxHealth*100.0),rivalLevel);
+
         if (callsign == null) return;
         int cx = (int) Math.max(50, Math.min(GamePanel.fieldWidth()-50, x));
         int baseline = (int) (y+r+18);
@@ -460,13 +465,11 @@ public class Enemy {
                     shields > 0 || protection > 0, rivalLevel);
             if (dossier != null && ships != null) {
                 repairs(ships.effects().at(x,y,1,0,1));
-                drawCallsign(g);
             } else if (dossier != null) {
                 var overlay = (Graphics2D) g.create();
                 overlay.translate(x,y);
                 drawRepairs(overlay);
                 overlay.dispose();
-                drawCallsign(g);
             }
             return;
         }
@@ -479,7 +482,6 @@ public class Enemy {
             if (dossier != null) {
                 repairs(ships.effects().at(x,y,1,Math.toDegrees(heading),cloaked ? .32f : 1));
             }
-            drawCallsign(g);
             return;
         }
         var transform = g.getTransform();
@@ -546,7 +548,6 @@ public class Enemy {
         g.setTransform(transform);
         g.setStroke(oldStroke);
         g.setColor(oldColor);
-        drawCallsign(g);
     }
 
     /** Сохраняет положение относительно границ при изменении пропорций окна. */

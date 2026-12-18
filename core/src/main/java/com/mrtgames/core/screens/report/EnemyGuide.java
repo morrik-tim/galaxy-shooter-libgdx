@@ -1,12 +1,12 @@
 package com.mrtgames.core.screens.report;
 
+import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.entities.enemy.EnemySprites;
 import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.spawning.ShipSpec.*;
 import com.mrtgames.core.ui.UiTheme;
 
-import java.awt.Graphics2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -27,14 +27,14 @@ final class EnemyGuide {
 
     void reset() { page = 0; }
 
-    void draw(Graphics2D g) {
+    void draw(UiCanvas g) {
         var model = models.get(page);
         var role = model.role();
         boolean regular = model.boss() == Boss.NONE;
         UiTheme.drawPanel(g, 200, 300, 360, 554);
         UiTheme.drawTitle(g, "FIELD GUIDE", 200, 76, UiTheme.CYAN);
         line(g, (regular ? "ENEMY" : "BOSS") + "    " + (page + 1) + " / " + models.size(), 109);
-        EnemySprites.drawPreview(g, model, 200, 210, 144);
+        g.preview(model,200,210,144,brush -> EnemySprites.drawPreview(brush,model,72,72,144));
         String name = regular ? role.name() : model.boss() == Boss.MINI ? "MINI-BOSS" : model.boss().name();
         UiTheme.drawCenteredText(g, name, 200, 318, UiTheme.VALUE_FONT, UiTheme.GOLD);
         if (regular) {
@@ -84,7 +84,7 @@ final class EnemyGuide {
         };
     }
 
-    private static void line(Graphics2D g, String text, int y) {
+    private static void line(UiCanvas g, String text, int y) {
         UiTheme.drawCenteredText(g, text, 200, y, UiTheme.BODY_FONT, UiTheme.TEXT);
     }
 }

@@ -1,12 +1,12 @@
 package com.mrtgames.core.screens.settings;
 
+import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.MenuButton;
 import com.mrtgames.core.ui.UiTheme;
 
-import java.awt.Graphics2D;
 
 /** Общие настройки установки хранятся отдельно от контрольной точки забега. */
 public final class GameSettings {
@@ -70,7 +70,7 @@ public final class GameSettings {
             return value;
         }
 
-        void draw(Graphics2D g, String title, int value) {
+        void draw(UiCanvas g, String title, int value) {
             UiTheme.drawCenteredText(g, title + "   " + value + "%", 200, minus.y() + 6, UiTheme.BUTTON_FONT, UiTheme.TEXT);
             minus.draw(g, "-");
             plus.draw(g, "+");
@@ -104,7 +104,7 @@ public final class GameSettings {
         if (BACK.clicked()) open = false;
     }
 
-    public static void draw(Graphics2D g) {
+    public static void draw(UiCanvas g) {
         UiTheme.drawPanel(g, 200, 300, 360, 530);
         UiTheme.drawTitle(g, "SETTINGS", 200, 99, UiTheme.CYAN);
         MUSIC.draw(g, "MUSIC", music);

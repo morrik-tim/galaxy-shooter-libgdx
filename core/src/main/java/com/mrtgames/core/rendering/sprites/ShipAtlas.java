@@ -22,7 +22,7 @@ public final class ShipAtlas implements Disposable {
     private final IdentityHashMap<BufferedImage, TextureRegion> regions = new IdentityHashMap<>();
     private final ArrayList<Ship> ships = new ArrayList<>();
     private int count, left, top, rowHeight;
-    private boolean full;
+    private boolean full, repacking;
     private final CombatFx effects = new CombatFx(this);
     public CombatFx effects() { return effects; }
     private int resets, insertions, fallbacks;
@@ -37,7 +37,15 @@ public final class ShipAtlas implements Disposable {
         float x, y, width, height, angle, alpha, red, green, blue;
     }
 
-    public ShipAtlas() {
+    private final boolean allowSpill;
+    private final ArrayList<Texture> extra = new ArrayList<>();
+    private Texture page = texture;
+
+    public ShipAtlas() { this(false); }
+
+    /** Резервная страница позволяет закончить плотный кадр без полноэкранного буфера. */
+    public ShipAtlas(boolean allowSpill) {
+        this.allowSpill = allowSpill;
         texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         effects.reserve();
     }
@@ -49,9 +57,13 @@ public final class ShipAtlas implements Disposable {
     public void beginFrame() {
         count = 0;
         // Не перезаписываем области, пока на них ссылаются команды текущего кадра.
+        repacking = full;
         if (full) {
             resets++;
             regions.clear();
+            page=texture;
+            for (Texture t : extra) t.dispose();
+            extra.clear();
             top = left = rowHeight = 0;
             full = false;
             effects.reserve();
@@ -120,7 +132,7 @@ public final class ShipAtlas implements Disposable {
                 vertices[dst+4]=(float)(uv.getV2()+(v+1)*.5*(uv.getV()-uv.getV2()));
             }
             System.arraycopy(vertices,10,vertices,15,5);
-            batch.draw(texture,vertices,0,20);
+            batch.draw(uv.getTexture(),vertices,0,20);
         }
     }
 
@@ -134,8 +146,13 @@ public final class ShipAtlas implements Disposable {
             left = rowHeight = 0;
         }
         if (top + h + 2 > SIZE) {
-            full = true;
-            return null;
+            // Если после очистки активная сцена всё ещё требует двух страниц, не пересоздаём их каждый кадр.
+            full = !allowSpill || extra.size() > 0 || !repacking;
+            if (!allowSpill) return null;
+            page = new Texture(SIZE,SIZE,Pixmap.Format.RGBA8888);
+            page.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
+            extra.add(page);
+            top=left=rowHeight=0;
         }
         // Прозрачная рамка в один пиксель изолирует соседей при линейной фильтрации.
         int[] pixels = ((DataBufferInt)image.getRaster().getDataBuffer()).getData();
@@ -144,10 +161,10 @@ public final class ShipAtlas implements Disposable {
         for (int y = 0; y < h; y++) upload.put(0).put(pixels, y * n, n).put(0);
         for (int i = 0; i < cell; i++) upload.put(0);
         upload.flip();
-        texture.bind();
+        page.bind();
         Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, left, top, cell, h + 2,
                 GL_BGRA, GL20.GL_UNSIGNED_BYTE, upload);
-        var region = new TextureRegion(texture, left + 1, top + 1, n, h);
+        var region = new TextureRegion(page, left + 1, top + 1, n, h);
         region.flip(false, true);
         left += cell;
         rowHeight = Math.max(rowHeight, h + 2);
@@ -170,10 +187,11 @@ public final class ShipAtlas implements Disposable {
     }
 
     @Override public void dispose() {
+        for (Texture t : extra) t.dispose();
         texture.dispose();
         regions.clear();
         ships.clear();
     }
 
-    public int texturePixels() { return texture.getWidth() * texture.getHeight(); }
+    public int texturePixels() { return (1+extra.size()) * SIZE * SIZE; }
 }

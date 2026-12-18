@@ -22,7 +22,7 @@ import com.mrtgames.core.simulation.CombatClock;
 import com.mrtgames.core.simulation.GameSimulation;
 import com.mrtgames.core.spawning.rivals.RivalFleet;
 
-import java.awt.image.BufferedImage;
+import com.mrtgames.core.ui.UiCanvas;
 import java.util.ArrayList;
 
 /** Координирует кадры, хранит общее состояние игры и передаёт обновления симуляции и рендереру. */
@@ -100,7 +100,9 @@ public class GamePanel
 
     void setShipAtlas(ShipAtlas ships) { renderer.setShipAtlas(ships); }
 
-    void drawFrame() { frame.draw(renderer, simulation); }
+    void drawFrame() { frame.drawHeadless(renderer,simulation); }
+    void prepareFrame() { frame.prepare(renderer,simulation); }
+    void drawInterface(UiCanvas ui) { frame.draw(renderer,simulation,ui); }
 
     int shakeX() { return frame.shakeX(); }
     int shakeY() { return frame.shakeY(); }
@@ -150,10 +152,6 @@ public class GamePanel
         a_msc.prepare();
     }
 
-    /** Возвращает готовый кадр, который LibGDX затем переносит в текстуру. */
-    public BufferedImage getFrameImage() {
-        return frame.image();
-    }
 
     /** Ограничивает скачки времени, обновляет игру с частотой 60 шагов в секунду и обрабатывает меню. */
     void advanceFrame(float deltaSeconds) {

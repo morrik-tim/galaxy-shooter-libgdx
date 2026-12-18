@@ -8,6 +8,7 @@ import com.mrtgames.core.spawning.ShipSpec.Boss;
 import com.mrtgames.core.ui.UiTheme;
 
 import java.awt.*;
+import com.mrtgames.core.ui.UiCanvas;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 
@@ -148,6 +149,13 @@ final class BossArt {
                 g.drawOval(-r, -r, 2*r, 2*r);
             }
         }
+        g.dispose();
+    }
+
+    static void labels(UiCanvas g, Boss type, BossEncounter fight, double x,double y,int r,double hp,int rival) {
+        g.translate(x,y);
+        var oldFont = g.getFont();
+        var oldColor = g.getColor();
         if (fight.engine() > 0) meter(g, -r, r/2, r/2, fight.engine(), UiTheme.CYAN);
         if (fight.reactor() > 0) meter(g, r/2, r/2, r/2, fight.reactor(), ACCENTS[type.ordinal()]);
         int bar = y < r + 26 ? r + 3 : -r - 5;
@@ -164,8 +172,10 @@ final class BossArt {
         int width = g.getFontMetrics().stringWidth(label) + 12;
         g.setColor(NIGHT);
         g.fillRoundRect(cx-width/2, baseline-13, width, 17, 8, 8);
-        UiTheme.drawCenteredText(g, label, cx, baseline, UiTheme.LABEL_FONT, warning ? UiTheme.DANGER : UiTheme.TEXT);
-        g.dispose();
+        UiTheme.drawCenteredText(g, label, cx, baseline, UiTheme.LABEL_FONT, fight.warning() ? UiTheme.DANGER : UiTheme.TEXT);
+        g.setFont(oldFont);
+        g.setColor(oldColor);
+        g.translate(-x,-y);
     }
 
     private static void burst(Graphics2D g, int ticks, double center) {
@@ -180,7 +190,7 @@ final class BossArt {
         }
     }
 
-    private static void meter(Graphics2D g, int x, int y, int width, double ratio, Color color) {
+    private static void meter(UiCanvas g, int x, int y, int width, double ratio, Color color) {
         g.setColor(NIGHT);
         g.fillRoundRect(x-1, y-1, width+2, 6, 4, 4);
         g.setColor(color);

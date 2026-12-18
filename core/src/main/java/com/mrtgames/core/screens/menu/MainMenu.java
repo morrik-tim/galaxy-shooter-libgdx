@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.menu;
 
+import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.main.GameMode;
 import com.mrtgames.core.main.GamePanel;
@@ -10,7 +11,6 @@ import com.mrtgames.core.screens.settings.GameSettings;
 import com.mrtgames.core.ui.UiTheme;
 
 import java.awt.Color;
-import java.awt.Graphics2D;
 
 /** Стартовый экран игры с рекордом, управлением и кнопками запуска. */
 public class MainMenu {
@@ -73,7 +73,7 @@ public class MainMenu {
     }
 
     /** Рисует главное меню в едином стиле с остальными экранами игры. */
-    public void draw(Graphics2D g) {
+    public void draw(UiCanvas g) {
         if (Controls.open) { Controls.draw(g); return; }
         if (GameSettings.open) { GameSettings.draw(g); return; }
         int centerX = GamePanel.WIDTH / 2;

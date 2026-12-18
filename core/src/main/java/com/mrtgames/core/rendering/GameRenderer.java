@@ -56,11 +56,7 @@ public final class GameRenderer {
     }
 
     private void renderWorld(Graphics2D g) {
-        int i;
-        for (i = 0; i < GamePanel.bullets.size(); ++i) {
-            GamePanel.bullets.get(i).draw(g);
-        }
-        for (i = 0; i < GamePanel.enemies.size(); ++i) {
+        for (int i = 0; i < GamePanel.enemies.size(); ++i) {
             GamePanel.enemies.get(i).draw(g);
         }
         PlayerArt.draw(g, GamePanel.player);

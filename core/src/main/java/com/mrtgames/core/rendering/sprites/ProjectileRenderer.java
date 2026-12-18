@@ -1,0 +1,90 @@
+package com.mrtgames.core.rendering.sprites;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.glutils.HdpiUtils;
+import com.badlogic.gdx.utils.viewport.Viewport;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.utils.Disposable;
+import com.mrtgames.core.entities.Bullet;
+
+import java.util.List;
+
+/** Одна текстура для всех снарядов. Каждый след и головка отправляются в один SpriteBatch. */
+public final class ProjectileRenderer implements Disposable {
+    private static final int CELL = 64;
+    private static final int[] COLORS = {0xffcd67, 0x62faff, 0xffad55, 0xff718e};
+    private final Texture atlas;
+    private final TextureRegion[] tips = new TextureRegion[COLORS.length];
+    private final TextureRegion trail;
+
+    public ProjectileRenderer() {
+        var pixels = new Pixmap(CELL * (COLORS.length + 1), CELL, Pixmap.Format.RGBA8888);
+        try {
+            pixels.setBlending(Pixmap.Blending.None);
+            for (int i = 0; i < COLORS.length; i++) {
+                // Контур ракеты вдвое шире пули. Внутри него остаётся золотая головка.
+                for (int y = 0; y < CELL; y++) {
+                    for (int x = 0; x < CELL; x++) {
+                        double r = Math.hypot(x - 31.5, y - 31.5);
+                        int rgb = r < 6 ? 0xecf5ff : i == 3 && r < 12 ? COLORS[0] : COLORS[i];
+                        int alpha = (int) (255 * Math.max(0, Math.min(1, (i == 3 ? 25 : 13) - r)));
+                        pixels.drawPixel(i * CELL + x, y, premultiply(rgb, alpha));
+                    }
+                }
+            }
+            // Прозрачные поля не дают фильтрации захватить соседнюю ячейку.
+            for (int y = 0; y < CELL; y++) {
+                int alpha = (int) (90 * Math.max(0, Math.min(1, (14 - Math.abs(y - 31.5)) / 6)));
+                for (int x = 4; x < 60; x++) pixels.drawPixel(CELL * COLORS.length + x, y, premultiply(0xffa742, alpha));
+            }
+            atlas = new Texture(pixels);
+        } finally {
+            pixels.dispose();
+        }
+        atlas.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        for (int i = 0; i < tips.length; i++) tips[i] = new TextureRegion(atlas, i * CELL, 0, CELL, CELL);
+        trail = new TextureRegion(atlas, CELL * COLORS.length + 5, 0, 54, CELL);
+    }
+
+    private static int premultiply(int rgb, int a) {
+        return ((rgb >> 16) * a / 255 << 24) | (((rgb >> 8) & 255) * a / 255 << 16)
+                | ((rgb & 255) * a / 255 << 8) | a;
+    }
+
+    /** Поле трясётся вместе с кораблём, границы HUD остаются неподвижными. */
+    public void draw(SpriteBatch batch, Viewport viewport, List<Bullet> shots,
+                     int hudTop, int hudBottom, int shakeX, int shakeY) {
+        float scale = viewport.getScreenHeight() / viewport.getWorldHeight();
+        int bottom = Math.round(hudBottom * scale);
+        int top = viewport.getScreenHeight() - Math.round(hudTop * scale);
+        batch.flush();
+        Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);
+        try {
+            HdpiUtils.glScissor(viewport.getScreenX(), viewport.getScreenY() + bottom,
+                    viewport.getScreenWidth(), top - bottom);
+            drawShots(batch, shots, shakeX, hudTop + shakeY);
+            batch.flush();
+        } finally {
+            Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
+        }
+    }
+
+    private void drawShots(SpriteBatch batch, List<Bullet> shots, float offsetX, float offsetY) {
+        for (int i = 0; i < shots.size(); i++) {
+            Bullet shot = shots.get(i);
+            float x = offsetX + (float) shot.getX(), y = offsetY + (float) shot.getY();
+            float dx = (float) shot.velocityX(), dy = (float) shot.velocityY();
+            float length = (float) Math.sqrt(dx * dx + dy * dy);
+            float angle = (float) Math.toDegrees(Math.atan2(dy, dx));
+            batch.draw(trail, x - length, y - 1.5f, length, 1.5f, length, 3, 1, 1, angle);
+            int kind = shot.missile ? 3 : shot.piercing() ? 1 : shot.canBounce() ? 2 : 0;
+            batch.draw(tips[kind], x - 5, y - 5, 10, 10);
+        }
+    }
+
+    @Override public void dispose() { atlas.dispose(); }
+}

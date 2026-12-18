@@ -99,6 +99,8 @@ public class GamePanel
 
     void drawFrame() { frame.draw(renderer, simulation); }
 
+    int shakeX() { return frame.shakeX(); }
+    int shakeY() { return frame.shakeY(); }
     float damageFlash() { return frame.damageFlash(); }
 
     /** Создаёт игрока, списки объектов, экраны и заранее загружает звуки. */

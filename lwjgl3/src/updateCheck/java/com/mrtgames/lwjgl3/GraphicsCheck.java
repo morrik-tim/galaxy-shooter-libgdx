@@ -36,6 +36,7 @@ public final class GraphicsCheck extends ApplicationAdapter {
     @Override public void create() {
         Gdx.app.getPreferences("GalaxyShooterSettings").putBoolean("fullscreen", false)
                 .putBoolean("vsync", false).putInteger("music", 0).putInteger("effects", 0);
+        ProjectileCheck.run();
         game.create();
         restartRun();
         player.gainScore();

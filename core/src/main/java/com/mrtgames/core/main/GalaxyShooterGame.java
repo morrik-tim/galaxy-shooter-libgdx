@@ -15,6 +15,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.rendering.StarFlight;
+import com.mrtgames.core.rendering.sprites.ProjectileRenderer;
 import com.mrtgames.core.screens.settings.Controls;
 import com.mrtgames.core.screens.settings.GameSettings;
 
@@ -30,6 +31,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private OrthographicCamera backdropCamera;
     private SpriteBatch batch;
     private StarFlight starFlight;
+    private ProjectileRenderer projectiles;
     private Texture backdropTexture;
     private Texture whitePixel;
     private Texture frameTexture;
@@ -62,6 +64,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         backdropTexture = createBackdropTexture();
         backdropTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         starFlight = new StarFlight();
+        projectiles = new ProjectileRenderer();
         Pixmap pixel = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         pixel.drawPixel(0, 0, 0xffffffff);
         whitePixel = new Texture(pixel);
@@ -123,6 +126,10 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         activeViewport.apply();
         batch.setProjectionMatrix(activeViewport.getCamera().combined);
         batch.begin();
+        if (playing && !GamePanel.bullets.isEmpty()) {
+            projectiles.draw(batch, viewport, GamePanel.bullets, GamePanel.hudTop(), GamePanel.hudBottom(),
+                    legacyEngine.shakeX(), legacyEngine.shakeY());
+        }
         batch.draw(frameTexture, 0, 0, logicalWidth, logicalHeight, 0, 0, 1, 1);
         // Вспышка смешивается на GPU только в пределах арены, без прохода по миллионам пикселей Java2D.
         float flash = legacyEngine.damageFlash();
@@ -159,6 +166,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         if (frameTexture != null) frameTexture.dispose();
         if (backdropTexture != null) backdropTexture.dispose();
         if (starFlight != null) starFlight.dispose();
+        if (projectiles != null) projectiles.dispose();
         if (whitePixel != null) whitePixel.dispose();
         if (batch != null) batch.dispose();
     }

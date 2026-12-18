@@ -4,12 +4,6 @@ import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
-import com.mrtgames.core.ui.UiTheme;
-
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.image.BufferedImage;
 
 /** Снаряд игрока: летит по заданному углу и удаляется за границами игрового поля. */
 public class Bullet {
@@ -21,7 +15,6 @@ public class Bullet {
     private int bounces;
     private final Enemy[] pierced;
     private int hits;
-	private static final Color TRAIL = new Color(255, 167, 66, 90);
     private boolean consumed;
     public final boolean missile;
 
@@ -110,36 +103,11 @@ public class Bullet {
         return false;
     }
 
-    public void draw(Graphics2D g) {
-        int headX = (int) Math.round(x), headY = (int) Math.round(y);
-        if (missile) {
-            g.setColor(UiTheme.DANGER);
-            g.fillOval(headX-4,headY-4,8,8);
-        }
-        g.setColor(TRAIL);
-        g.drawLine((int) Math.round(x - dx), (int) Math.round(y - dy), headX, headY);
-        BufferedImage tip = pierced != null ? Tips.PIERCE : bounces > 0 ? Tips.BOUNCE : Tips.NORMAL;
-        g.drawImage(tip, headX - r, headY - r, 2 * r, 2 * r, null);
-    }
-
-    /** Одинаковые двухцветные головки рисуем один раз в повышенном разрешении. */
-    private static final class Tips {
-        static final BufferedImage NORMAL = create(UiTheme.GOLD);
-        static final BufferedImage PIERCE = create(Perk.PIERCE.color);
-        static final BufferedImage BOUNCE = create(Perk.BOUNCE.color);
-
-        static BufferedImage create(Color color) {
-            var image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB_PRE);
-            var brush = image.createGraphics();
-            brush.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            brush.setColor(color);
-            brush.fillOval(0, 0, 16, 16);
-            brush.setColor(UiTheme.TEXT);
-            brush.fillOval(4, 4, 8, 8);
-            brush.dispose();
-            return image;
-        }
-    }
+    /** Направление после наведения или отскока нужно для ориентации следа. */
+    public double velocityX() { return dx; }
+    public double velocityY() { return dy; }
+    public boolean piercing() { return pierced != null; }
+    public boolean canBounce() { return bounces > 0; }
 
     /** Сохраняет положение относительно границ при изменении пропорций окна. */
     public void resizeField(double ratio) {

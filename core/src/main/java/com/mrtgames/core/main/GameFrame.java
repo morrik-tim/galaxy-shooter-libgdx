@@ -23,6 +23,10 @@ final class GameFrame {
     private static final double DAMAGE_SCREEN_SHAKE_ANGULAR_SPEED = 2.0 * Math.PI / 45_000_000.0;
     private static final double DAMAGE_SCREEN_SHAKE_AMPLITUDE = 2.0;
     private float damageFlash;
+    private int shakeX, shakeY;
+
+    int shakeX() { return shakeX; }
+    int shakeY() { return shakeY; }
 
     BufferedImage image() { return image; }
 
@@ -59,6 +63,7 @@ final class GameFrame {
             renderer.renderHudBackdrop(this.g);
             this.g.clipRect(0, hudTop(), fieldWidth(), HEIGHT);
         }
+        shakeX = shakeY = 0;
         if (damageEffectActive) {
             this.beginDamageScreenEffect(damageEffectElapsed);
         } else {
@@ -96,8 +101,8 @@ final class GameFrame {
         double progress = elapsedNanos / (double) DAMAGE_SCREEN_EFFECT_DURATION_NANOS;
         double fade = Math.max(0.0, 1.0 - progress);
         double phase = elapsedNanos * DAMAGE_SCREEN_SHAKE_ANGULAR_SPEED;
-        int shakeX = (int) Math.round(Math.sin(phase) * DAMAGE_SCREEN_SHAKE_AMPLITUDE * fade);
-        int shakeY = (int) Math.round(Math.cos(phase * 1.25) * DAMAGE_SCREEN_SHAKE_AMPLITUDE * fade);
+        shakeX = (int) Math.round(Math.sin(phase) * DAMAGE_SCREEN_SHAKE_AMPLITUDE * fade);
+        shakeY = (int) Math.round(Math.cos(phase * 1.25) * DAMAGE_SCREEN_SHAKE_AMPLITUDE * fade);
         this.g.translate(shakeX, shakeY);
     }
 

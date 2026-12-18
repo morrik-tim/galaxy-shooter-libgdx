@@ -1,5 +1,6 @@
 package com.mrtgames.core.effects;
 
+import com.mrtgames.core.rendering.VisualQuality.Detail;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.simulation.CombatClock;
 
@@ -44,10 +45,12 @@ public final class PickupEffect {
         var fx = atlas.effects().at(x,y,1,0,1);
         if (t < .22) fx.dot(0,0,10,Color.WHITE,100*(1-t/.22)/255);
         fx.ring(6+24*ease,2.2-1.2*t,color,210*(1-t)/255);
-        fx.ring(4+12*ease,1.1,brightColor,105*(1-t)/255);
-        for (int i=0; i<PARTICLE_COUNT; i++) {
+        if (fx.detail()!=Detail.LOW) fx.ring(4+12*ease,1.1,brightColor,105*(1-t)/255);
+        int count=fx.detail().particles;
+        for (int n=0; n<count; n++) {
+            int i=n*PARTICLE_COUNT/count;
             double dx=PARTICLE_DIRECTIONS_X[i]*(7+29*ease), dy=PARTICLE_DIRECTIONS_Y[i]*(7+29*ease);
-            fx.dot(dx,dy,8,brightColor,72*(1-t)/255);
+            if (fx.detail()==Detail.HIGH) fx.dot(dx,dy,8,brightColor,72*(1-t)/255);
             fx.dot(dx,dy,4,color,220*(1-t)/255);
         }
         return true;

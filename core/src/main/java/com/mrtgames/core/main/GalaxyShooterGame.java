@@ -74,6 +74,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     @Override
     public void render() {
         if (Gdx.graphics.getWidth() <= 0 || Gdx.graphics.getHeight() <= 0) return;
+        GameSettings.sampleFrame(Gdx.graphics.getDeltaTime(), GamePanel.states == GamePanel.STATES.PLAY);
         updatePointer();
         renderFrame(null, Gdx.graphics.getDeltaTime());
     }
@@ -81,7 +82,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     /** Только стенд измерений передаёт счётчики и может зафиксировать состав сцены. */
     static final class FrameStats {
         long simulation, overlay, uiTime, upload, bytes, textureBytes;
-        int calls, resets, misses, fallbacks;
+        int calls, resets, misses, fallbacks, commands;
     }
 
     void renderFrame(FrameStats stats, float delta) {
@@ -92,8 +93,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
 
         ScreenUtils.clear(0.004f, 0.006f, 0.016f, 1f);
-        renderSpaceBackdrop();
-        ships.beginFrame();
+        renderSpaceBackdrop(stats == null ? delta : 1f/60);
+        ships.beginFrame(GameSettings.detail());
         if (stats != null) start = System.nanoTime();
         legacyEngine.prepareFrame();
         if (stats != null) stats.overlay = System.nanoTime() - start;
@@ -129,6 +130,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             stats.textureBytes = 4L * (ui.texturePixels() + backdropTexture.getWidth() * backdropTexture.getHeight()
                     + 1 + ships.texturePixels() + projectiles.texturePixels() + starFlight.texturePixels());
             stats.calls = batch.totalRenderCalls - calls;
+            stats.commands = ships.submitted();
             stats.resets = ships.resets();
             stats.misses = ships.insertions();
             stats.fallbacks = ships.fallbacks();
@@ -152,6 +154,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     /** Сохраняет накопленный рекорд перед приостановкой приложения. */
     @Override
     public void pause() {
+        GameSettings.sampleFrame(0,false);
         legacyEngine.flushProfile();
     }
 
@@ -191,7 +194,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     }
 
     /** Фон рисуется в физических пикселях экрана независимо от качества слоя Java2D. */
-    private void renderSpaceBackdrop() {
+    private void renderSpaceBackdrop(float delta) {
         int width = Gdx.graphics.getBackBufferWidth();
         int height = Gdx.graphics.getBackBufferHeight();
         if (width <= 0 || height <= 0) return;
@@ -200,7 +203,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         batch.begin();
         batch.setColor(.44f, .62f, .64f, 1f);
         batch.draw(backdropTexture, 0, 0, width, height);
-        starFlight.draw(batch, width, height, Gdx.graphics.getDeltaTime());
+        starFlight.draw(batch, width, height, delta, GameSettings.detail());
         batch.setColor(1, 1, 1, 1);
         batch.end();
     }

@@ -1,5 +1,6 @@
 package com.mrtgames.core.rendering.sprites;
 
+import com.mrtgames.core.rendering.VisualQuality.Detail;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.util.function.Consumer;
@@ -14,6 +15,8 @@ public final class CombatFx {
     private final ShipAtlas atlas;
     private double x,y,scale,degrees,c,s;
     private float alpha;
+
+    public Detail detail() { return atlas.detail(); }
 
     CombatFx(ShipAtlas atlas) { this.atlas = atlas; }
 

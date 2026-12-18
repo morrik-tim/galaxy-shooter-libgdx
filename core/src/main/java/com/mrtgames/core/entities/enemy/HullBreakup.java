@@ -59,7 +59,11 @@ final class HullBreakup extends Explosion {
         var wreck = HullDamage.sprite(image,4);
         double t=(double)age/duration, distance=(radius+34)*t*(2-t);
         double c=Math.cos(heading), s=Math.sin(heading);
-        for (var part : parts) {
+        // Равномерно выбираем видимые сектора, не меняя срок жизни и траектории обломков.
+        int stride=atlas.detail().fragmentStride;
+        int visible=(parts.length+stride-1)/stride;
+        for (int i=0; i<visible; i++) {
+            var part=parts[i*parts.length/visible];
             double angle=part.spin*t, pivot=.4*radius;
             double along=distance*part.speed+pivot*(1-Math.cos(angle)), across=-pivot*Math.sin(angle);
             double dx=part.x*along-part.y*across, dy=part.y*along+part.x*across;

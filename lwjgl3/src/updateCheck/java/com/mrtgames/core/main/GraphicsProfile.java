@@ -6,6 +6,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.screens.settings.GameSettings;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
@@ -32,6 +33,9 @@ public final class GraphicsProfile extends ApplicationAdapter {
     private final int[] queries = new int[N];
     private final List<String> rows = new ArrayList<>();
     private boolean timer;
+    private static final boolean SWEEP = Boolean.getBoolean("galaxy.qualitySweep");
+    private static final String[] QUALITY = {"HIGH","MEDIUM","LOW"};
+    private int preset, commands;
     private int scene, frame = -WARM, calls, resets, misses, fallbacks;
     private long previous, cpu, gcCount, gcMs, simulation, overlay, uiTime, upload, bytes, heap;
 
@@ -51,7 +55,7 @@ public final class GraphicsProfile extends ApplicationAdapter {
     }
 
     @Override public void create() {
-        Gdx.app.getPreferences("GalaxyShooterSettings").putBoolean("fullscreen",false)
+        Gdx.app.getPreferences("GalaxyShooterSettings").putString("graphicsQuality","HIGH").putBoolean("fullscreen",false)
                 .putBoolean("vsync",false).putInteger("music",0).putInteger("effects",0);
         game.create();
         Gdx.graphics.setVSync(false);
@@ -61,9 +65,14 @@ public final class GraphicsProfile extends ApplicationAdapter {
         System.out.println("GPU: " + glGetString(GL_RENDERER) + " / " + glGetString(GL_VERSION)
                 + " / PID " + ProcessHandle.current().pid() + " / " + Gdx.graphics.getBackBufferWidth()
                 + "x" + Gdx.graphics.getBackBufferHeight());
-        rows.add("scene,fps,low1_fps,mean_ms,p99_ms,max_ms,over16_67,over33_33,cpu_cores,gl_interval_ms,sim_ms,overlay_ms,upload_ms,frame_mib,textures_mib,draw_calls,heap_peak_mib,gc_count,gc_ms,atlas_resets,atlas_inserts,fallbacks,ui_ms");
+        rows.add("scene,fps,low1_fps,mean_ms,p99_ms,max_ms,over16_67,over33_33,cpu_cores,gl_interval_ms,sim_ms,overlay_ms,upload_ms,frame_mib,textures_mib,draw_calls,heap_peak_mib,gc_count,gc_ms,atlas_resets,atlas_inserts,fallbacks,ui_ms,quality,sprite_commands");
         System.out.println(rows.get(0));
         setup();
+    }
+
+    private void applyPreset() {
+        Gdx.app.getPreferences("GalaxyShooterSettings").putString("graphicsQuality", QUALITY[preset]);
+        GameSettings.load();
     }
 
     private void setup() {
@@ -110,16 +119,27 @@ public final class GraphicsProfile extends ApplicationAdapter {
         if (frame == N) {
             times[N-1] = System.nanoTime() - previous;
             report();
-            if (++scene == LOAD.length) {
-                try { java.nio.file.Files.write(Path.of("baseline.csv"), rows); }
+            // Повторяем ту же неподвижную сцену, не перезапуская забег.
+            if (SWEEP && scene > 0 && preset < QUALITY.length-1) {
+                preset++;
+                applyPreset();
+                frame = -WARM;
+            } else if (++scene == LOAD.length) {
+                try { java.nio.file.Files.write(Path.of(SWEEP ? "quality.csv" : "baseline.csv"), rows); }
                 catch (IOException e) { throw new UncheckedIOException(e); }
                 Gdx.app.exit();
                 return;
+            } else {
+                if (preset != 0) {
+                    preset = 0;
+                    applyPreset();
+                }
+                setup();
+                frame = -WARM;
             }
-            setup();
-            frame = -WARM;
         }
         if (frame == 0) {
+            commands = 0;
             gcCount = gc(false);
             gcMs = gc(true);
             cpu = os.getProcessCpuTime();
@@ -142,6 +162,7 @@ public final class GraphicsProfile extends ApplicationAdapter {
         if (frame >= 0) {
             if (timer) glEndQuery(GL_TIME_ELAPSED);
             calls += stats.calls;
+            commands += stats.commands;
             simulation += stats.simulation;
             overlay += stats.overlay;
             uiTime += stats.uiTime;
@@ -171,6 +192,7 @@ public final class GraphicsProfile extends ApplicationAdapter {
                 used/total, timer ? gpu/1e6/N : Double.NaN, simulation/1e6/N, overlay/1e6/N, upload/1e6/N,
                 bytes/1048576.0/N, stats.textureBytes/1048576.0, (double)calls/N, heap/1048576.0, collections, pause,
                 stats.resets-resets, stats.misses-misses, stats.fallbacks-fallbacks,uiTime/1e6/N);
+        row += "," + GameSettings.detail() + "," + commands/N;
         rows.add(row);
         System.out.println(row);
     }

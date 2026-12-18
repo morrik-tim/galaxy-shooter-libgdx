@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.mrtgames.core.effects.*;
+import com.mrtgames.core.rendering.VisualQuality.Detail;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.entities.player.PlayerArt;
@@ -38,8 +39,9 @@ final class CombatEffectsCheck {
         var ring = new Explosion(340,180,24,60);
         try {
             for (int i=0;i<9;i++) com.mrtgames.core.simulation.EffectClockStep.tick();
-            for (int pass=0;pass<2;pass++) {
-                atlas.beginFrame();
+            int previous = 0;
+            for (Detail detail : Detail.values()) {
+                atlas.beginFrame(detail);
                 for (int i=1;i<=16;i++) {
                     var p = new PowerUp(i, 50*i,60);
                     if (i%2==0) p.hitByBullet();
@@ -64,23 +66,29 @@ final class CombatEffectsCheck {
                 atlas.draw(batch,0,0);
                 batch.end();
                 if (batch.renderCalls!=1 || atlas.fallbacks()!=0) throw new AssertionError("Пакет эффектов");
+                if (atlas.submitted()<=previous) throw new AssertionError("Detail count: "+detail);
+                previous=atlas.submitted();
+                checkPixels(detail);
             }
-            int w=Gdx.graphics.getBackBufferWidth(), h=Gdx.graphics.getBackBufferHeight();
-            var pixels=Pixmap.createFromFrameBuffer(0,0,w,h);
-            try {
-                PixmapIO.writePNG(Gdx.files.local("effects.png"),pixels,6,true);
-                for (int i=1;i<=16;i++) if (pixel(pixels,50*i,60)==0) throw new AssertionError("Пустой бонус");
-                if (pixel(pixels,850,360)!=0xff0000 || pixel(pixels,850,400)!=0x00ff00)
-                    throw new AssertionError("Ориентация обломков");
-                if (pixel(pixels,15,160)==0 || pixel(pixels,364,180)==0)
-                    throw new AssertionError("Карточка у края или взрыв");
-
-            } finally { pixels.dispose(); }
         } finally {
             g.dispose();
             batch.dispose();
             atlas.dispose();
         }
+    }
+
+    private static void checkPixels(Detail detail) {
+        int w=Gdx.graphics.getBackBufferWidth(), h=Gdx.graphics.getBackBufferHeight();
+        var pixels=Pixmap.createFromFrameBuffer(0,0,w,h);
+        try {
+            PixmapIO.writePNG(Gdx.files.local(detail==Detail.HIGH ? "effects.png" : "effects-"+detail+".png"),pixels,6,true);
+            for (int i=1;i<=16;i++) if (pixel(pixels,50*i,60)==0) throw new AssertionError("Пустой бонус");
+            if (pixel(pixels,850,360)!=0xff0000 || pixel(pixels,850,400)!=0x00ff00)
+                throw new AssertionError("Ориентация обломков");
+            if (pixel(pixels,15,160)==0 || pixel(pixels,364,180)==0)
+                throw new AssertionError("Карточка у края или взрыв");
+
+        } finally { pixels.dispose(); }
     }
 
     private static int pixel(Pixmap p,int x,int y) {

@@ -1,5 +1,6 @@
 package com.mrtgames.core.effects;
 
+import com.mrtgames.core.rendering.VisualQuality.Detail;
 import com.mrtgames.core.rendering.sprites.CombatFx;
 import com.mrtgames.core.simulation.CombatClock;
 import java.awt.*;
@@ -90,19 +91,19 @@ public final class HullDamage {
     public static void plume(CombatFx fx, int stage, long seed) {
         if (stage < 3) return;
         double time=CombatClock.nanos()/1e9+(seed & 255)*.013;
-        for (int i=0; i<4; i++) {
-            double t=(time*1.65+i*.25)%1;
+        for (int i=0; i<fx.detail().smoke; i++) {
+            double t=(time*1.65+i/(double)fx.detail().smoke)%1;
             fx.dot(-12+6*Math.sin(7*t+time*3)-13*t,9+62*t,8+16*t,SMOKE[150],.59*(1-t));
         }
-        for (int i=0; i<3; i++) {
-            double t=(time*3+i/3.0)%1;
+        for (int i=0; i<fx.detail().sparks; i++) {
+            double t=(time*3+i/(double)fx.detail().sparks)%1;
             fx.line(-12+(i-1)*27*t,9+40*t,5,3,90,LIGHT,1);
         }
         if (stage == 4) {
             for (int i=0; i<2; i++) {
                 double phase=time+i*.19, length=29+7*Math.sin(phase*29)+4*Math.sin(phase*47);
                 double x=-12+25*i+3*Math.sin(phase*17), y=9+2*i;
-                fx.dot(x,y+9,32,GLOW,.42);
+                if (fx.detail()==Detail.HIGH) fx.dot(x,y+9,32,GLOW,.42);
                 fx.fire(x,y-4,19,length,HOT,1);
                 fx.fire(x,y-2,9,length*.55,LIGHT,1);
             }

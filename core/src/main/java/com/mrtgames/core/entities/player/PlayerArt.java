@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities.player;
 
+import com.mrtgames.core.rendering.VisualQuality.Detail;
 import com.mrtgames.core.rendering.sprites.CombatFx;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.entities.player.progression.Evolution;
@@ -217,7 +218,7 @@ public final class PlayerArt {
     }
 
     private static void puff(CombatFx fx,double x,double y,int size,int alpha) {
-        fx.dot(x,y,size+2,BLUE,Math.max(45,alpha/2)/255.0);
+        if (fx.detail()!=Detail.LOW) fx.dot(x,y,size+2,BLUE,Math.max(45,alpha/2)/255.0);
         fx.dot(x,y,size,WHITE,alpha/255.0);
     }
 

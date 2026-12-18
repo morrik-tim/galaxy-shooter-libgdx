@@ -1,5 +1,6 @@
 package com.mrtgames.core.rendering.sprites;
 
+import com.mrtgames.core.rendering.VisualQuality.Detail;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
@@ -54,7 +55,14 @@ public final class ShipAtlas implements Disposable {
         regions.put(mask,insert(mask));
     }
 
-    public void beginFrame() {
+    private Detail detail = Detail.HIGH;
+    public Detail detail() { return detail; }
+    public int submitted() { return count; }
+
+    public void beginFrame() { beginFrame(Detail.HIGH); }
+
+    public void beginFrame(Detail detail) {
+        this.detail = detail;
         count = 0;
         // Не перезаписываем области, пока на них ссылаются команды текущего кадра.
         repacking = full;

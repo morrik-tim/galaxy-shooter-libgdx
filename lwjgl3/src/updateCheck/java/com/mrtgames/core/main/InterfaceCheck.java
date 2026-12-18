@@ -44,12 +44,50 @@ public final class InterfaceCheck {
         } finally { pixels.dispose(); }
     }
 
+    private static void expectDetail(String value) {
+        if (!GameSettings.detail().name().equals(value)) throw new AssertionError("Expected "+value);
+    }
+
     public void run() {
         var before=getSavedProgress();
         states=STATES.MENUDEF;
         capture("main");
         GameSettings.open=true;
+        var prefs=Gdx.app.getPreferences("GalaxyShooterSettings");
+        prefs.putString("graphicsQuality","UNKNOWN");
+        GameSettings.load();
+        if (!GameSettings.detail().name().equals("HIGH")) throw new AssertionError("Default quality");
         capture("settings");
+        for (String expected : new String[]{"AUTO","LOW","MEDIUM","HIGH"}) {
+            mouseX=200;
+            mouseY=366;
+            leftMouse=true;
+            GameSettings.update();
+            leftMouse=false;
+            GameSettings.load();
+            if (!prefs.getString("graphicsQuality").equals(expected)) throw new AssertionError(expected);
+            if (expected.equals("AUTO")) {
+                for (int i=0;i<100;i++) GameSettings.sampleFrame(1f/30,true);
+                if (!GameSettings.detail().name().equals("MEDIUM")) throw new AssertionError("Automatic quality");
+                capture("auto");
+                for (int i=0;i<80;i++) GameSettings.sampleFrame(1f/30,true);
+                expectDetail("LOW");
+                for (int i=0;i<800;i++) GameSettings.sampleFrame(1f/60,false);
+                expectDetail("LOW");
+                for (int i=0;i<540;i++) GameSettings.sampleFrame(1f/60,true);
+                expectDetail("LOW");
+                for (int i=0;i<120;i++) GameSettings.sampleFrame(1f/60,true);
+                expectDetail("MEDIUM");
+                for (int i=0;i<600;i++) GameSettings.sampleFrame(1f/60,true);
+                expectDetail("HIGH");
+                GameSettings.sampleFrame(.7f,true);
+                for (int i=0;i<45;i++) GameSettings.sampleFrame(1f/30,true);
+                expectDetail("HIGH");
+            } else {
+                for (int i=0;i<200;i++) GameSettings.sampleFrame(1f/30,true);
+                expectDetail(expected);
+            }
+        }
         Controls.open=true;
         capture("controls");
         Controls.open=GameSettings.open=false;

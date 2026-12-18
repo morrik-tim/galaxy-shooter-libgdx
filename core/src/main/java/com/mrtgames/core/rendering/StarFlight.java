@@ -1,5 +1,6 @@
 package com.mrtgames.core.rendering;
 
+import com.mrtgames.core.rendering.VisualQuality.Detail;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -13,6 +14,7 @@ public final class StarFlight implements Disposable {
     private final Star[] stars = new Star[STAR_COUNT];
     private final Texture light;
     private double seconds;
+    private float visible = -1;
     // Четыре вершины на звезду. Повторно используем буфер и уже рассчитанное направление полёта.
     private final float[] vertices = new float[stars.length * 20];
 
@@ -47,12 +49,18 @@ public final class StarFlight implements Disposable {
         glow.dispose();
     }
 
-    public void draw(SpriteBatch batch, int width, int height, float delta) {
+    public void draw(SpriteBatch batch, int width, int height, float delta, Detail detail) {
         seconds += Math.min(delta, .05f);
         float radius = (float) Math.hypot(width, height) * .5f;
         float scale = Math.max(.75f, Math.min(width, height) / 1080f);
         int offset = 0;
-        for (Star star : stars) {
+        // Общие звёзды сохраняют положение. Остальные плавно появляются или исчезают.
+        int target = STAR_COUNT * detail.starsPercent / 100;
+        float step = STAR_COUNT * Math.min(delta, .05f) * 2;
+        visible = visible < 0 ? target : visible + Math.max(-step, Math.min(step, target-visible));
+        int count = Math.min(STAR_COUNT, Math.round(visible));
+        for (int i=0; i<count; i++) {
+            Star star = stars[i];
             double age = star.phase + seconds * star.rate;
             float t = (float) (age - Math.floor(age));
             float distance = radius * (star.start + (1.07f - star.start) * t * t);

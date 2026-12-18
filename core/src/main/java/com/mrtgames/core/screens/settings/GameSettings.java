@@ -1,6 +1,7 @@
 package com.mrtgames.core.screens.settings;
 
 import com.mrtgames.core.ui.UiCanvas;
+import com.mrtgames.core.rendering.VisualQuality;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
 import com.mrtgames.core.main.GamePanel;
@@ -13,6 +14,10 @@ public final class GameSettings {
     public static boolean open;
     static boolean ignoreEscapeRelease;
     private static Preferences prefs;
+    private static final VisualQuality quality = new VisualQuality();
+
+    public static VisualQuality.Detail detail() { return quality.detail(); }
+    public static void sampleFrame(float delta, boolean playing) { quality.sample(delta, playing); }
     private static int music, effects;
     private static boolean vsync;
     private GameSettings() {}
@@ -25,6 +30,7 @@ public final class GameSettings {
 
     public static void load() {
         prefs = Gdx.app.getPreferences("GalaxyShooterSettings");
+        quality.select(prefs.getString("graphicsQuality", "HIGH"));
         music = clamp(prefs.getInteger("music", 100));
         effects = clamp(prefs.getInteger("effects", 100));
         vsync = prefs.getBoolean("vsync", true);
@@ -52,12 +58,13 @@ public final class GameSettings {
                         Math.min(768, mode.height * 4 / 5));
     }
 
-    private static final MenuButton DISPLAY = new MenuButton(200, 298, 270, 38);
-    private static final MenuButton SYNC = new MenuButton(200, 357, 270, 38);
-    private static final MenuButton BINDINGS = new MenuButton(200, 431, 270, 38);
-    private static final MenuButton BACK = new MenuButton(200, 508, 180, 38);
-    private static final VolumeControl MUSIC = new VolumeControl(164);
-    private static final VolumeControl EFFECTS = new VolumeControl(222);
+    private static final MenuButton DISPLAY = new MenuButton(200, 260, 270, 38);
+    private static final MenuButton SYNC = new MenuButton(200, 313, 270, 38);
+    private static final MenuButton QUALITY = new MenuButton(200, 366, 270, 38);
+    private static final MenuButton BINDINGS = new MenuButton(200, 434, 270, 38);
+    private static final MenuButton BACK = new MenuButton(200, 510, 180, 38);
+    private static final VolumeControl MUSIC = new VolumeControl(147);
+    private static final VolumeControl EFFECTS = new VolumeControl(200);
 
     private record VolumeControl(MenuButton minus, MenuButton plus) {
         VolumeControl(int y) {
@@ -100,6 +107,10 @@ public final class GameSettings {
             Gdx.graphics.setVSync(vsync);
             prefs.putBoolean("vsync", vsync).flush();
         }
+        if (QUALITY.clicked()) {
+            quality.next();
+            prefs.putString("graphicsQuality", quality.mode().name()).flush();
+        }
         if (BINDINGS.clicked()) Controls.open = true;
         if (BACK.clicked()) open = false;
     }
@@ -111,6 +122,8 @@ public final class GameSettings {
         EFFECTS.draw(g, "EFFECTS", effects);
         DISPLAY.draw(g, Gdx.graphics.isFullscreen() ? "DISPLAY: FULLSCREEN" : "DISPLAY: WINDOWED");
         SYNC.draw(g, vsync ? "V-SYNC: ON" : "V-SYNC: OFF");
+        String active = quality.mode() == VisualQuality.Mode.AUTO ? "AUTO / " + quality.detail() : quality.mode().name();
+        QUALITY.draw(g, "GRAPHICS: " + active);
         BINDINGS.draw(g, "CONTROLS");
         BACK.draw(g, "BACK");
     }

@@ -1,0 +1,164 @@
+package com.mrtgames.core.simulation.combat;
+
+import com.mrtgames.core.audio.Audio;
+import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.entities.PowerUp;
+import com.mrtgames.core.entities.enemy.BossEncounter;
+import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.entities.player.Player;
+import com.mrtgames.core.entities.player.progression.Perk;
+import com.mrtgames.core.entities.player.progression.ShipProgress;
+import com.mrtgames.core.spawning.ShipSpec;
+import com.mrtgames.core.spawning.rivals.RivalFleet;
+
+import java.util.ArrayList;
+import java.util.Random;
+import java.util.Set;
+
+import static com.mrtgames.core.main.GamePanel.*;
+import static com.mrtgames.core.entities.enemy.BossEncounter.Part.MISS;
+
+/** Эталон — полный перебор в порядке списка, включая края поля и границы бортовых модулей. */
+public final class CollisionCheck {
+    private static void check(boolean ok, String reason) {
+        if (!ok) throw new AssertionError(reason);
+    }
+
+    private static void compare(EnemyGrid grid, double x, double y) {
+        int link = grid.first(x,y);
+        int prev = -1;
+        for (int i=0; i<enemies.size(); i++) {
+            boolean candidate = link >= 0 && grid.target(link)==i;
+            if (candidate) {
+                check(i > prev, "Порядок целей");
+                prev = i;
+                link = grid.next(link);
+            }
+            if (enemies.get(i).contact(x,y,Bullet.RADIUS) != MISS)
+                check(candidate, "Пропущено попадание при " + x + ", " + y);
+        }
+        check(link == -1, "Лишняя или повторная цель");
+    }
+
+    private static void grid() {
+        var grid = new EnemyGrid();
+        var rng = new Random(87);
+        for (int width : new int[]{400,1273,2240,401}) {
+            enemies.clear();
+            for (int i=0;i<180;i++) {
+                var spec = new ShipSpec(ShipSpec.Role.values()[i%12],1+i%3,ShipSpec.Rarity.COMMON,
+                        Set.of(),i<4 ? ShipSpec.Boss.values()[i] : ShipSpec.Boss.NONE,0,rng.nextLong());
+                var e = new Enemy(spec,100);
+                for (int tick=0,n=i<4?85:rng.nextInt(110);tick<n;tick++) e.update();
+                e.resizeField(width/(double)fieldWidth());
+                if (i%23==0) e.hit(10000000);
+                enemies.add(e);
+            }
+            grid.build(enemies,width);
+            for (int x=0;x<=width+48;x+=48) for (int y=0;y<=HEIGHT+48;y+=48) {
+                compare(grid,x,y);
+                compare(grid,Math.nextDown((double)x),Math.nextDown((double)y));
+            }
+            for (var e:enemies) {
+                double d=e.getR()+Bullet.RADIUS;
+                compare(grid,e.getX(),e.getY());
+                compare(grid,e.getX()+d,e.getY());
+                compare(grid,e.getX()-d,e.getY());
+                compare(grid,e.getX()+.7*e.getR(),e.getY());
+                compare(grid,e.getX()-.7*e.getR(),e.getY());
+            }
+            for (int j=0;j<1000;j++) compare(grid,rng.nextDouble()*width,rng.nextDouble()*HEIGHT);
+        }
+        enemies.clear();
+        grid.build(enemies,400);
+        check(grid.first(0,0)==-1,"Индекс после очистки");
+    }
+
+    private static void penetration() {
+        var ship = new ShipProgress();
+        for (int level=0;level<=Perk.LIMIT;level++) {
+            if (level>0) ship.upgrade(Perk.PIERCE);
+            var shot = new Bullet(0,0,0,ship);
+            var targets = new ArrayList<Enemy>();
+            for (int i=0;i<=level;i++) {
+                for (var previous : targets) check(!shot.registerHit(previous),"Повторное попадание");
+                var target = new Enemy(ShipSpec.drone(i),1);
+                targets.add(target);
+                check(shot.registerHit(target) && shot.isConsumed()==(i==level),"Лимит пробития");
+            }
+        }
+        ship.upgrade(Perk.BOUNCE);
+        var missile = new Bullet(0,0,0,ship,true);
+        check(!missile.piercing() && !missile.canBounce(),"Свойства ракеты");
+        var shot = new Bullet(225,1,1,ship);
+        check(!shot.update() && shot.velocityX()>0 && shot.velocityY()>0 && !shot.canBounce(),"Отскок в углу");
+    }
+
+    private static Enemy at(double x, double y) {
+        return new Enemy(ShipSpec.drone(1),1) {
+            @Override public double getX() { return x; }
+            @Override public double getY() { return y; }
+        };
+    }
+
+    private static void guidance() {
+        enemies.clear();
+        var dead = at(100,99);
+        dead.hit(100000);
+        enemies.add(dead);
+        enemies.add(at(100,70));
+        enemies.add(at(100,120));
+        enemies.add(at(100,80));
+        var missile = new Bullet(0,100,100,player.progress(),true);
+        missile.update();
+        check(Math.abs(missile.velocityY()-5*Math.sin(.18))<1e-12,"Живая ближайшая цель и приоритет при равенстве");
+        enemies.clear();
+        double vx=missile.velocityX(), vy=missile.velocityY();
+        missile.update();
+        check(vx==missile.velocityX() && vy==missile.velocityY(),"Полёт без цели");
+    }
+
+    private static void order() {
+        enemies.clear();
+        var hits = new ArrayList<Integer>();
+        for (int i=0;i<32;i++) {
+            int index=i;
+            enemies.add(new Enemy(ShipSpec.drone(52),1) {
+                @Override public void hitByShot(int damage, BossEncounter.Part part) {
+                    hits.add(index);
+                    check(damage == (hits.size()==1 ? 400 : 100),"Урон ракет и пуль");
+                }
+            });
+        }
+        int x=(int)enemies.get(0).getX();
+        var combat=new CombatResolver();
+        var ship=player.progress();
+        ship.upgrade(Perk.PIERCE);
+        bullets.add(new Bullet(0,x,-2,ship,true));
+        bullets.add(new Bullet(0,x,-2,ship));
+        for (int i=0;i<30;i++) bullets.add(new Bullet(0,200,300,ship));
+        combat.resolve(RivalFleet.EMPTY,1,42);
+        check(hits.equals(java.util.List.of(0,0,1)) && bullets.size()==30,"Порядок попаданий при перекрытии");
+        bullets.clear();
+        var token = new PowerUp(1,80,200);
+        powerUps.add(token);
+        for (int i=0;i<32;i++) bullets.add(new Bullet(0,80,200,player.progress()));
+        combat.resolve(RivalFleet.EMPTY,1,42);
+        check(token.isDestroyed() && bullets.size()==29 && pickupEffects.size()==1,"Три пули уничтожают бонус");
+    }
+
+    public static void main(String[] args) {
+        player = new Player() { @Override public boolean isVulnerable() { return false; } };
+        enemies=new ArrayList<>();
+        bullets=new ArrayList<>();
+        powerUps=new ArrayList<>();
+        pickupEffects=new ArrayList<>();
+        a_hit = new Audio("",0);
+        a_hit.setLevel(0);
+        grid();
+        penetration();
+        guidance();
+        order();
+        System.out.println("Collision checks passed");
+    }
+}

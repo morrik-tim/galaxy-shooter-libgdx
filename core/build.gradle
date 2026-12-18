@@ -24,3 +24,18 @@ tasks.register('checkSaves', JavaExec) {
     mainClass = 'com.mrtgames.core.save.ProgressSaveCheck'
 }
 tasks.named('check') { dependsOn 'checkSaves' }
+
+tasks.register('profileSimulation', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.saveCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.main.SimulationProfile'
+    workingDir layout.buildDirectory.dir('simulation-profile').get().asFile
+    doFirst { workingDir.mkdirs() }
+}
+
+tasks.register('checkCollisions', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.saveCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.simulation.combat.CollisionCheck'
+}
+tasks.named('check') { dependsOn 'checkCollisions' }

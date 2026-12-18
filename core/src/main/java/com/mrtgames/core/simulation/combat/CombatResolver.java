@@ -18,6 +18,7 @@ import java.util.function.Predicate;
 public final class CombatResolver {
     private static final Predicate<Bullet> CONSUMED_BULLET = Bullet::isConsumed;
     private static final Predicate<Enemy> DEAD_ENEMY = Enemy::isDead;
+    private final EnemyGrid grid = new EnemyGrid();
     private final ArrayList<Enemy> defeatedEnemies = new ArrayList<>();
 
     public RivalFleet resolve(RivalFleet fleet, int waveNumber, long runSeed) {
@@ -26,20 +27,26 @@ public final class CombatResolver {
         return resolveImpact(fleet, waveNumber);
     }
 
-    private static void resolveShots() {
+    private void resolveShots() {
+        var enemies = GamePanel.enemies;
+        int count = enemies.size();
+        // Малый залп не окупает построение индекса. Точная форма цели по-прежнему задаётся contact().
+        boolean indexed = count >= 16 && GamePanel.bullets.size() >= 32;
+        if (indexed) grid.build(enemies, GamePanel.fieldWidth());
         // Проверяем попадание каждого снаряда во врагов; квадрат расстояния избавляет от корня.
         shots: for (int i = 0; i < GamePanel.bullets.size(); ++i) {
             Bullet b = GamePanel.bullets.get(i);
             double bx = b.getX();
             double by = b.getY();
             double br = b.getR();
-            for (int j = 0; j < GamePanel.enemies.size(); ++j) {
-                Enemy e = GamePanel.enemies.get(j);
-                var part = e.contact(bx, by, br);
-                if (part == BossEncounter.Part.MISS || !b.registerHit(e)) continue;
-                e.hitByShot(GamePanel.player.damagePercent() * (b.missile ? 4 : 1), part);
-                GamePanel.a_hit.sound();
-                if (b.isConsumed()) continue shots;
+            if (indexed) {
+                for (int link = grid.first(bx, by); link != -1; link = grid.next(link)) {
+                    if (hit(b, enemies.get(grid.target(link)))) continue shots;
+                }
+            } else {
+                for (int j = 0; j < count; j++) {
+                    if (hit(b, enemies.get(j))) continue shots;
+                }
             }
             for (int powerUpIndex = 0; powerUpIndex < GamePanel.powerUps.size(); powerUpIndex++) {
                 PowerUp powerUp = GamePanel.powerUps.get(powerUpIndex);
@@ -61,12 +68,22 @@ public final class CombatResolver {
         GamePanel.bullets.removeIf(CONSUMED_BULLET);
     }
 
+    /** Возвращает true только если после попадания снаряд больше не летит. */
+    private static boolean hit(Bullet shot, Enemy enemy) {
+        var part = enemy.contact(shot.getX(), shot.getY(), shot.getR());
+        if (part == BossEncounter.Part.MISS || !shot.registerHit(enemy)) return false;
+        enemy.hitByShot(GamePanel.player.damagePercent() * (shot.missile ? 4 : 1), part);
+        GamePanel.a_hit.sound();
+        return shot.isConsumed();
+    }
+
     private RivalFleet resolveDefeats(RivalFleet fleet, int waveNumber, long runSeed) {
         // Удаляем погибших врагов и запускаем их эффекты после столкновений со снарядами.
         for (int i = 0; i < GamePanel.enemies.size(); ++i) {
             Enemy enemy = GamePanel.enemies.get(i);
             if (enemy.isDead()) defeatedEnemies.add(enemy);
         }
+        if (defeatedEnemies.isEmpty()) return fleet;
         GamePanel.enemies.removeIf(DEAD_ENEMY);
         for (int i = 0; i < defeatedEnemies.size(); ++i) {
             Enemy e = defeatedEnemies.get(i);

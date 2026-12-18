@@ -14,6 +14,9 @@ import java.util.Random;
 public final class CreateNewEnemies {
     private CreateNewEnemies() {}
 
+    private static final Role[] ROLES = Role.values();
+    private static final Rarity[] RARITIES = Rarity.values();
+
     public enum Group { PATROL, SWARM, ELITE, MINIBOSS, DREADNOUGHT, FLAGSHIP }
 
     public static Group group(int wave) {
@@ -45,7 +48,7 @@ public final class CreateNewEnemies {
             if (level >= 2) mods.add(Mod.RESIST);
             if (level >= 3) mods.add(Mod.AURA);
             if (level >= 4) mods.add(Mod.SHIELD);
-            ships.add(new ShipSpec(Role.values()[rival.type()-1], rival.rank(), Rarity.values()[level],
+            ships.add(new ShipSpec(ROLES[rival.type()-1], rival.rank(), RARITIES[level],
                     mods, level == 4 ? Boss.MINI : Boss.NONE, level, rival.shipSeed()));
         }
         Boss boss = switch (group) {
@@ -68,7 +71,7 @@ public final class CreateNewEnemies {
 
         var pool = new ArrayList<Role>();
         Role debut = null;
-        for (Role role : Role.values()) {
+        for (Role role : ROLES) {
             if (wave >= role.unlock) pool.add(role);
             if (wave == role.unlock) debut = role;
         }
@@ -92,7 +95,7 @@ public final class CreateNewEnemies {
             if (i == initial && group == Group.ELITE) rarity = 3;
             else while (rarity < Math.min(budget, 4) && rng.nextDouble() < 0.28 + 0.28 * wave / (wave + 30.0)) rarity++;
             budget = Math.max(0, budget - rarity);
-            ships.add(roll(rng, role, rank, Rarity.values()[rarity], Boss.NONE));
+            ships.add(roll(rng, role, rank, RARITIES[rarity], Boss.NONE));
         }
         // Генерируем сопровождение последним, чтобы ширина не меняла уже выбранных боссов и пилотов.
         int extra = escortCount(wave, count, boss);
@@ -112,6 +115,8 @@ public final class CreateNewEnemies {
     }
 
     private static ShipSpec roll(Random rng, Role role, int rank, Rarity rarity, Boss boss) {
+        // Обычному кораблю не требуется список модификаторов. Число вызовов генератора не меняется.
+        if (rarity == Rarity.COMMON) return new ShipSpec(role,rank,rarity,java.util.Set.of(),boss,0,rng.nextLong());
         var options = new ArrayList<>(EnumSet.allOf(Mod.class));
         if (role == Role.SPLITTER || role == Role.CARRIER || boss != Boss.NONE) options.remove(Mod.SPLIT);
         if (role == Role.INTERCEPTOR || role == Role.BERSERKER) options.remove(Mod.HASTE);

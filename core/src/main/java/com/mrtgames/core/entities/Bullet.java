@@ -7,13 +7,15 @@ import com.mrtgames.core.main.GamePanel;
 
 /** Снаряд игрока: летит по заданному углу и удаляется за границами игрового поля. */
 public class Bullet {
+    public static final int RADIUS = 2;
     private double x;
     private double y;
-    private final int r;
     private double dx;
     private double dy;
     private int bounces;
-    private final Enemy[] pierced;
+    private final int penetration;
+    private Enemy firstHit;
+    private Enemy[] otherHits;
     private int hits;
     private boolean consumed;
     public final boolean missile;
@@ -22,26 +24,33 @@ public class Bullet {
     public Bullet(double angle, int x, int y, ShipProgress ship) {
         this(angle,x,y,ship,false);
     }
-    public Bullet(double angle,int x,int y,ShipProgress ship,boolean missile) {
+
+    public Bullet(double angle, int x, int y, ShipProgress ship, boolean missile) {
         this.missile = missile;
         bounces = missile ? 0 : ship.effectivePerk(Perk.BOUNCE);
-        int extra = missile ? 0 : ship.effectivePerk(Perk.PIERCE);
-        pierced = extra == 0 ? null : new Enemy[extra];
+        penetration = missile ? 0 : ship.effectivePerk(Perk.PIERCE);
         this.x = x;
         this.y = y;
-        this.r = 2;
-	    double rad = Math.toRadians(angle);
-	    double speed = 7.0;
+        double rad = Math.toRadians(angle);
+        double speed = 7.0;
         this.dx = Math.cos(rad) * speed;
         this.dy = Math.sin(rad) * speed;
     }
 
     /** Одна цель получает урон только раз, даже при возврате через тот же корабль. */
     public boolean registerHit(Enemy enemy) {
-        if (consumed) return false;
-        for (int i = 0; i < hits; i++) if (pierced[i] == enemy) return false;
-        if (pierced == null || hits == pierced.length) consume();
-        else pierced[hits++] = enemy;
+        if (consumed || enemy == firstHit) return false;
+        for (int i = 1; i < hits; i++) if (otherHits[i-1] == enemy) return false;
+        if (hits == penetration) consume();
+        else {
+            // До второго пробития массив не нужен. Рикошет не даёт повторно поразить ту же цель.
+            if (hits == 0) firstHit = enemy;
+            else {
+                if (otherHits == null) otherHits = new Enemy[penetration - 1];
+                otherHits[hits-1] = enemy;
+            }
+            hits++;
+        }
         return true;
     }
 
@@ -54,7 +63,7 @@ public class Bullet {
     }
 
     public double getR() {
-        return this.r;
+        return RADIUS;
     }
 
     /** Помечает снаряд, попавший во врага, для удаления после прохода по списку. */
@@ -89,7 +98,7 @@ public class Bullet {
         boolean wallX = x < 0 || x > GamePanel.fieldWidth();
         boolean wallY = y < 0 || y > GamePanel.HEIGHT;
         if (!wallX && !wallY) return false;
-        if (bounces == 0) return x < -r || x > GamePanel.fieldWidth() + r || y < -r || y > GamePanel.HEIGHT + r;
+        if (bounces == 0) return x < -RADIUS || x > GamePanel.fieldWidth() + RADIUS || y < -RADIUS || y > GamePanel.HEIGHT + RADIUS;
         // В углу отражаем обе координаты, сохраняя остаток шага и списывая один отскок.
         bounces--;
         if (wallX) {
@@ -106,7 +115,7 @@ public class Bullet {
     /** Направление после наведения или отскока нужно для ориентации следа. */
     public double velocityX() { return dx; }
     public double velocityY() { return dy; }
-    public boolean piercing() { return pierced != null; }
+    public boolean piercing() { return penetration > 0; }
     public boolean canBounce() { return bounces > 0; }
 
     /** Сохраняет положение относительно границ при изменении пропорций окна. */

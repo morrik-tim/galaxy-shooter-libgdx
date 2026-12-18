@@ -43,7 +43,7 @@ public record RivalFleet(List<Entry> entries) {
     public static RivalFleet legacy(Rival rival) {
         return rival == null ? EMPTY : new RivalFleet(List.of(new Entry(rival, List.of())));
     }
-    public List<Entry> active() { return entries.stream().filter(e -> !e.dead()).toList(); }
+    public List<Entry> active() { return entries.isEmpty() ? List.of() : entries.stream().filter(e -> !e.dead()).toList(); }
     public Entry find(long seed) {
         for (var entry : entries) if (entry.rival().shipSeed() == seed) return entry;
         return null;

@@ -6,6 +6,10 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.entities.PowerUp;
+import com.mrtgames.core.effects.PickupEffect;
+import com.mrtgames.core.effects.Text;
+import com.mrtgames.core.simulation.EffectClockStep;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.spawning.ShipSpec;
 import com.sun.management.OperatingSystemMXBean;
@@ -19,7 +23,7 @@ import static com.mrtgames.core.main.GamePanel.*;
 
 /** Замеры в отдельной JVM. Во время выборки не пишем на диск и не ждём результатов GPU. */
 public final class GraphicsProfile extends ApplicationAdapter {
-    private static final int[][] LOAD = {{0,0},{10,50},{50,300},{150,1000},{500,3000},{1000,10000}};
+    private static final int[][] LOAD = {{0,0},{10,50},{50,300},{150,1000},{500,3000},{1000,10000},{150,1000}};
     private static final int N = 400, WARM = 90;
     private final GalaxyShooterGame game = new GalaxyShooterGame();
     private final GalaxyShooterGame.FrameStats stats = new GalaxyShooterGame.FrameStats();
@@ -77,6 +81,21 @@ public final class GraphicsProfile extends ApplicationAdapter {
         }
         for (int i = 0; i < LOAD[scene][1]; i++)
             bullets.add(new Bullet(random.nextInt(360), random.nextInt(fieldWidth()), random.nextInt(HEIGHT), player.progress()));
+        if (scene == LOAD.length-1) {
+            for (int i=0; i<32; i++) {
+                var enemy=enemies.get(i);
+                var wreck=enemy.breakup();
+                for (int tick=0; tick<i%16; tick++) wreck.update();
+                explosions.add(wreck);
+                var token=new PowerUp(i%16+1,random.nextInt(fieldWidth()),random.nextInt(HEIGHT));
+                powerUps.add(token);
+                pickupEffects.add(new PickupEffect(enemy.getX(),enemy.getY(),token.getColor()));
+                if (i<8) texts.add(new Text(token.getX(),token.getY(),1700,"+50 AMMO",token.getColor()));
+                EffectClockStep.tick();
+            }
+            player.setUp(true);
+            player.setRight(true);
+        }
         if (enemies.size() != LOAD[scene][0]) throw new AssertionError("Состав сцены изменился");
     }
 
@@ -143,7 +162,7 @@ public final class GraphicsProfile extends ApplicationAdapter {
         Arrays.sort(times);
         double total = Arrays.stream(times).sum();
         double slow = Arrays.stream(times, N-N/100, N).average().orElseThrow();
-        String label = scene == 0 ? "live" : LOAD[scene][0] + "x" + LOAD[scene][1];
+        String label = scene == 0 ? "live" : scene == LOAD.length-1 ? "effects" : LOAD[scene][0] + "x" + LOAD[scene][1];
         String row = String.format(Locale.ROOT,
                 "%s,%.1f,%.1f,%.3f,%.3f,%.3f,%d,%d,%.2f,%.3f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%.1f,%d,%d,%d,%d,%d",
                 label, N*1e9/total, 1e9/slow, total/N/1e6, times[N*99/100-1]/1e6, times[N-1]/1e6,

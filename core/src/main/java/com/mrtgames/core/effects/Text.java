@@ -1,5 +1,6 @@
 package com.mrtgames.core.effects;
 
+import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.simulation.CombatClock;
 
 import com.mrtgames.core.main.GamePanel;
@@ -76,6 +77,56 @@ public final class Text {
         int textX = boxX + (boxWidth - textWidth) / 2;
         int baselineY = boxY + (boxHeight - metrics.getHeight()) / 2 + metrics.getAscent();
 
+        paint(g, boxX, boxY, boxWidth, boxHeight, textX, baselineY, alpha);
+
+        g.setFont(oldFont);
+        g.setColor(oldColor);
+        g.setStroke(oldStroke);
+    }
+
+    // Повторные подборы используют тот же участок атласа. Уникальные позывные не растят кэш бесконечно.
+    private record Label(String text, int color) {}
+    private record Card(java.awt.image.BufferedImage image, double width, double height) {}
+    private static final java.util.LinkedHashMap<Label,Card> CARDS = new java.util.LinkedHashMap<>(32,.75f,true);
+    private Card card;
+
+
+    /** Растеризуем надпись один раз, в кадре меняются только её положение, масштаб и прозрачность. */
+    public boolean submit(ShipAtlas atlas, Graphics2D context) {
+        long elapsed = elapsedMillis();
+        if (elapsed >= durationMillis) return true;
+        if (card == null) {
+            var key = new Label(message,color.getRGB());
+            card = CARDS.computeIfAbsent(key, ignored -> bakeCard(context));
+            if (CARDS.size()>48) CARDS.remove(CARDS.keySet().iterator().next());
+        }
+        double width=card.width, height=card.height;
+        double zoom = Math.min(1+.14*Math.max(0,1-elapsed/130.0),(GamePanel.fieldWidth()-2*EDGE_PADDING)/width);
+        double w=width*zoom, h=height*zoom, t=elapsed/(double)durationMillis;
+        double cx=Math.max(EDGE_PADDING+w/2, Math.min(GamePanel.fieldWidth()-EDGE_PADDING-w/2,x));
+        double cy=Math.max(EDGE_PADDING+h/2, Math.min(GamePanel.HEIGHT-EDGE_PADDING-h/2,y-28-34*t*(2-t)));
+        float fade = Math.min(1,elapsed/110f)*Math.min(1,(durationMillis-elapsed)/360f);
+        return atlas.sprite(card.image,cx,cy,w,h,0,Color.WHITE,fade);
+    }
+
+    private Card bakeCard(Graphics2D context) {
+        var font = POP_FONTS[0];
+        var metrics = context.getFontMetrics(font);
+        int w = metrics.stringWidth(message)+26, h = metrics.getHeight()+12;
+        double density = Math.min(3, 512.0/(w+4));
+        var image = new java.awt.image.BufferedImage(Math.min(512,(int)Math.ceil((w+4)*density)),
+                (int)Math.ceil((h+5)*density), java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE);
+        var brush = image.createGraphics();
+        try {
+            brush.setRenderingHints(context.getRenderingHints());
+            brush.scale(density,density);
+            brush.setFont(font);
+            paint(brush,1,1,w,h,14,7+metrics.getAscent(),1);
+        } finally { brush.dispose(); }
+        return new Card(image,w+4,h+5);
+    }
+
+    private void paint(Graphics2D g,int boxX,int boxY,int boxWidth,int boxHeight,int textX,int baselineY,float alpha) {
         g.setColor(withAlpha(SHADOW_COLOR, Math.round(115.0f * alpha)));
         g.fillRoundRect(boxX + 2, boxY + 3, boxWidth, boxHeight, 16, 16);
         g.setColor(withAlpha(CARD_COLOR, Math.round(226.0f * alpha)));
@@ -89,9 +140,6 @@ public final class Text {
         g.setColor(withAlpha(brightColor, Math.round(255.0f * alpha)));
         g.drawString(message, textX, baselineY);
 
-        g.setFont(oldFont);
-        g.setColor(oldColor);
-        g.setStroke(oldStroke);
     }
 
     private long elapsedMillis() {

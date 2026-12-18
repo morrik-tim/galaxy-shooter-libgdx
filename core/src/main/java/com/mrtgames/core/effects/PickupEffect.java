@@ -1,5 +1,6 @@
 package com.mrtgames.core.effects;
 
+import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.simulation.CombatClock;
 
 import com.mrtgames.core.util.ColorPalette;
@@ -37,6 +38,21 @@ public final class PickupEffect {
     }
 
     /** Рисует расширяющиеся кольца и цветные искры, не меняя состояние Graphics2D. */
+    public boolean submit(ShipAtlas atlas, Graphics2D unused) {
+        double t = Math.min(1, Math.max(0, (CombatClock.nanos()-startedAtNanos)/(double)DURATION_NANOS));
+        double ease = t*(2-t);
+        var fx = atlas.effects().at(x,y,1,0,1);
+        if (t < .22) fx.dot(0,0,10,Color.WHITE,100*(1-t/.22)/255);
+        fx.ring(6+24*ease,2.2-1.2*t,color,210*(1-t)/255);
+        fx.ring(4+12*ease,1.1,brightColor,105*(1-t)/255);
+        for (int i=0; i<PARTICLE_COUNT; i++) {
+            double dx=PARTICLE_DIRECTIONS_X[i]*(7+29*ease), dy=PARTICLE_DIRECTIONS_Y[i]*(7+29*ease);
+            fx.dot(dx,dy,8,brightColor,72*(1-t)/255);
+            fx.dot(dx,dy,4,color,220*(1-t)/255);
+        }
+        return true;
+    }
+
     public void draw(Graphics2D g) {
         double progress = Math.min(1.0, Math.max(0.0,
                 (CombatClock.nanos() - startedAtNanos) / (double) DURATION_NANOS));

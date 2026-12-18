@@ -1,5 +1,7 @@
 package com.mrtgames.core.entities;
 
+import com.mrtgames.core.rendering.sprites.ShipAtlas;
+import com.mrtgames.core.rendering.sprites.CombatFx;
 import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
@@ -211,6 +213,26 @@ public class PowerUp {
     }
 
     /** Рисует бонус как светящийся модуль с отдельным символом его эффекта. */
+    // Для каждого типа достаточно целого жетона и двух состояний после попаданий.
+    private static final java.awt.image.BufferedImage[][] TOKENS = new java.awt.image.BufferedImage[TYPE_MISSILE][3];
+
+    public boolean submit(ShipAtlas atlas, Graphics2D unused) {
+        int damage = Math.min(2, hitsTaken);
+        var row = TOKENS[type - 1];
+        if (row[damage] == null) {
+            var token = new PowerUp(type, 16, 16);
+            token.hitsTaken = damage;
+            row[damage] = CombatFx.bake(128, brush -> {
+                brush.scale(4,4);
+                brush.translate(-16,-16);
+                token.draw(brush);
+            });
+        }
+        if (!atlas.submit(row[damage], x, y, 16, 0, 1)) return false;
+        if (hitFlashSteps > 0) atlas.effects().at(x,y,1,0,1).ring(14,1.7,Color.WHITE,.86);
+        return true;
+    }
+
     public void draw(Graphics2D g) {
         int centerX = (int) Math.round(this.x);
         int centerY = (int) Math.round(this.y);

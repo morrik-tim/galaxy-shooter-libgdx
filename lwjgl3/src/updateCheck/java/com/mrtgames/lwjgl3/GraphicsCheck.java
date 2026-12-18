@@ -40,6 +40,7 @@ public final class GraphicsCheck extends ApplicationAdapter {
         game.create();
         restartRun();
         player.gainScore();
+        CombatEffectsCheck.run();
     }
 
     @Override public void resize(int width, int height) { game.resize(width, height); }

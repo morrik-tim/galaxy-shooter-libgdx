@@ -23,6 +23,8 @@ public final class ShipAtlas implements Disposable {
     private final ArrayList<Ship> ships = new ArrayList<>();
     private int count, left, top, rowHeight;
     private boolean full;
+    private final CombatFx effects = new CombatFx(this);
+    public CombatFx effects() { return effects; }
     private int resets, insertions, fallbacks;
 
     public int resets() { return resets; }
@@ -31,11 +33,17 @@ public final class ShipAtlas implements Disposable {
 
     private static final class Ship {
         TextureRegion region;
-        float x, y, radius, angle, alpha;
+        double[] sector;
+        float x, y, width, height, angle, alpha, red, green, blue;
     }
 
     public ShipAtlas() {
         texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        effects.reserve();
+    }
+
+    void reserve(BufferedImage mask) {
+        regions.put(mask,insert(mask));
     }
 
     public void beginFrame() {
@@ -46,11 +54,18 @@ public final class ShipAtlas implements Disposable {
             regions.clear();
             top = left = rowHeight = 0;
             full = false;
+            effects.reserve();
         }
     }
 
     /** Если места нет, вызывающий код дорисует корпус в слое Java2D. */
     public boolean submit(BufferedImage image, double x, double y, double radius, double angle, float alpha) {
+        return sprite(image, x, y, radius*2, radius*2, angle, java.awt.Color.WHITE, alpha);
+    }
+
+    /** Цвет умножаем на прозрачность для того же режима смешивания, что и у корпусов. */
+    public boolean sprite(BufferedImage image, double x, double y, double width, double height,
+                          double angle, java.awt.Color tint, float alpha) {
         TextureRegion region = regions.get(image);
         if (region == null) {
             region = insert(image);
@@ -64,24 +79,61 @@ public final class ShipAtlas implements Disposable {
         if (count == ships.size()) ships.add(new Ship());
         Ship ship = ships.get(count++);
         ship.region = region;
+        ship.sector = null;
         ship.x = (float)x;
         ship.y = (float)y;
-        ship.radius = (float)radius;
+        ship.width = (float)width;
+        ship.height = (float)height;
+        ship.red = tint.getRed()/255f;
+        ship.green = tint.getGreen()/255f;
+        ship.blue = tint.getBlue()/255f;
         ship.angle = (float)angle;
         ship.alpha = alpha;
         return true;
     }
 
+    /** Вершины сектора заданы в координатах исходной текстуры от -1 до 1. */
+    public boolean fragment(BufferedImage image, double x, double y, double radius, double degrees,
+                            float opacity, double[] sector) {
+        if (!submit(image,x,y,radius,degrees,opacity)) return false;
+        ships.get(count-1).sector = sector;
+        return true;
+    }
+
+    private final float[] vertices = new float[20];
+
+    private void drawFragment(SpriteBatch batch, Ship ship, float x, float y) {
+        var uv = ship.region;
+        float packed = batch.getPackedColor();
+        double angle = Math.toRadians(ship.angle);
+        double c = Math.cos(angle)*ship.width/2, s = Math.sin(angle)*ship.width/2;
+        // Треугольный веер. Дублированная последняя вершина превращает четырёхугольник в треугольник.
+        for (int i=0; i+3<ship.sector.length; i+=2) {
+            for (int k=0; k<3; k++) {
+                int index = i+2*(k-1);
+                double u = k==0 ? 0 : ship.sector[index], v = k==0 ? 0 : ship.sector[index+1];
+                int dst=k*5;
+                vertices[dst]=(float)(x+c*u-s*v);
+                vertices[dst+1]=(float)(y+s*u+c*v);
+                vertices[dst+2]=packed;
+                vertices[dst+3]=(float)(uv.getU()+(u+1)*.5*(uv.getU2()-uv.getU()));
+                vertices[dst+4]=(float)(uv.getV2()+(v+1)*.5*(uv.getV()-uv.getV2()));
+            }
+            System.arraycopy(vertices,10,vertices,15,5);
+            batch.draw(texture,vertices,0,20);
+        }
+    }
+
     private TextureRegion insert(BufferedImage image) {
-        int n = image.getWidth();
-        if (image.getHeight() != n || n > 512 || image.getType() != BufferedImage.TYPE_INT_ARGB_PRE
+        int n = image.getWidth(), h = image.getHeight();
+        if (h > 512 || n > 512 || image.getType() != BufferedImage.TYPE_INT_ARGB_PRE
                 || image.getRaster().getParent() != null) return null;
         int cell = n + 2;
         if (left + cell > SIZE) {
             top += rowHeight;
             left = rowHeight = 0;
         }
-        if (top + cell > SIZE) {
+        if (top + h + 2 > SIZE) {
             full = true;
             return null;
         }
@@ -89,26 +141,30 @@ public final class ShipAtlas implements Disposable {
         int[] pixels = ((DataBufferInt)image.getRaster().getDataBuffer()).getData();
         upload.clear();
         for (int i = 0; i < cell; i++) upload.put(0);
-        for (int y = 0; y < n; y++) upload.put(0).put(pixels, y * n, n).put(0);
+        for (int y = 0; y < h; y++) upload.put(0).put(pixels, y * n, n).put(0);
         for (int i = 0; i < cell; i++) upload.put(0);
         upload.flip();
         texture.bind();
-        Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, left, top, cell, cell,
+        Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, left, top, cell, h + 2,
                 GL_BGRA, GL20.GL_UNSIGNED_BYTE, upload);
-        var region = new TextureRegion(texture, left + 1, top + 1, n, n);
+        var region = new TextureRegion(texture, left + 1, top + 1, n, h);
         region.flip(false, true);
         left += cell;
-        rowHeight = Math.max(rowHeight, cell);
+        rowHeight = Math.max(rowHeight, h + 2);
         return region;
     }
 
     public void draw(SpriteBatch batch, float offsetX, float offsetY) {
         for (int i = 0; i < count; i++) {
             Ship ship = ships.get(i);
-            float a = ship.alpha, r = ship.radius;
-            batch.setColor(a, a, a, a);
-            batch.draw(ship.region, offsetX + ship.x - r, offsetY + ship.y - r,
-                    r, r, 2*r, 2*r, 1, 1, ship.angle);
+            float a = ship.alpha, w = ship.width/2, h = ship.height/2;
+            batch.setColor(ship.red*a, ship.green*a, ship.blue*a, a);
+            if (ship.sector != null) {
+                drawFragment(batch,ship,offsetX+ship.x,offsetY+ship.y);
+                continue;
+            }
+            batch.draw(ship.region, offsetX + ship.x - w, offsetY + ship.y - h,
+                    w, h, ship.width, ship.height, 1, 1, ship.angle);
         }
         batch.setColor(1, 1, 1, 1);
     }

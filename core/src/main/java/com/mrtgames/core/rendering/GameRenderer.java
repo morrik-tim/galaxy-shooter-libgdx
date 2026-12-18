@@ -69,21 +69,28 @@ public final class GameRenderer {
     /** Рисует бонусы, взрывы, всплывающий текст, индикатор волны и уровень оружия. */
     private void renderEffectsAndPower(Graphics2D g, GameSimulation simulation) {
         int i;
-        if (simulation.isSlowDownActive()) {
+        if (simulation.isSlowDownActive() && ships != null) {
+            ships.effects().at(GamePanel.fieldWidth()/2.0, GamePanel.HEIGHT/2.0,1,0,1)
+                    .line(0,0,GamePanel.fieldWidth()+8,GamePanel.HEIGHT+8,0,Color.WHITE,30/255.0);
+        } else if (simulation.isSlowDownActive()) {
             g.setColor(SLOW_OVERLAY_COLOR);
             g.fillRect(0, 0, GamePanel.fieldWidth(), GamePanel.HEIGHT);
         }
         for (i = 0; i < GamePanel.powerUps.size(); ++i) {
-            GamePanel.powerUps.get(i).draw(g);
+            var item = GamePanel.powerUps.get(i);
+            if (ships == null || !item.submit(ships, g)) item.draw(g);
         }
         for (i = 0; i < GamePanel.explosions.size(); ++i) {
-            GamePanel.explosions.get(i).draw(g);
+            var item = GamePanel.explosions.get(i);
+            if (ships == null || !item.submit(ships, g)) item.draw(g);
         }
         for (i = 0; i < GamePanel.pickupEffects.size(); ++i) {
-            GamePanel.pickupEffects.get(i).draw(g);
+            var item = GamePanel.pickupEffects.get(i);
+            if (ships == null || !item.submit(ships, g)) item.draw(g);
         }
         for (i = 0; i < GamePanel.texts.size(); ++i) {
-            GamePanel.texts.get(i).draw(g);
+            var item = GamePanel.texts.get(i);
+            if (ships == null || !item.submit(ships, g)) item.draw(g);
         }
         if (simulation.getWaveStartTimer() != 0L) {
             long progressMillis = Math.max(0L, Math.min(simulation.getWaveDelay(), simulation.getWaveStartTimerDiff()));

@@ -1,5 +1,6 @@
 package com.mrtgames.core.effects;
 
+import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.ui.UiTheme;
 import java.awt.BasicStroke;
 import java.awt.Graphics2D;
@@ -25,6 +26,21 @@ public class Explosion {
     public boolean update() {
         this.r += 2;
         return this.r >= this.maxRadius;
+    }
+
+    public boolean submit(ShipAtlas atlas, Graphics2D unused) {
+        float life = (maxRadius-r)/(float)Math.max(1,maxRadius-initialRadius);
+        var fx = atlas.effects().at(x,y,1,0,Math.max(0,Math.min(1,life)));
+        for (int i=0; i<8; i++) {
+            double a = i*Math.PI/4;
+            fx.line(r*Math.cos(a),r*Math.sin(a),5,1.5,i*45,UiTheme.TEXT,1);
+            // Короткие сегменты образуют прерывистый фронт взрыва.
+            for (int j=0; j<4; j++) {
+                double b = a-Math.toRadians(3+6*j);
+                fx.line(r*Math.cos(b),r*Math.sin(b),r*Math.PI/30+.6,1.5,Math.toDegrees(b)+90,UiTheme.GOLD,1);
+            }
+        }
+        return true;
     }
 
     public void draw(Graphics2D g) {

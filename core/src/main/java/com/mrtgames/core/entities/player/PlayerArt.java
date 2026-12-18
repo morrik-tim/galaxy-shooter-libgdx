@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities.player;
 
+import com.mrtgames.core.rendering.sprites.CombatFx;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.ShipFault;
@@ -48,21 +49,42 @@ public final class PlayerArt {
 
         double drawCenterX = flight.x + shakeX;
         double drawCenterY = flight.y + Player.SPRITE_CENTER_OFFSET_Y + shakeY;
-        if (flight.up && !flight.down) drawMainEngineFlame(g, player, drawCenterX, drawCenterY);
-        if (flight.down && !flight.up) drawReversePuffs(g, player, drawCenterX, drawCenterY);
-        if (flight.left != flight.right) drawRotationPuffs(g, player, drawCenterX, drawCenterY, flight.left ? 1 : -1);
-
+        int stage = HullDamage.stage((double) progress.hp() / progress.maxHp());
+        var sprite = HullDamage.sprite(recovering ? DAMAGED : NORMAL, stage);
+        if (ships != null) {
+            double scale=player.scale(), heading=flight.headingDegrees;
+            var fx=ships.effects().at(drawCenterX,drawCenterY,scale,heading,1);
+            engines(fx,flight);
+            if (ships.submit(composedHull(progress.evolution(),sprite,stage+(recovering ? 5 : 0)),
+                    drawCenterX,drawCenterY,16*scale,heading,1)) {
+                if (stage >= 3) HullDamage.plume(fx.at(drawCenterX,drawCenterY,scale*Player.SPRITE_HEIGHT/100,heading,1),stage,0);
+                fx.at(drawCenterX,drawCenterY,scale,heading,1);
+                if (progress.breachThroughWave()>0) {
+                    int drift=(int)(flight.flamePhase*2)%7;
+                    fx.line(-7.5-drift,4+drift,4,1,146,UiTheme.CYAN,1);
+                }
+                if (fault != null) {
+                    int side=fault==ShipFault.DRIVE ? 0 : (faultTicks/18%2==0 ? -1 : 1);
+                    int y=switch(fault) {
+                        case DRIVE -> 10;
+                        case MANEUVER -> 8;
+                        case OVERHEAT, GUN_JAM -> -5;
+                        case EMP -> 0;
+                    };
+                    for (int i=0; i<3; i++) {
+                        int age=(fault.duration-faultTicks+5*i)%15;
+                        fx.line(side*9+(side+i-1)*age/4,y+age/2,2,1,90,i==0 ? UiTheme.GOLD : UiTheme.DANGER,1);
+                    }
+                }
+                return;
+            }
+        }
         Graphics2D shipGraphics = (Graphics2D) g.create();
         shipGraphics.translate(drawCenterX, drawCenterY);
         shipGraphics.scale(player.scale(), player.scale());
         shipGraphics.rotate(Math.toRadians(flight.headingDegrees));
-        int stage = HullDamage.stage((double) progress.hp() / progress.maxHp());
-        var sprite = HullDamage.sprite(recovering ? DAMAGED : NORMAL, stage);
-        if (ships == null || !ships.submit(composedHull(progress.evolution(), sprite, stage + (recovering ? 5 : 0)), drawCenterX,
-                drawCenterY, 16 * player.scale(), flight.headingDegrees, 1)) {
-            drawHull(shipGraphics, progress.evolution(), sprite);
-        }
-        HullDamage.drawPlume(shipGraphics, stage, Player.SPRITE_HEIGHT / 2.0, 0);
+        drawHull(shipGraphics,progress.evolution(),sprite);
+        HullDamage.drawPlume(shipGraphics,stage,Player.SPRITE_HEIGHT/2.0,0);
         if (progress.breachThroughWave() > 0) {
             shipGraphics.setColor(UiTheme.CYAN);
             int drift = (int) (flight.flamePhase * 2) % 7;
@@ -168,84 +190,35 @@ public final class PlayerArt {
         }
     }
 
-    /** Рисует короткое красно-оранжевое пламя основного двигателя при нажатом W. */
-    private static void drawMainEngineFlame(Graphics2D g, Player player, double centerX, double centerY) {
-        ShipFlight flight = player.flight;
-        double pulse = 0.5 + 0.5 * Math.sin(flight.flamePhase);
-        float outerLength = (float) (7.0 + pulse * 4.0);
-        Graphics2D flameGraphics = (Graphics2D) g.create();
-        flameGraphics.translate(centerX, centerY);
-        flameGraphics.scale(player.scale(), player.scale());
-        flameGraphics.rotate(Math.toRadians(flight.headingDegrees));
-        drawFlameShape(flameGraphics, outerLength, 4.2f,
-                new Color(235, 43, 30, 210));
-        drawFlameShape(flameGraphics, outerLength * 0.72f, 2.8f,
-                new Color(255, 112, 23, 235));
-        drawFlameShape(flameGraphics, outerLength * 0.43f, 1.3f,
-                UiTheme.GOLD);
-        flameGraphics.dispose();
-    }
+    private static final Color OUTER = new Color(235,43,30), INNER = new Color(255,112,23);
+    private static final Color BLUE = new Color(136,215,255), WHITE = new Color(239,249,255);
 
-    /** Строит узкое пламя локально за соплом, чтобы оно поворачивалось вместе с корпусом. */
-    private static void drawFlameShape(Graphics2D g, float length,
-            float width, Color color) {
-        final float startY = 10.0f;
-        Path2D.Float flame = new Path2D.Float();
-        flame.moveTo(-width * 0.5f, startY);
-        flame.curveTo(-width * 0.7f, startY + length * 0.35f,
-                -width * 0.35f, startY + length * 0.8f, 0.0f, startY + length);
-        flame.curveTo(width * 0.35f, startY + length * 0.8f,
-                width * 0.7f, startY + length * 0.35f, width * 0.5f, startY);
-        flame.closePath();
-        g.setColor(color);
-        g.fill(flame);
-    }
-
-    /** Показывает мягкие бело-голубые пшики маневрового сопла при повороте A/D. */
-    private static void drawRotationPuffs(Graphics2D g, Player player, double centerX, double centerY, int side) {
-        ShipFlight flight = player.flight;
-        double pulse = 0.5 + 0.5 * Math.sin(flight.flamePhase * 1.7 + 0.8);
-        Graphics2D puffGraphics = (Graphics2D) g.create();
-        puffGraphics.translate(centerX, centerY);
-        puffGraphics.scale(player.scale(), player.scale());
-        puffGraphics.rotate(Math.toRadians(flight.headingDegrees));
-        for (int puff = 0; puff < 4; puff++) {
-            double distance = 1.5 + puff * (1.7 + pulse * 0.5);
-            int size = 4 - puff / 2;
-            int alpha = 205 - puff * 38;
-            int puffX = (int) Math.round(side * (9.0 + distance));
-            int puffY = (int) Math.round(1.0 + distance * 0.45);
-            puffGraphics.setColor(new Color(136, 215, 255, Math.max(45, alpha / 2)));
-            puffGraphics.fillOval(puffX - size / 2 - 1, puffY - size / 2 - 1, size + 2, size + 2);
-            puffGraphics.setColor(new Color(239, 249, 255, alpha));
-            puffGraphics.fillOval(puffX - size / 2, puffY - size / 2, size, size);
+    private static void engines(CombatFx fx, ShipFlight f) {
+        if (f.up && !f.down) {
+            double length=9+2*Math.sin(f.flamePhase);
+            fx.fire(0,10,5,length,OUTER,.82);
+            fx.fire(0,10,3.3,length*.72,INNER,.92);
+            fx.fire(0,10,1.6,length*.43,UiTheme.GOLD,1);
         }
-        puffGraphics.dispose();
-    }
-
-    /** Показывает короткие холодные струи у носа при тяге в сторону кормы. */
-    private static void drawReversePuffs(Graphics2D g, Player player, double centerX, double centerY) {
-        ShipFlight flight = player.flight;
-        double pulse = 0.5 + 0.5 * Math.sin(flight.flamePhase * 1.4);
-        Graphics2D puffGraphics = (Graphics2D) g.create();
-        puffGraphics.translate(centerX, centerY);
-        puffGraphics.scale(player.scale(), player.scale());
-        puffGraphics.rotate(Math.toRadians(flight.headingDegrees));
-        for (int engineSide : new int[] {-1, 1}) {
-            for (int puff = 0; puff < 3; puff++) {
-                double distance = 1.5 + puff * (1.8 + pulse * 0.4);
-                int size = 4 - puff / 2;
-                int alpha = 205 - puff * 48;
-                int puffX = (int) Math.round(engineSide * (3.0 + distance * 0.35));
-                int puffY = (int) Math.round(-9.0 - distance);
-                puffGraphics.setColor(new Color(136, 215, 255, Math.max(45, alpha / 2)));
-                puffGraphics.fillOval(puffX - size / 2 - 1, puffY - size / 2 - 1,
-                        size + 2, size + 2);
-                puffGraphics.setColor(new Color(239, 249, 255, alpha));
-                puffGraphics.fillOval(puffX - size / 2, puffY - size / 2, size, size);
+        if (f.down && !f.up) {
+            double step=2+.2*Math.sin(f.flamePhase*1.4);
+            for (int side=-1; side<=1; side+=2) for (int i=0; i<3; i++) {
+                double d=1.5+i*step;
+                puff(fx,side*(3+d*.35),-9-d,4-i/2,205-i*48);
             }
         }
-        puffGraphics.dispose();
+        if (f.left != f.right) {
+            double step=1.95+.25*Math.sin(f.flamePhase*1.7+.8);
+            for (int i=0; i<4; i++) {
+                double d=1.5+i*step;
+                puff(fx,(f.left ? 1 : -1)*(9+d),1+d*.45,4-i/2,205-i*38);
+            }
+        }
+    }
+
+    private static void puff(CombatFx fx,double x,double y,int size,int alpha) {
+        fx.dot(x,y,size+2,BLUE,Math.max(45,alpha/2)/255.0);
+        fx.dot(x,y,size,WHITE,alpha/255.0);
     }
 
     private static BufferedImage loadImage(String resourcePath) {

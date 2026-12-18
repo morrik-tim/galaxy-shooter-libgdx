@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities.enemy;
 
+import com.mrtgames.core.rendering.sprites.CombatFx;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.effects.HullDamage;
 import com.mrtgames.core.main.GamePanel;
@@ -110,22 +111,42 @@ final class BossArt {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         boolean warning = fight.warning();
-        if (warning || fight.active()) signal(g, fight, r);
+        if (warning || fight.active()) {
+            if (ships==null) signal(g,fight,r);
+            else signal(ships.effects().at(x,y,1,0,1),fight,r);
+        }
         int stage = HullDamage.stage(hp);
         var hull = HullDamage.sprite(layer(type, moduleMask(fight)), stage);
         if (ships == null || !ships.submit(hull, x, y, r, 0, 1)) {
             g.drawImage(hull, -r, -r, r * 2, r * 2, null);
         }
-        HullDamage.drawPlume(g, stage, r, type.ordinal());
-        burst(g, fight.burst(true), -r * .7);
-        burst(g, fight.burst(false), r * .7);
-        if (hit) {
-            g.setColor(new Color(255,255,255,170));
-            g.fillOval(-r/4, -r/4, r/2, r/2);
-        }
-        if (shield) {
-            g.setColor(UiTheme.CYAN);
-            g.drawOval(-r, -r, 2*r, 2*r);
+        if (ships != null) {
+            var fx=ships.effects();
+            if (stage>=3) HullDamage.plume(fx.at(x,y,r/50.0,0,1),stage,type.ordinal());
+            fx.at(x,y,1,0,1);
+            for (int side=-1; side<=1; side+=2) {
+                int ticks=fight.burst(side<0);
+                if (ticks==0) continue;
+                for (int i=0; i<11; i++) {
+                    double a=i*2*Math.PI/11;
+                    fx.line(side*r*.7+Math.cos(a)*(29-ticks),Math.sin(a)*(29-ticks),6,1,
+                            Math.toDegrees(a),UiTheme.GOLD,ticks*11/255.0);
+                }
+            }
+            if (hit) fx.dot(0,0,r*.5,Color.WHITE,.67);
+            if (shield) fx.ring(r,1.5,UiTheme.CYAN,1);
+        } else {
+            HullDamage.drawPlume(g, stage, r, type.ordinal());
+            burst(g, fight.burst(true), -r * .7);
+            burst(g, fight.burst(false), r * .7);
+            if (hit) {
+                g.setColor(new Color(255,255,255,170));
+                g.fillOval(-r/4, -r/4, r/2, r/2);
+            }
+            if (shield) {
+                g.setColor(UiTheme.CYAN);
+                g.drawOval(-r, -r, 2*r, 2*r);
+            }
         }
         if (fight.engine() > 0) meter(g, -r, r/2, r/2, fight.engine(), UiTheme.CYAN);
         if (fight.reactor() > 0) meter(g, r/2, r/2, r/2, fight.reactor(), ACCENTS[type.ordinal()]);
@@ -164,6 +185,20 @@ final class BossArt {
         g.fillRoundRect(x-1, y-1, width+2, 6, 4, 4);
         g.setColor(color);
         g.fillRoundRect(x, y, (int) Math.ceil(width * Math.max(0, ratio)), 4, 3, 3);
+    }
+
+    private static void signal(CombatFx fx, BossEncounter fight, int r) {
+        var move=fight.move();
+        int range=move==NOVA ? BossEncounter.NOVA_RADIUS : move==GRAVITY ? BossEncounter.GRAVITY_RADIUS : r+6;
+        var tint=move==GRAVITY || move==BARRIER ? UiTheme.CYAN : UiTheme.DANGER;
+        fx.dot(0,0,2*range,tint,(fight.warning() ? 32 : 62)/255.0);
+        fx.ring(range,1.5,tint,1);
+        if (!fight.warning()) return;
+        fx.arc(range,-Math.PI/2,Math.PI*2*fight.clock()/BossEncounter.WARNING,3,tint);
+        if (move==RUSH || move==OVERDRIVE) {
+            double angle=fight.angle();
+            for (int d=3; d<175; d+=11) fx.line(d*Math.cos(angle),d*Math.sin(angle),5,2,Math.toDegrees(angle),tint,1);
+        }
     }
 
     private static void signal(Graphics2D g, BossEncounter fight, int r) {

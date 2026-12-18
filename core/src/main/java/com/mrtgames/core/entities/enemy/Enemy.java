@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities.enemy;
 
+import com.mrtgames.core.rendering.sprites.CombatFx;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
@@ -405,19 +406,80 @@ public class Enemy {
         UiTheme.drawCenteredText(g, callsign, cx, baseline, UiTheme.SMALL_FONT, UiTheme.GOLD);
     }
 
+    private void repairs(CombatFx fx) {
+        for (int i=0; i<dossier.history().size(); i++) {
+            if (!dossier.history().get(i).scar()) continue;
+            int side=((spec.seed()+i)&1)==0 ? 1 : -1;
+            int px=side*r/3, py=(i-1)*r/5;
+            fx.line(px,py,7,5,0,UiTheme.MUTED,1);
+            fx.line(px,py,5,1,-27,Color.DARK_GRAY,1);
+        }
+        if (tactic!=RivalFleet.Trait.STANDARD) {
+            boolean evasive=tactic==RivalFleet.Trait.EVASIVE;
+            double height=evasive ? r/2.0 : r/4.0;
+            for (int side=-1; side<=1; side+=2)
+                fx.line(side*r/2,height/2,height,4,90,evasive ? UiTheme.CYAN : UiTheme.GOLD,1);
+        }
+    }
+
+    private void drawEffects(CombatFx fx, double heading, int stage) {
+        if (warpDelay>0) fx.at(warpX,warpY,1,0,1).ring(r,1,UiTheme.CYAN,1);
+        if (ready && ticks%180<25 && (spec.role()==Role.SUPPORT || spec.role()==Role.GUARDIAN || has(Mod.AURA))) {
+            Color tint=spec.role()==Role.SUPPORT ? Color.GREEN : has(Mod.AURA) ? UiTheme.GOLD : UiTheme.CYAN;
+            fx.at(x,y,1,0,1).ring(105,1,tint,.25-ticks%180*.01);
+        }
+        double angle=Math.toDegrees(heading);
+        if (stage>=3) HullDamage.plume(fx.at(x,y,r/50.0,angle,cloaked ? .32f : 1),stage,spec.seed());
+        fx.at(x,y,1,angle,1);
+        if (shields>0 || protection>0) fx.ring(r+1,1.5,UiTheme.CYAN,1);
+        if (dashes() && maneuverTick>=120 && maneuverTick<156) fx.ring(r+4,1.5,UiTheme.GOLD,1);
+        for (int i=0; i<rivalLevel; i++) fx.line(-r/2+i*3+2,0,7,1.5,56,UiTheme.DANGER,1);
+        if (style!=Style.DRIFTER) {
+            for (int side=-1; side<=1; side+=2) {
+                if (style==Style.HUNTER) fx.line(side*2.5,-r-2,6.6,1.5,side*39,UiTheme.DANGER,1);
+                else if (style==Style.DASHER) fx.line(side*3,.75*r,r*.5,1.5,90,UiTheme.GOLD,1);
+                else fx.dot(side*(r-2),0,4,UiTheme.CYAN,1);
+            }
+            if (rivalLevel>0) for (int a=0; a<360; a+=90)
+                fx.arc(r+2,Math.toRadians(a+12),Math.toRadians(66),1.5,UiTheme.GOLD);
+        }
+        int marks=spec.rarity().ordinal();
+        if (marks>0 || rivalLevel>0) {
+            fx.at(x,y,1,0,1);
+            for (int i=0; i<marks; i++) fx.dot(5*i-(marks-1)*2.5,r+4,4,MARKS[marks],1);
+            double w=Math.ceil(2.0*r*health/(100.0*maxHealth));
+            if (rivalLevel>0 && w>0) fx.line(-r+w/2,-r-5.5,w,3,0,UiTheme.GOLD,1);
+        }
+    }
+
     public void draw(Graphics2D g) { draw(g, null); }
 
     public void draw(Graphics2D g, ShipAtlas ships) {
         if (boss != null) {
             BossArt.draw(g, ships, spec.boss(), boss, x, y, r, health / (maxHealth * 100.0), hit,
                     shields > 0 || protection > 0, rivalLevel);
-            if (dossier != null) {
+            if (dossier != null && ships != null) {
+                repairs(ships.effects().at(x,y,1,0,1));
+                drawCallsign(g);
+            } else if (dossier != null) {
                 var overlay = (Graphics2D) g.create();
                 overlay.translate(x,y);
                 drawRepairs(overlay);
                 overlay.dispose();
                 drawCallsign(g);
             }
+            return;
+        }
+        double heading = Math.atan2(dy, dx) + Math.PI / 2;
+        int stage = HullDamage.stage(health / (100.0 * maxHealth));
+        var hull = EnemySprites.image(g, spec, hit, 2 * r);
+        var sprite = HullDamage.sprite(hull, stage);
+        if (ships != null && ships.submit(sprite,x,y,r,Math.toDegrees(heading),cloaked ? .32f : 1f)) {
+            drawEffects(ships.effects(),heading,stage);
+            if (dossier != null) {
+                repairs(ships.effects().at(x,y,1,Math.toDegrees(heading),cloaked ? .32f : 1));
+            }
+            drawCallsign(g);
             return;
         }
         var transform = g.getTransform();
@@ -436,14 +498,8 @@ public class Enemy {
             g.setComposite(composite);
         }
         if (cloaked) g.setComposite(AlphaComposite.SrcOver.derive(0.32f));
-        double heading = Math.atan2(dy, dx) + Math.PI / 2;
         g.rotate(heading);
-        int stage = HullDamage.stage(health / (100.0 * maxHealth));
-        var hull = EnemySprites.image(g, spec, hit, 2 * r);
-        var sprite = HullDamage.sprite(hull, stage);
-        if (ships == null || !ships.submit(sprite, x, y, r, Math.toDegrees(heading), cloaked ? .32f : 1f)) {
-            g.drawImage(sprite, -r, -r, 2 * r, 2 * r, null);
-        }
+        g.drawImage(sprite, -r, -r, 2 * r, 2 * r, null);
         HullDamage.drawPlume(g, stage, r, spec.seed());
         drawRepairs(g);
         g.setComposite(composite);

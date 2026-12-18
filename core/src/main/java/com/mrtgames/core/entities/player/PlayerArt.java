@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities.player;
 
+import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
@@ -30,7 +31,7 @@ public final class PlayerArt {
     }
 
     /** Рисует двигатели позади повёрнутого корабля и мигающий спрайт защиты при попадании. */
-    public static void draw(Graphics2D g, Player player) {
+    public static void draw(Graphics2D g, Player player, ShipAtlas ships) {
         ShipFlight flight = player.flight;
         ShipProgress progress = player.progress();
         ShipFault fault = player.fault();
@@ -56,7 +57,11 @@ public final class PlayerArt {
         shipGraphics.scale(player.scale(), player.scale());
         shipGraphics.rotate(Math.toRadians(flight.headingDegrees));
         int stage = HullDamage.stage((double) progress.hp() / progress.maxHp());
-        drawHull(shipGraphics, progress.evolution(), HullDamage.sprite(recovering ? DAMAGED : NORMAL, stage));
+        var sprite = HullDamage.sprite(recovering ? DAMAGED : NORMAL, stage);
+        if (ships == null || !ships.submit(composedHull(progress.evolution(), sprite, stage + (recovering ? 5 : 0)), drawCenterX,
+                drawCenterY, 16 * player.scale(), flight.headingDegrees, 1)) {
+            drawHull(shipGraphics, progress.evolution(), sprite);
+        }
         HullDamage.drawPlume(shipGraphics, stage, Player.SPRITE_HEIGHT / 2.0, 0);
         if (progress.breachThroughWave() > 0) {
             shipGraphics.setColor(UiTheme.CYAN);
@@ -80,6 +85,28 @@ public final class PlayerArt {
             }
         }
         shipGraphics.dispose();
+    }
+
+    // При смене поколения меняются крылья и маркировка. Храним только текущую модель.
+    private static Evolution cachedModel;
+    private static final BufferedImage[] HULLS = new BufferedImage[10];
+
+    private static BufferedImage composedHull(Evolution model, BufferedImage sprite, int index) {
+        if (model != cachedModel) {
+            cachedModel = model;
+            java.util.Arrays.fill(HULLS, null);
+        }
+        if (HULLS[index] == null) {
+            var image = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB_PRE);
+            var g = image.createGraphics();
+            g.translate(64, 64);
+            g.scale(4, 4);
+            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            drawHull(g, model, sprite);
+            g.dispose();
+            HULLS[index] = image;
+        }
+        return HULLS[index];
     }
 
     /** Превью и боевой спрайт собираются из одних и тех же деталей. */

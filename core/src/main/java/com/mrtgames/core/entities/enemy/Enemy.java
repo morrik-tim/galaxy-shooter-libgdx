@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities.enemy;
 
+import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.effects.HullDamage;
@@ -404,9 +405,11 @@ public class Enemy {
         UiTheme.drawCenteredText(g, callsign, cx, baseline, UiTheme.SMALL_FONT, UiTheme.GOLD);
     }
 
-    public void draw(Graphics2D g) {
+    public void draw(Graphics2D g) { draw(g, null); }
+
+    public void draw(Graphics2D g, ShipAtlas ships) {
         if (boss != null) {
-            BossArt.draw(g, spec.boss(), boss, x, y, r, health / (maxHealth * 100.0), hit,
+            BossArt.draw(g, ships, spec.boss(), boss, x, y, r, health / (maxHealth * 100.0), hit,
                     shields > 0 || protection > 0, rivalLevel);
             if (dossier != null) {
                 var overlay = (Graphics2D) g.create();
@@ -433,10 +436,14 @@ public class Enemy {
             g.setComposite(composite);
         }
         if (cloaked) g.setComposite(AlphaComposite.SrcOver.derive(0.32f));
-        g.rotate(Math.atan2(dy, dx) + Math.PI / 2);
+        double heading = Math.atan2(dy, dx) + Math.PI / 2;
+        g.rotate(heading);
         int stage = HullDamage.stage(health / (100.0 * maxHealth));
         var hull = EnemySprites.image(g, spec, hit, 2 * r);
-        g.drawImage(HullDamage.sprite(hull, stage), -r, -r, 2 * r, 2 * r, null);
+        var sprite = HullDamage.sprite(hull, stage);
+        if (ships == null || !ships.submit(sprite, x, y, r, Math.toDegrees(heading), cloaked ? .32f : 1f)) {
+            g.drawImage(sprite, -r, -r, 2 * r, 2 * r, null);
+        }
         HullDamage.drawPlume(g, stage, r, spec.seed());
         drawRepairs(g);
         g.setComposite(composite);

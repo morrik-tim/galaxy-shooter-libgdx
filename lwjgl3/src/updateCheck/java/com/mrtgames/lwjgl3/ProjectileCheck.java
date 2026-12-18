@@ -12,6 +12,8 @@ import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.rendering.sprites.ProjectileRenderer;
 import java.util.ArrayList;
+import java.awt.image.BufferedImage;
+import com.mrtgames.core.rendering.sprites.ShipAtlas;
 
 /** Проверяем фактические пиксели OpenGL, включая тряску и обе границы HUD. */
 final class ProjectileCheck {
@@ -38,7 +40,7 @@ final class ProjectileCheck {
             batch.setProjectionMatrix(camera.combined);
             batch.setBlendFunction(GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA);
             batch.begin();
-            renderer.draw(batch, viewport, shots, 35, 35, 2, 1);
+            renderer.draw(batch, viewport, shots, 35, 35, 2, 1, null);
             batch.end();
             if (batch.renderCalls != 1) throw new AssertionError("Снаряды требуют больше одного вызова");
             int width = Gdx.graphics.getBackBufferWidth(), height = Gdx.graphics.getBackBufferHeight();
@@ -54,10 +56,50 @@ final class ProjectileCheck {
                 color(pixels, 252, 236, 0);
                 color(pixels, 252, 36, 0xecf5ff);
             } finally { pixels.dispose(); }
+            checkShips(batch, viewport, renderer, width, height);
         } finally {
             batch.dispose();
             renderer.dispose();
         }
+    }
+
+    /** Асимметричная метка выявляет переворот текстуры и неверный знак поворота. */
+    private static void checkShips(SpriteBatch batch, FitViewport viewport, ProjectileRenderer renderer,
+                                   int width, int height) {
+        var atlas = new ShipAtlas();
+        try {
+            var marker = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB_PRE);
+            var second = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB_PRE);
+            for (int y = 0; y < 16; y++)
+                for (int x = 0; x < 32; x++) marker.setRGB(x, y, 0xffff4000);
+            atlas.beginFrame();
+            for (int i = 0; i < 1000; i++) {
+                if (!atlas.submit(i < 4 || i % 2 == 0 ? marker : second, i < 4 ? 50 + 50*i : 330,
+                        i == 3 ? 0 : 50, 16, i == 1 ? 90 : 0, i == 2 ? .32f : 1f))
+                    throw new AssertionError("Атлас не переиспользует области");
+            }
+            ScreenUtils.clear(0, 0, 0, 1);
+            batch.begin();
+            renderer.draw(batch, viewport, java.util.List.of(), 35, 35, 2, 1, atlas);
+            batch.end();
+            if (batch.renderCalls != 1) throw new AssertionError("1000 кораблей требуют больше одного вызова");
+            var pixels = Pixmap.createFromFrameBuffer(0, 0, width, height);
+            try {
+                color(pixels, 52, 78, 0xff4000);
+                color(pixels, 52, 94, 0);
+                color(pixels, 110, 86, 0xff4000);
+                color(pixels, 94, 86, 0);
+                color(pixels, 152, 78, 0x521400);
+                color(pixels, 202, 30, 0);
+            } finally { pixels.dispose(); }
+            var large = new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB_PRE);
+            for (int i = 0; i < 12; i++) {
+                if (!atlas.submit(new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB_PRE), 0, 0, 1, 0, 1)) break;
+            }
+            if (atlas.submit(large, 0, 0, 1, 0, 1)) throw new AssertionError("Переполнение атласа");
+            atlas.beginFrame();
+            if (!atlas.submit(large, 0, 0, 1, 0, 1)) throw new AssertionError("Сброс атласа");
+        } finally { atlas.dispose(); }
     }
 
     private static void color(Pixmap pixels, double x, double y, int rgb) {

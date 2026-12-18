@@ -57,7 +57,7 @@ public final class ProjectileRenderer implements Disposable {
 
     /** Поле трясётся вместе с кораблём, границы HUD остаются неподвижными. */
     public void draw(SpriteBatch batch, Viewport viewport, List<Bullet> shots,
-                     int hudTop, int hudBottom, int shakeX, int shakeY) {
+                     int hudTop, int hudBottom, int shakeX, int shakeY, ShipAtlas ships) {
         float scale = viewport.getScreenHeight() / viewport.getWorldHeight();
         int bottom = Math.round(hudBottom * scale);
         int top = viewport.getScreenHeight() - Math.round(hudTop * scale);
@@ -67,6 +67,7 @@ public final class ProjectileRenderer implements Disposable {
             HdpiUtils.glScissor(viewport.getScreenX(), viewport.getScreenY() + bottom,
                     viewport.getScreenWidth(), top - bottom);
             drawShots(batch, shots, shakeX, hudTop + shakeY);
+            if (ships != null) ships.draw(batch, shakeX, hudTop + shakeY);
             batch.flush();
         } finally {
             Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);

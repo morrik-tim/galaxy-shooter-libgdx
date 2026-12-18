@@ -1,5 +1,6 @@
 package com.mrtgames.core.main;
 
+import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.audio.Audio;
 import com.mrtgames.core.effects.Explosion;
@@ -96,6 +97,8 @@ public class GamePanel
     private final GameFrame frame = new GameFrame();
 
     public void resizeFrame(int width, int height) { frame.resize(width, height); }
+
+    void setShipAtlas(ShipAtlas ships) { renderer.setShipAtlas(ships); }
 
     void drawFrame() { frame.draw(renderer, simulation); }
 

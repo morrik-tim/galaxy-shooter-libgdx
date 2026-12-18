@@ -1,5 +1,6 @@
 package com.mrtgames.core.rendering;
 
+import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.entities.player.PlayerArt;
 import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
@@ -27,6 +28,9 @@ public final class GameRenderer {
     private static final int PAUSE_BUTTON_WIDTH = 32;
     private static final int PAUSE_BUTTON_HEIGHT = 32;
     private boolean pauseButtonHovered;
+    private ShipAtlas ships;
+
+    public void setShipAtlas(ShipAtlas ships) { this.ships = ships; }
 
     /** Затемняем только полосы приборов и обозначаем границы поля на общем фоне. */
     public void renderHudBackdrop(Graphics2D g) {
@@ -57,9 +61,9 @@ public final class GameRenderer {
 
     private void renderWorld(Graphics2D g) {
         for (int i = 0; i < GamePanel.enemies.size(); ++i) {
-            GamePanel.enemies.get(i).draw(g);
+            GamePanel.enemies.get(i).draw(g, ships);
         }
-        PlayerArt.draw(g, GamePanel.player);
+        PlayerArt.draw(g, GamePanel.player, ships);
     }
 
     /** Рисует бонусы, взрывы, всплывающий текст, индикатор волны и уровень оружия. */

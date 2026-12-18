@@ -1,5 +1,6 @@
 package com.mrtgames.core.main;
 
+import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
@@ -32,6 +33,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private SpriteBatch batch;
     private StarFlight starFlight;
     private ProjectileRenderer projectiles;
+    private ShipAtlas ships;
     private Texture backdropTexture;
     private Texture whitePixel;
     private Texture frameTexture;
@@ -65,6 +67,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         backdropTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         starFlight = new StarFlight();
         projectiles = new ProjectileRenderer();
+        ships = new ShipAtlas();
+        legacyEngine.setShipAtlas(ships);
         Pixmap pixel = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         pixel.drawPixel(0, 0, 0xffffffff);
         whitePixel = new Texture(pixel);
@@ -108,6 +112,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         resizeFrame(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         ScreenUtils.clear(0.004f, 0.006f, 0.016f, 1f);
         renderSpaceBackdrop();
+        ships.beginFrame();
         legacyEngine.drawFrame();
 
         // Звёзды движутся независимо. Статичное меню не надо каждый кадр отправлять на видеокарту.
@@ -126,9 +131,9 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         activeViewport.apply();
         batch.setProjectionMatrix(activeViewport.getCamera().combined);
         batch.begin();
-        if (playing && !GamePanel.bullets.isEmpty()) {
+        if (playing) {
             projectiles.draw(batch, viewport, GamePanel.bullets, GamePanel.hudTop(), GamePanel.hudBottom(),
-                    legacyEngine.shakeX(), legacyEngine.shakeY());
+                    legacyEngine.shakeX(), legacyEngine.shakeY(), ships);
         }
         batch.draw(frameTexture, 0, 0, logicalWidth, logicalHeight, 0, 0, 1, 1);
         // Вспышка смешивается на GPU только в пределах арены, без прохода по миллионам пикселей Java2D.
@@ -166,6 +171,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         if (frameTexture != null) frameTexture.dispose();
         if (backdropTexture != null) backdropTexture.dispose();
         if (starFlight != null) starFlight.dispose();
+        if (ships != null) ships.dispose();
         if (projectiles != null) projectiles.dispose();
         if (whitePixel != null) whitePixel.dispose();
         if (batch != null) batch.dispose();

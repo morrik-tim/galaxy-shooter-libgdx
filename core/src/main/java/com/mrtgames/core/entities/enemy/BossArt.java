@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities.enemy;
 
+import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.effects.HullDamage;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.spawning.ShipSpec.Boss;
@@ -101,7 +102,7 @@ final class BossArt {
         return (fight.engine() > 0 ? 1 : 0) | (fight.reactor() > 0 ? 2 : 0);
     }
 
-    static void draw(Graphics2D source, Boss type, BossEncounter fight, double x, double y, int r,
+    static void draw(Graphics2D source, ShipAtlas ships, Boss type, BossEncounter fight, double x, double y, int r,
                      double hp, boolean hit, boolean shield, int rival) {
         var g = (Graphics2D) source.create();
         g.clipRect(0, 0, GamePanel.fieldWidth(), GamePanel.HEIGHT);
@@ -111,7 +112,10 @@ final class BossArt {
         boolean warning = fight.warning();
         if (warning || fight.active()) signal(g, fight, r);
         int stage = HullDamage.stage(hp);
-        g.drawImage(HullDamage.sprite(layer(type, moduleMask(fight)), stage), -r, -r, r * 2, r * 2, null);
+        var hull = HullDamage.sprite(layer(type, moduleMask(fight)), stage);
+        if (ships == null || !ships.submit(hull, x, y, r, 0, 1)) {
+            g.drawImage(hull, -r, -r, r * 2, r * 2, null);
+        }
         HullDamage.drawPlume(g, stage, r, type.ordinal());
         burst(g, fight.burst(true), -r * .7);
         burst(g, fight.burst(false), r * .7);

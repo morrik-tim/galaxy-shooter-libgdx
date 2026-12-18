@@ -64,3 +64,13 @@ tasks.register('checkGraphics', JavaExec) {
     workingDir layout.buildDirectory.dir('graphics-check').get().asFile
     doFirst { workingDir.mkdirs() }
 }
+
+// Отдельный профиль и скрытое окно, запуск только вручную.
+tasks.register('profileGraphics', JavaExec) {
+    group = 'verification'
+    dependsOn ':core:classes'
+    classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.main.GraphicsProfile'
+    workingDir layout.buildDirectory.dir('graphics-profile').get().asFile
+    doFirst { workingDir.mkdirs() }
+}

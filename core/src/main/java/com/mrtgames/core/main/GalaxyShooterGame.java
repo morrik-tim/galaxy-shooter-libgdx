@@ -107,13 +107,32 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     public void render() {
         if (Gdx.graphics.getWidth() <= 0 || Gdx.graphics.getHeight() <= 0) return;
         updatePointer();
-        legacyEngine.advanceFrame(Gdx.graphics.getDeltaTime());
+        renderFrame(null, Gdx.graphics.getDeltaTime());
+    }
+
+    /** Только стенд измерений передаёт счётчики и может зафиксировать состав сцены. */
+    static final class FrameStats {
+        long simulation, overlay, upload, bytes, textureBytes;
+        int calls, resets, misses, fallbacks;
+    }
+
+    void renderFrame(FrameStats stats, float delta) {
+        long start = stats == null ? 0 : System.nanoTime();
+        int calls = batch.totalRenderCalls;
+        if (delta >= 0) legacyEngine.advanceFrame(delta);
+        if (stats != null) stats.simulation = System.nanoTime() - start;
         boolean playing = GamePanel.states == GamePanel.STATES.PLAY;
         resizeFrame(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         ScreenUtils.clear(0.004f, 0.006f, 0.016f, 1f);
         renderSpaceBackdrop();
         ships.beginFrame();
+        if (stats != null) start = System.nanoTime();
         legacyEngine.drawFrame();
+        if (stats != null) {
+            stats.overlay = System.nanoTime() - start;
+            start = System.nanoTime();
+            stats.bytes = 0;
+        }
 
         // Звёзды движутся независимо. Статичное меню не надо каждый кадр отправлять на видеокарту.
         // В бою почти все кадры разные, поэтому пропускаем сравнение.
@@ -125,8 +144,10 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             Gdx.gl.glTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, 0, bufferWidth, bufferHeight,
                     GL_BGRA, GL20.GL_UNSIGNED_BYTE, framePixels);
             uploaded = true;
+            if (stats != null) stats.bytes = 4L * bufferWidth * bufferHeight;
         }
 
+        if (stats != null) stats.upload = System.nanoTime() - start;
         FitViewport activeViewport = playing ? viewport : menuViewport;
         activeViewport.apply();
         batch.setProjectionMatrix(activeViewport.getCamera().combined);
@@ -144,6 +165,15 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             batch.setColor(1, 1, 1, 1);
         }
         batch.end();
+        if (stats != null) {
+            // Объём RGBA8 без служебных буферов драйвера и оконной системы.
+            stats.textureBytes = 4L * (bufferWidth * bufferHeight + backdropTexture.getWidth() * backdropTexture.getHeight()
+                    + 1 + ships.texturePixels() + projectiles.texturePixels() + starFlight.texturePixels());
+            stats.calls = batch.totalRenderCalls - calls;
+            stats.resets = ships.resets();
+            stats.misses = ships.insertions();
+            stats.fallbacks = ships.fallbacks();
+        }
     }
 
     /** Сохраняет логические размеры игрового поля при изменении размера окна. */

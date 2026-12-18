@@ -88,4 +88,6 @@ public final class ProjectileRenderer implements Disposable {
     }
 
     @Override public void dispose() { atlas.dispose(); }
+
+    public int texturePixels() { return atlas.getWidth() * atlas.getHeight(); }
 }

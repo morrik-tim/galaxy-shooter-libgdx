@@ -23,6 +23,11 @@ public final class ShipAtlas implements Disposable {
     private final ArrayList<Ship> ships = new ArrayList<>();
     private int count, left, top, rowHeight;
     private boolean full;
+    private int resets, insertions, fallbacks;
+
+    public int resets() { return resets; }
+    public int insertions() { return insertions; }
+    public int fallbacks() { return fallbacks; }
 
     private static final class Ship {
         TextureRegion region;
@@ -37,6 +42,7 @@ public final class ShipAtlas implements Disposable {
         count = 0;
         // Не перезаписываем области, пока на них ссылаются команды текущего кадра.
         if (full) {
+            resets++;
             regions.clear();
             top = left = rowHeight = 0;
             full = false;
@@ -48,7 +54,11 @@ public final class ShipAtlas implements Disposable {
         TextureRegion region = regions.get(image);
         if (region == null) {
             region = insert(image);
-            if (region == null) return false;
+            if (region == null) {
+                fallbacks++;
+                return false;
+            }
+            insertions++;
             regions.put(image, region);
         }
         if (count == ships.size()) ships.add(new Ship());
@@ -108,4 +118,6 @@ public final class ShipAtlas implements Disposable {
         regions.clear();
         ships.clear();
     }
+
+    public int texturePixels() { return texture.getWidth() * texture.getHeight(); }
 }

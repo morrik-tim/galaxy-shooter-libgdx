@@ -91,4 +91,6 @@ public final class StarFlight implements Disposable {
     public void dispose() {
         light.dispose();
     }
+
+    public int texturePixels() { return light.getWidth() * light.getHeight(); }
 }

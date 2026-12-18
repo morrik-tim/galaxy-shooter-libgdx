@@ -3,6 +3,7 @@ package com.mrtgames.core.entities.player;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
+import com.mrtgames.core.effects.HullDamage;
 import com.mrtgames.core.simulation.CombatClock;
 import com.mrtgames.core.ui.UiTheme;
 
@@ -17,7 +18,6 @@ import javax.imageio.ImageIO;
 public final class PlayerArt {
     private static final BufferedImage NORMAL = loadImage("/com/mrtGames/res/img/ship.png");
     private static final BufferedImage DAMAGED = loadImage("/com/mrtGames/res/img/ship2.png");
-    private static final Color SCAR_COLOR = new Color(0x592f28);
     private static final int SPRITE_WIDTH = 23;
     private static final double DAMAGE_SHAKE_ANGULAR_SPEED = 2.0 * Math.PI / 40_000_000.0;
     private static final int DAMAGE_SHAKE_X_AMPLITUDE = 3;
@@ -55,15 +55,9 @@ public final class PlayerArt {
         shipGraphics.translate(drawCenterX, drawCenterY);
         shipGraphics.scale(player.scale(), player.scale());
         shipGraphics.rotate(Math.toRadians(flight.headingDegrees));
-        drawHull(shipGraphics, progress.evolution(), recovering ? DAMAGED : NORMAL);
-        // Три фиксированные отметины растут с числом попаданий в корпус.
-        shipGraphics.setColor(SCAR_COLOR);
-        for (int i = 0; i < progress.scars(); i++) {
-            int x = i == 1 ? 5 : -5 + i;
-            int y = i * 4 - 5;
-            shipGraphics.drawLine(x, y, x + 2, y + 3);
-            shipGraphics.drawLine(x + 2, y + 3, x + 1, y + 5);
-        }
+        int stage = HullDamage.stage((double) progress.hp() / progress.maxHp());
+        drawHull(shipGraphics, progress.evolution(), HullDamage.sprite(recovering ? DAMAGED : NORMAL, stage));
+        HullDamage.drawPlume(shipGraphics, stage, Player.SPRITE_HEIGHT / 2.0, 0);
         if (progress.breachThroughWave() > 0) {
             shipGraphics.setColor(UiTheme.CYAN);
             int drift = (int) (flight.flamePhase * 2) % 7;

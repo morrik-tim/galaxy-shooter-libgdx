@@ -1,5 +1,6 @@
 package com.mrtgames.core.save;
 
+import com.mrtgames.core.effects.HullDamage;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.entities.enemy.BossEncounter;
@@ -31,6 +32,7 @@ import java.util.EnumSet;
 /** Проверяет данные после повторной загрузки, не обращаясь к файлам игрока. */
 public final class ProgressSaveCheck {
     public static void main(String[] args) throws IOException {
+        checkHullDamage();
         ArenaCheck.run();
         Path dir = Files.createTempDirectory("galaxy-save-check-");
         Path file = dir.resolve("progress.sav");
@@ -226,6 +228,45 @@ public final class ProgressSaveCheck {
         recovering.flushPendingWrite();
         check(new ProgressSave(file).bestScore() == score, "Запись после восстановления чтения");
     }
+
+    private static void checkHullDamage() {
+        var original = new BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB_PRE);
+        var brush = original.createGraphics();
+        brush.fillOval(8, 8, 84, 84);
+        brush.dispose();
+        int[] percent = {100, 76, 75, 51, 50, 26, 25, 11, 10, 1};
+        int[] stages = {0, 0, 1, 1, 2, 2, 3, 3, 4, 4};
+        var images = new java.util.HashSet<Integer>();
+        for (int i = 0; i < percent.length; i++) {
+            int stage = HullDamage.stage(percent[i] / 100.0);
+            check(stage == stages[i], "Порог повреждения корпуса");
+            var sprite = HullDamage.sprite(original, stage);
+            check(sprite == HullDamage.sprite(original, stage), "Повторное использование слоя");
+            images.add(Arrays.hashCode(sprite.getRGB(0, 0, 100, 100, null, 0, 100)));
+            for (int y = 0; y < 100; y++) for (int x = 0; x < 100; x++) {
+                check((sprite.getRGB(x,y) >>> 24) == (original.getRGB(x,y) >>> 24), "Контур корпуса");
+            }
+        }
+        check(images.size() == 5 && HullDamage.sprite(original, 0) == original, "Восстановление корпуса");
+        var canvas = new BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB_PRE);
+        var g = canvas.createGraphics();
+        for (Boss boss : Boss.values()) {
+            var enemy = new Enemy(new ShipSpec(Role.TANK, 2, Rarity.COMMON, java.util.Set.of(), boss, 0, 42), 1);
+            var fx = enemy.breakup();
+            var transform = g.getTransform();
+            g.translate(200 - enemy.getX(), 200 - enemy.getY());
+            int ticks = 1;
+            while (!fx.update() && ticks < 60) {
+                fx.draw(g);
+                ticks++;
+            }
+            check(ticks == (boss == Boss.NONE ? 32 : 53), "Срок жизни осколков");
+            check(!enemy.isDead(), "Отрисовка не наносит урон");
+            g.setTransform(transform);
+        }
+        g.dispose();
+    }
+
 
     private static void checkDamageMultipliers() {
         var spec = new ShipSpec(Role.TANK, 1, Rarity.COMMON,

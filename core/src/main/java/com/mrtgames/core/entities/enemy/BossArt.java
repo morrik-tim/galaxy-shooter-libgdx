@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities.enemy;
 
+import com.mrtgames.core.effects.HullDamage;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.spawning.ShipSpec.Boss;
 import com.mrtgames.core.ui.UiTheme;
@@ -96,6 +97,10 @@ final class BossArt {
         return ATLAS[id][mask] = sprite;
     }
 
+    static int moduleMask(BossEncounter fight) {
+        return (fight.engine() > 0 ? 1 : 0) | (fight.reactor() > 0 ? 2 : 0);
+    }
+
     static void draw(Graphics2D source, Boss type, BossEncounter fight, double x, double y, int r,
                      double hp, boolean hit, boolean shield, int rival) {
         var g = (Graphics2D) source.create();
@@ -105,8 +110,9 @@ final class BossArt {
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         boolean warning = fight.warning();
         if (warning || fight.active()) signal(g, fight, r);
-        int mask = (fight.engine() > 0 ? 1 : 0) | (fight.reactor() > 0 ? 2 : 0);
-        g.drawImage(layer(type, mask), -r, -r, r * 2, r * 2, null);
+        int stage = HullDamage.stage(hp);
+        g.drawImage(HullDamage.sprite(layer(type, moduleMask(fight)), stage), -r, -r, r * 2, r * 2, null);
+        HullDamage.drawPlume(g, stage, r, type.ordinal());
         burst(g, fight.burst(true), -r * .7);
         burst(g, fight.burst(false), r * .7);
         if (hit) {
@@ -122,8 +128,8 @@ final class BossArt {
         int bar = y < r + 26 ? r + 3 : -r - 5;
         meter(g, -r, bar, 2*r, hp, UiTheme.GOLD);
         g.setColor(NIGHT);
-        for (var stage : fight.phases()) {
-            if (stage.startPercent() < 100) g.fillRect(-r + 2*r*stage.startPercent()/100, bar, 2, 4);
+        for (var phase : fight.phases()) {
+            if (phase.startPercent() < 100) g.fillRect(-r + 2*r*phase.startPercent()/100, bar, 2, 4);
         }
         String label = (rival > 0 ? "RIVAL " : "") + (fight.phase()+1) + "/" + fight.phases().size()
                 + "  " + (fight.enabled() ? fight.move().name() : "OFFLINE");

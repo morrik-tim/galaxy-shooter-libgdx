@@ -2,6 +2,8 @@ package com.mrtgames.core.entities.enemy;
 
 import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
+import com.mrtgames.core.effects.HullDamage;
+import com.mrtgames.core.effects.Explosion;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.simulation.CombatClock;
 import com.mrtgames.core.spawning.ShipSpec;
@@ -239,6 +241,10 @@ public class Enemy {
         GamePanel.enemies.add(drone);
     }
 
+    public Explosion breakup() {
+        return new HullBreakup(this, boss == null ? Math.atan2(dy, dx) + Math.PI / 2 : 0);
+    }
+
     public void explode() {
         int count = spec.role() == Role.SPLITTER ? rank + 2 : has(Mod.SPLIT) ? 3 : rank - 1;
         for (int i = 0; i < count; i++) launchDrone(Math.PI * 2 * i / count + 0.65);
@@ -428,7 +434,10 @@ public class Enemy {
         }
         if (cloaked) g.setComposite(AlphaComposite.SrcOver.derive(0.32f));
         g.rotate(Math.atan2(dy, dx) + Math.PI / 2);
-        g.drawImage(EnemySprites.image(g, spec, hit, 2 * r), -r, -r, 2 * r, 2 * r, null);
+        int stage = HullDamage.stage(health / (100.0 * maxHealth));
+        var hull = EnemySprites.image(g, spec, hit, 2 * r);
+        g.drawImage(HullDamage.sprite(hull, stage), -r, -r, 2 * r, 2 * r, null);
+        HullDamage.drawPlume(g, stage, r, spec.seed());
         drawRepairs(g);
         g.setComposite(composite);
         g.setStroke(MARKER);

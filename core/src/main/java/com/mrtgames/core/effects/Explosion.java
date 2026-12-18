@@ -8,8 +8,8 @@ import java.awt.Graphics2D;
 public class Explosion {
     private static final BasicStroke RIM = new BasicStroke(1.5f);
     private final int initialRadius;
-    private double x;
-    private final double y;
+    protected double x;
+    protected final double y;
     private int r;
     private final int maxRadius;
 

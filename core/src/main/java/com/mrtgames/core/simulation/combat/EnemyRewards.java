@@ -42,7 +42,7 @@ final class EnemyRewards {
         int firstFragment = GamePanel.enemies.size();
         e.explode();
         applyPerks(e, firstFragment);
-        GamePanel.explosions.add(new Explosion(e.getX(), e.getY(), e.getR(), e.getR() + 30));
+        GamePanel.explosions.add(e.breakup());
     }
 
     /** Особый жетон выпадает дополнительно, сохраняя обычные шансы ремонта и боезапаса. */

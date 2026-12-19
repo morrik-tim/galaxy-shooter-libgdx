@@ -100,6 +100,19 @@ public final class UiCanvas implements Disposable {
     public FontMetrics getFontMetrics(Font value) { return metrics.getFontMetrics(value); }
     public FontMetrics getFontMetrics() { return getFontMetrics(font); }
 
+    /** После заставки возвращаем место крупных одноразовых иллюстраций под глифы и карточки. */
+    public void finishLaunch() {
+        if (batch.isDrawing()) throw new IllegalStateException("Незакрытый пакет заставки");
+        clear();
+        // Заполняем очищенный атлас буквами меню перед первым интерактивным кадром.
+        for (var face:new Font[]{UiTheme.BUTTON_FONT, UiTheme.LABEL_FONT}) {
+            font=face;
+            for (char c='A'; c<='Z'; c++) glyph(c);
+            for (char c='0'; c<='9'; c++) glyph(c);
+        }
+        font=UiTheme.BODY_FONT;
+    }
+
     private void clear() {
         tiles.clear();
         fonts.clear();

@@ -55,8 +55,23 @@ public final class PlayerArt {
             double scale=player.scale(), heading=flight.headingDegrees;
             var fx=ships.effects().at(drawCenterX,drawCenterY,scale,heading,1);
             engines(fx,flight,progress.rank(ShipProgress.SystemType.THRUST)-1);
+            float flash=flight.muzzle();
+            if (ships.detail()!=Detail.LOW && flight.exhaust>.015f)
+                fx.glow(0,12,13+7*flight.exhaust,INNER,.62*flight.exhaust);
+            if (flash>0) {
+                double radians=Math.toRadians(heading);
+                double tip=Player.SPRITE_HEIGHT*.5*scale;
+                ships.flash(drawCenterX+Math.sin(radians)*tip,drawCenterY-Math.cos(radians)*tip,28,flash);
+                for (int i=0;i<flight.firedBarrels;i++) {
+                    double x=(i-(flight.firedBarrels-1)*.5)*Player.BARREL_SPACING;
+                    if (ships.detail()!=Detail.LOW) fx.glow(x,-11.5,10,UiTheme.GOLD,.50*flash);
+                    fx.dot(x,-11.5,4.5,UiTheme.GOLD,.58*flash);
+                    fx.line(x,-12,5*flash,1.6,90,WHITE,flash);
+                }
+            }
             if (ships.hull(sprite,
                     drawCenterX,drawCenterY,16*scale,heading,1,stage,fault==ShipFault.OVERHEAT)) {
+                ships.playerLights(flight.exhaust,flash);
                 if (stage >= 3) HullDamage.plume(fx.at(drawCenterX,drawCenterY,scale*Player.SPRITE_HEIGHT/100,heading,1),stage,0);
                 fx.at(drawCenterX,drawCenterY,scale,heading,1);
                 if (progress.breachThroughWave()>0) {
@@ -116,6 +131,10 @@ public final class PlayerArt {
     private static int lastLevel, lastArmor, lastPower;
     private static PlayerDesign design;
     private static BufferedImage[] current;
+
+    public static BufferedImage prepare(Player player,boolean hit) {
+        return sprite(player,hit,0);
+    }
 
     static BufferedImage sprite(Player player, boolean hit, int stage) {
         var ship = player.progress();

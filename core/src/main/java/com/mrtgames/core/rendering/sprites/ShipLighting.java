@@ -16,6 +16,15 @@ final class ShipLighting {
     private final IdentityHashMap<TextureRegion,TextureRegion> ready = new IdentityHashMap<>();
     private final float[] flashes = new float[16];
     private int count;
+    float thrust,muzzle;
+
+    boolean illuminated(double x,double y,double radius) {
+        for (int i=0;i<4*count;i+=4) {
+            double dx=flashes[i]-x,dy=flashes[i+1]-y,reach=radius+1/flashes[i+2];
+            if (dx*dx+dy*dy<=reach*reach) return true;
+        }
+        return false;
+    }
     private ShaderProgram shader;
     private SurfaceMap baker;
     private boolean disabled;
@@ -24,6 +33,7 @@ final class ShipLighting {
 
     void begin(Detail quality) {
         count=0;
+        thrust=muzzle=0;
         detail=quality;
         if (quality==Detail.LOW && !pages.isEmpty()) releaseMaps();
     }
@@ -69,7 +79,7 @@ final class ShipLighting {
     private void init() {
         shader=new ShaderProgram(Gdx.files.classpath("shaders/ship.vert"),Gdx.files.classpath("shaders/ship.frag"));
         if (!shader.isCompiled()) throw new IllegalStateException(shader.getLog());
-        for (String name:new String[]{"u_surface","u_sun","u_high","u_pulse","u_count","u_flash[0]"}) {
+        for (String name:new String[]{"u_player","u_surface","u_sun","u_high","u_pulse","u_count","u_flash[0]"}) {
             if (shader.fetchUniformLocation(name,false)<0) throw new IllegalStateException(name);
         }
     }
@@ -125,6 +135,7 @@ final class ShipLighting {
         batch.setShader(shader);
         double time=CombatClock.nanos()*1e-9;
         shader.setUniformi("u_surface",1);
+        shader.setUniformf("u_player",thrust,muzzle);
         shader.setUniformf("u_sun",.60f*(float)Math.cos(time*.32),.60f*(float)Math.sin(time*.32),.8f);
         shader.setUniformf("u_pulse",.5f+.5f*(float)Math.sin(time*5));
         shader.setUniformi("u_high",detail==Detail.HIGH ? 1 : 0);

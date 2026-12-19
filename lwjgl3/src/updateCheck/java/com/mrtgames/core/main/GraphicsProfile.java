@@ -67,8 +67,9 @@ public final class GraphicsProfile extends ApplicationAdapter {
                 + "x" + Gdx.graphics.getBackBufferHeight());
         rows.add("scene,fps,low1_fps,mean_ms,p99_ms,max_ms,over16_67,over33_33,cpu_cores,gl_interval_ms,sim_ms,overlay_ms,upload_ms,frame_mib,textures_mib,draw_calls,heap_peak_mib,gc_count,gc_ms,atlas_resets,atlas_inserts,fallbacks,ui_ms,quality,sprite_commands");
         System.out.println(rows.get(0));
-        setup();
     }
+
+    private boolean started;
 
     private void applyPreset() {
         Gdx.app.getPreferences("GalaxyShooterSettings").putString("graphicsQuality", QUALITY[preset]);
@@ -116,6 +117,8 @@ public final class GraphicsProfile extends ApplicationAdapter {
     }
 
     @Override public void render() {
+        if (game.loading()) { game.render(); return; }
+        if (!started) { setup(); started=true; }
         if (frame == N) {
             times[N-1] = System.nanoTime() - previous;
             report();

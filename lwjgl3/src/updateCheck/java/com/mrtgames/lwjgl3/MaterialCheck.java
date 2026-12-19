@@ -57,9 +57,38 @@ final class MaterialCheck {
         } finally { sheet.dispose(); }
         atlas.beginFrame(Detail.LOW);
         if (atlas.materialPages()!=0 || Gdx.gl.glGetError()!=0) throw new AssertionError("LOW");
+        checkFlight(atlas,batch,skin);
         fallback(batch,skin);
         spill(batch);
         System.out.println("Material checks passed on "+Gdx.gl.glGetString(GL20.GL_RENDERER));
+    }
+
+    private static void checkFlight(ShipAtlas atlas,SpriteBatch batch,java.awt.image.BufferedImage skin) {
+        int w=Gdx.graphics.getBackBufferWidth(), h=Gdx.graphics.getBackBufferHeight();
+        long[] light=new long[3];
+        atlas.beginFrame(Detail.HIGH);
+        atlas.preload(skin);
+        int uploads=atlas.materialUploads();
+        if (atlas.submitted()!=0) throw new AssertionError("Preload drew a sprite");
+        for (int i=0;i<3;i++) {
+            atlas.beginFrame(Detail.HIGH);
+            atlas.hull(skin,480,270,95,0,1,0,false);
+            atlas.playerLights(i==1 ? 1 : 0,i==2 ? 1 : 0);
+            atlas.shield(240,270,80,i==1 ? 180 : 0,1,true);
+            ScreenUtils.clear(0,0,0,1);
+            batch.begin();
+            atlas.draw(batch,0,0);
+            batch.end();
+            var pixels=Pixmap.createFromFrameBuffer(0,0,w,h);
+            try {
+                int left=pixels.getPixel(w/6,h/2)>>>24, right=pixels.getPixel(w/3,h/2)>>>24;
+                if ((i==1 ? left-right : right-left)<60) throw new AssertionError("Shield direction "+left+" "+right);
+                for (int y=h/3;y<2*h/3;y++) for (int x=2*w/5;x<3*w/5;x++)
+                    light[i]+=pixels.getPixel(x,y)>>>24;
+            } finally { pixels.dispose(); }
+        }
+        if (light[1]<=light[0] || light[2]<=light[0] || uploads!=atlas.materialUploads())
+            throw new AssertionError("Engine and muzzle "+java.util.Arrays.toString(light));
     }
 
     private static void fallback(SpriteBatch batch,java.awt.image.BufferedImage image) {

@@ -12,8 +12,25 @@ varying vec4 v_color;
 varying vec2 v_uv;
 varying vec2 v_world;
 varying vec4 v_hull;
+varying vec2 v_flags;
+uniform vec2 u_player;
+
+// Квадрат вращается вокруг центра щита, поэтому удар всегда направлен вдоль локальной оси X.
+vec4 shield() {
+    vec2 p = vec2(v_uv.x-.5,v_uv.y+1.5)*2.56;
+    float r = length(p);
+    float edge = 1.-smoothstep(.015,.085,abs(r-1.));
+    float glow = 1.-smoothstep(0.,.21,abs(r-1.));
+    float pulse = v_color.b;
+    float d = length(p-vec2(1.,0.));
+    float wave = 1.-smoothstep(.0,.11,abs(d-(1.-pulse)*1.12));
+    float contact = pulse*(1.-smoothstep(0.,.85,d)+.47*wave)*glow;
+    float alpha = min(1.,.64*edge+.24*glow+contact)*v_color.a;
+    return vec4(mix(vec3(.12,.77,1.),vec3(1.),min(1.,contact*1.6))*alpha,alpha);
+}
 
 void main() {
+    if (v_uv.y < 0.) { gl_FragColor = shield(); return; }
     vec4 base = texture2D(u_texture, abs(v_uv));
     // Эффекты сохраняют исходный цвет и порядок смешивания в общем пакете.
     if (base.a == 0.0 || v_uv.x >= 0.0) {
@@ -36,12 +53,17 @@ void main() {
     float specular = (u_high == 1 ? pow(gloss,mix(42.,6.,rough)) : pow(gloss,16.0))*(1.0-rough);
     vec3 rgb = base.rgb*(.78+.28*diffuse + min(signedLight,0.0)*.36);
     rgb += base.rgb*emission*(.16+.22*u_pulse);
+    if (v_flags.x > .5) {
+        float engine = smoothstep(.83,.97,emission);
+        rgb += vec3(.32,.68,1.)*base.a*engine*u_player.x;
+        rgb += vec3(1.,.76,.36)*base.a*gun*u_player.y;
+    }
     float metal = .55*smoothstep(.22,.40,rough);
     rgb += mix(vec3(base.a),base.rgb,metal)*specular*.44;
     float hot = heat*(.045+gun*(.23+.6*emission))+damage*emission*.24;
     vec3 incandescent = vec3(base.a,.17*base.a+.36*base.g,.05*base.b);
     rgb = mix(rgb,incandescent,clamp(hot*(.7+.3*u_pulse),0.,1.));
-    if (u_high == 1) {
+    if (u_high == 1 && v_flags.y > .5) {
         float intensity = 0.;
         for (int i=0;i<4;i++) {
             if (i>=u_count) break;

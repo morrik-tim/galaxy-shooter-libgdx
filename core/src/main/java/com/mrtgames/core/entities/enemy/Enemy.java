@@ -36,6 +36,19 @@ public class Enemy {
     public BossEncounter boss() { return boss; }
     private final int maxHealth;
     private int shields;
+    private double impactAngle;
+    private long shieldHit=-1;
+
+    public void contactPoint(double px,double py) {
+        if (shields>0 || protection>0) impactAngle=Math.toDegrees(Math.atan2(py-y,px-x));
+    }
+
+    private void drawShield(ShipAtlas atlas) {
+        if (atlas==null) return;
+        float pulse=shieldHit<0 ? 0 : Math.max(0,1-(CombatClock.nanos()-shieldHit)/320_000_000f);
+        boolean active=shields>0 || protection>0;
+        if (active || pulse>0) atlas.shield(x,y,r+1,impactAngle,pulse,active);
+    }
     private int armor;
     private int ticks;
     private int drones;
@@ -224,6 +237,7 @@ public class Enemy {
 
     public void hit(int damagePercent, BossEncounter.Part part) {
         if (dead || part == BossEncounter.Part.MISS) return;
+        if (shields>0 || protection>0) shieldHit=CombatClock.nanos();
         if (shields > 0) shields--;
         else if (protection > 0) protection = 0;
         else if (armor > 0) armor--;
@@ -444,7 +458,7 @@ public class Enemy {
         double angle=Math.toDegrees(heading);
         if (stage>=3) HullDamage.plume(fx.at(x,y,r/50.0,angle,cloaked ? .32f : 1),stage,spec.seed());
         fx.at(x,y,1,angle,1);
-        if (shields>0 || protection>0) fx.ring(r+1,1.5,UiTheme.CYAN,1);
+
         if (dashes() && maneuverTick>=120 && maneuverTick<156) fx.ring(r+4,1.5,UiTheme.GOLD,1);
         for (int i=0; i<rivalLevel; i++) fx.line(-r/2+i*3+2,0,7,1.5,56,UiTheme.DANGER,1);
         if (style!=Style.DRIFTER) {
@@ -471,6 +485,7 @@ public class Enemy {
         if (boss != null) {
             BossArt.draw(g, ships, spec.boss(), boss, x, y, r, health / (maxHealth * 100.0), hit,
                     shields > 0 || protection > 0, rivalLevel);
+            drawShield(ships);
             if (dossier != null && ships != null) {
                 repairs(ships.effects().at(x,y,1,0,1));
             } else if (dossier != null) {
@@ -487,6 +502,7 @@ public class Enemy {
         var sprite = HullDamage.sprite(hull, stage);
         if (ships != null && ships.hull(sprite,x,y,r,Math.toDegrees(heading),cloaked ? .32f : 1f,stage,false)) {
             drawEffects(ships.effects(),heading,stage);
+            drawShield(ships);
             if (dossier != null) {
                 repairs(ships.effects().at(x,y,1,Math.toDegrees(heading),cloaked ? .32f : 1));
             }

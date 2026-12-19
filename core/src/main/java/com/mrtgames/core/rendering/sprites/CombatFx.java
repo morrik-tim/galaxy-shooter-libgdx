@@ -8,6 +8,11 @@ import java.util.function.Consumer;
 /** Маски создаются один раз. В кадре меняются только координаты, размеры и оттенки. */
 public final class CombatFx {
     private static final BufferedImage DOT = bake(64, g -> g.fillOval(-30,-30,60,60));
+    private static final BufferedImage HALO = bake(64,g->{
+        g.setPaint(new RadialGradientPaint(0,0,32,new float[]{0,.35f,1},
+                new Color[]{Color.WHITE,new Color(255,255,255,97),new Color(255,255,255,0)}));
+        g.fillRect(-32,-32,64,64);
+    });
     private static final BufferedImage BOX = bake(16, g -> g.fillRect(-8,-8,16,16));
     private static final BufferedImage FIRE = bake(64, g ->
             g.fillPolygon(new int[]{-26,-28,-18,0,18,28,26}, new int[]{-31,-10,10,31,10,-10,-31},7));
@@ -50,6 +55,10 @@ public final class CombatFx {
                 (float)(alpha*Math.max(0, Math.min(1, opacity))));
     }
 
+    public void glow(double dx,double dy,double diameter,Color tint,double opacity) {
+        image(HALO,dx,dy,diameter,diameter,0,tint,opacity);
+    }
+
     public void dot(double dx,double dy,double diameter,Color tint,double opacity) {
         image(DOT,dx,dy,diameter*64/60,diameter*64/60,0,tint,opacity);
     }
@@ -87,6 +96,7 @@ public final class CombatFx {
             });
         }
         for (var ring : RINGS) atlas.reserve(ring);
+        atlas.reserve(HALO);
         atlas.reserve(BOX);
         atlas.reserve(DOT);
         atlas.reserve(FIRE);

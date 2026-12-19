@@ -38,15 +38,32 @@ public final class GraphicsCheck extends ApplicationAdapter {
                 .putBoolean("vsync", false).putInteger("music", 0).putInteger("effects", 0);
         ProjectileCheck.run();
         game.create();
-        restartRun();
-        player.gainScore();
-        CombatEffectsCheck.run();
+
     }
 
     @Override public void resize(int width, int height) { game.resize(width, height); }
 
+    private boolean captured;
     @Override public void render() {
+        if (game.loading()) {
+            float before=game.loadProgress();
+            game.render();
+            float after=game.loadProgress();
+            check(after>=before && after-before<=.021f,"Скачок индикатора");
+            if (!captured && after>=.48f) {
+                captured=true;
+                var screen=com.badlogic.gdx.graphics.Pixmap.createFromFrameBuffer(0,0,
+                        Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight());
+                com.badlogic.gdx.graphics.PixmapIO.writePNG(Gdx.files.local("launch.png"),screen,6,true);
+                screen.dispose();
+            }
+            return;
+        }
         if (frame == 0) {
+            check(captured && game.loadProgress()==1,"Загрузка не завершена");
+            restartRun();
+            player.gainScore();
+            CombatEffectsCheck.run();
             new com.mrtgames.core.main.InterfaceCheck(game).run();
             check(fieldWidth() == 1273, "Full HD");
             game.resize(480, 900);

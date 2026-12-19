@@ -31,6 +31,24 @@ public final class GameRenderer {
     private boolean pauseButtonHovered;
     private final HudReadouts readouts = new HudReadouts();
     private ShipAtlas ships;
+    private long plannedAt;
+    private int nextSkin;
+    private java.util.List<com.mrtgames.core.spawning.ShipSpec> upcoming=java.util.List.of();
+
+    /** За время отсчёта готовим по одному варианту за кадр. Генератор волны имеет собственный seed. */
+    private void preloadWave(Graphics2D g,GameSimulation simulation) {
+        long timer=simulation.getWaveStartTimer();
+        if (timer==0 || ships==null) return;
+        if (timer!=plannedAt) {
+            plannedAt=timer;
+            nextSkin=0;
+            upcoming=CreateNewEnemies.planFleet(simulation.getWaveNumber(),simulation.fleet(),simulation.runSeed());
+        }
+        if (nextSkin>=2*upcoming.size()) return;
+        var spec=upcoming.get(nextSkin/2);
+        boolean hit=(nextSkin++%2)==1;
+        ships.preload(com.mrtgames.core.entities.enemy.EnemySprites.prepare(spec,hit,g.getTransform().getScaleX()));
+    }
 
     public void setShipAtlas(ShipAtlas ships) { this.ships = ships; }
 
@@ -57,6 +75,7 @@ public final class GameRenderer {
 
     /** Рисует только игровое поле: интерфейс выводится отдельно за его границами. */
     public void render(Graphics2D g, GameSimulation simulation) {
+        preloadWave(g,simulation);
         renderWorld(g);
         renderEffectsAndPower(g, simulation);
     }

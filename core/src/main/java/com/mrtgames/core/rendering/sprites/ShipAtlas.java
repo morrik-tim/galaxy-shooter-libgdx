@@ -24,6 +24,33 @@ public final class ShipAtlas implements Disposable {
     private final ArrayList<Ship> ships = new ArrayList<>();
     private final ShipLighting lighting=new ShipLighting();
     private boolean litFrame;
+    private int hullCount;
+    private final TextureRegion field=new TextureRegion();
+
+    public void playerLights(float thrust,float muzzle) {
+        lighting.thrust=thrust;
+        lighting.muzzle=muzzle;
+        ships.get(count-1).state|=8;
+    }
+
+    /** Обычное кольцо служит резервом. Для GLSL отрицательный V задаёт локальные координаты щита. */
+    public void shield(double x,double y,double radius,double angle,float pulse,boolean active) {
+        int start=count;
+        effects.at(x,y,1,angle,1).ring(radius,1.5,com.mrtgames.core.ui.UiTheme.CYAN,active ? 1 : pulse);
+        if (count==start) return;
+        Ship ring=ships.get(start);
+        if (lighting.available()) {
+            if (field.getTexture()==null) {
+                field.setTexture(ring.region.getTexture());
+                field.setRegion(0f,-1f,1f,-2f);
+            }
+            ring.lit=field;
+            ring.state=Math.round(255*pulse);
+            litFrame=true;
+        } else if (pulse>0) {
+            effects.dot(radius,0,6,java.awt.Color.WHITE,pulse);
+        }
+    }
     public int materialUploads() { return lighting.uploads(); }
     public int materialPages() { return lighting.pageCount(); }
     public int lights() { return lighting.lights(); }
@@ -73,6 +100,7 @@ public final class ShipAtlas implements Disposable {
         this.detail = detail;
         lighting.begin(detail);
         litFrame=false;
+        hullCount=0;
         count = 0;
         // Не перезаписываем области, пока на них ссылаются команды текущего кадра.
         repacking = full;
@@ -99,10 +127,27 @@ public final class ShipAtlas implements Disposable {
                         int damage,boolean overheated) {
         if (!submit(image,x,y,radius,angle,alpha)) return false;
         Ship ship=ships.get(count-1);
+        hullCount++;
         ship.lit=lighting.prepare(ship.region,image,upload);
         ship.state=damage+(overheated ? 128 : 0);
         litFrame |= ship.lit!=null;
         return true;
+    }
+
+    /** Заполняет тот же кэш, что и бой, без добавления команды отрисовки. */
+    public void preload(BufferedImage image) {
+        if (full || image==null) return;
+        var region=regions.get(image);
+        if (region==null) {
+            // Прогрев не должен сам вызвать перепаковку или создать резервную страницу.
+            int y=left+image.getWidth()+2>SIZE ? top+rowHeight : top;
+            if (y+image.getHeight()+2>SIZE) return;
+            region=insert(image);
+            if (region==null) return;
+            regions.put(image,region);
+            insertions++;
+        }
+        lighting.prepare(region,image,upload);
     }
 
     /** Цвет умножаем на прозрачность для того же режима смешивания, что и у корпусов. */
@@ -228,10 +273,15 @@ public final class ShipAtlas implements Disposable {
                 lighting.bind(batch,page);
             }
             boolean lit=active && ship.lit!=null;
-            if (lit) {
+            boolean nearby=lit && lighting.illuminated(ship.x,ship.y,w);
+            // В плотном рое мелкие цели вне вспышек оставляем с запечённым светом.
+            if (lit && hullCount>160 && ship.width<=48 && ship.lit!=field && ship.state==0 && !nearby) lit=false;
+            if (lit && ship.lit==field) {
+                batch.setColor(1,1,ship.state/255f,a);
+            } else if (lit) {
                 float c=com.badlogic.gdx.math.MathUtils.cosDeg(ship.angle);
                 float s=com.badlogic.gdx.math.MathUtils.sinDeg(ship.angle);
-                batch.setColor(.5f+.5f*c,.5f+.5f*s,ship.state/255f,a);
+                batch.setColor(.5f+.5f*c,.5f+.5f*s,(ship.state+(nearby ? 16 : 0))/255f,a);
             } else batch.setColor(ship.red*a, ship.green*a, ship.blue*a, a);
             if (ship.sector != null) {
                 drawFragment(batch,ship,offsetX+ship.x,offsetY+ship.y);

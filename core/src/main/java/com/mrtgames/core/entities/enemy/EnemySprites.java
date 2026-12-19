@@ -43,7 +43,17 @@ public final class EnemySprites {
 
     static BufferedImage image(Graphics2D g, ShipSpec spec, boolean hit, int diameter) {
         var transform = g.getTransform();
-        double pixels = diameter * Math.hypot(transform.getScaleX(), transform.getShearY());
+        return image(spec,hit,diameter,Math.hypot(transform.getScaleX(), transform.getShearY()));
+    }
+
+    public static BufferedImage prepare(ShipSpec spec,boolean hit,double scale) {
+        if (spec.boss()!=ShipSpec.Boss.NONE) return BossArt.layer(spec.boss(),3);
+        int radius=(int)Math.round((spec.role().radius+4*(spec.rank()-1))*com.mrtgames.core.main.GamePanel.shipScale());
+        return image(spec,hit,2*radius,scale);
+    }
+
+    private static BufferedImage image(ShipSpec spec,boolean hit,int diameter,double scale) {
+        double pixels = diameter * scale;
         int variant = Math.floorMod(spec.seed(), VARIANTS);
         int type = spec.role().ordinal();
         int rank = spec.rank() - 1;

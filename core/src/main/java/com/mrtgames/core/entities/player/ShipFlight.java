@@ -21,6 +21,19 @@ final class ShipFlight {
     private double velocityY;
     double headingDegrees;
     double flamePhase;
+    float exhaust;
+    long firedAt;
+    int firedBarrels;
+
+    void fired(int barrels) {
+        firedAt=com.mrtgames.core.simulation.CombatClock.nanos();
+        firedBarrels=barrels;
+    }
+
+    float muzzle() {
+        if (firedBarrels==0) return 0;
+        return Math.max(0,1-(com.mrtgames.core.simulation.CombatClock.nanos()-firedAt)/95_000_000f);
+    }
     /** W/S задают продольную тягу, A/D — боковую относительно корабля. */
     boolean left;
     boolean right;
@@ -38,6 +51,8 @@ final class ShipFlight {
         this.velocityY = 0.0;
         this.headingDegrees = 0.0;
         this.flamePhase = 0.0;
+        exhaust=0;
+        firedBarrels=0;
         shifting = false;
         this.left = false;
         this.right = false;
@@ -60,6 +75,9 @@ final class ShipFlight {
         double handling = Player.softLimit((1 + player.progress().upgrades(HANDLING) * .10)
                 * player.progress().evolution().handling(), 1.65, 2.2) - 1;
         double response = player.thrustFactor() * (player.fault() == ShipFault.MANEUVER ? .75 : 1);
+        // Плавное зажигание и затухание, дрейф без тяги не разжигает сопло.
+        float demand=verticalInput<0 ? (float)Math.min(1,.78*response*boost/Math.hypot(horizontalInput,1)) : 0;
+        exhaust+=(demand-exhaust)*(demand>exhaust ? .34f : .19f);
         if (horizontalInput == 0 && verticalInput == 0) {
             double drag = Math.exp(-3 * Math.max(0, handling) * response * FIXED_STEP_SECONDS);
             velocityX *= drag;

@@ -72,6 +72,7 @@ public final class CombatResolver {
     private static boolean hit(Bullet shot, Enemy enemy) {
         var part = enemy.contact(shot.getX(), shot.getY(), shot.getR());
         if (part == BossEncounter.Part.MISS || !shot.registerHit(enemy)) return false;
+        enemy.contactPoint(shot.getX(),shot.getY());
         enemy.hitByShot(GamePanel.player.damagePercent() * (shot.missile ? 4 : 1), part);
         GamePanel.a_hit.sound();
         return shot.isConsumed();
@@ -113,6 +114,7 @@ public final class CombatResolver {
                 double ey = e.getY();
                 var part = e.contact(px, py, pr);
                 if (part == BossEncounter.Part.MISS) continue;
+                e.contactPoint(px,py);
                 e.hit(100, part);
                 boolean brokePlate = GamePanel.player.getArmor() > 0;
                 GamePanel.player.takeImpact(e.spec(), waveNumber);

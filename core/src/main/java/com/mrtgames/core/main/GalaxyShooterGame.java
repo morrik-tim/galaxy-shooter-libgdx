@@ -15,6 +15,9 @@ import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.entities.enemy.EnemySprites;
+import com.mrtgames.core.entities.player.PlayerArt;
+import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.rendering.StarFlight;
 import com.mrtgames.core.rendering.sprites.ProjectileRenderer;
 import com.mrtgames.core.screens.settings.Controls;
@@ -25,6 +28,9 @@ import com.mrtgames.core.screens.settings.GameSettings;
 public final class GalaxyShooterGame extends ApplicationAdapter {
     private static final int BACKDROP_TEXTURE_SIZE = 512;
     private final GamePanel legacyEngine = new GamePanel();
+    private LaunchScreen splash;
+    public boolean loading() { return splash!=null; }
+    public float loadProgress() { return loading() ? splash.progress() : 1; }
     private FitViewport viewport;
     private FitViewport menuViewport;
     private OrthographicCamera backdropCamera;
@@ -57,23 +63,91 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         backdropTexture = createBackdropTexture();
         backdropTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         starFlight = new StarFlight();
-        projectiles = new ProjectileRenderer();
-        ships = new ShipAtlas(true);
         ui = new UiCanvas(batch);
         ui.setFieldViewport(viewport);
-        legacyEngine.setShipAtlas(ships);
         Pixmap pixel = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
         pixel.drawPixel(0, 0, 0xffffffff);
         whitePixel = new Texture(pixel);
         pixel.dispose();
-        Gdx.input.setInputProcessor(new LegacyInput());
-        legacyEngine.initialize();
-        GameSettings.load();
+        splash=new LaunchScreen();
+        splash.add("LOADING PROFILE",()->{
+            legacyEngine.initialize();
+            GameSettings.load();
+        });
+        splash.add("PREPARING EFFECTS",()->projectiles=new ProjectileRenderer());
+        splash.add("BUILDING ATLAS",()->{
+            ships=new ShipAtlas(true);
+            legacyEngine.setShipAtlas(ships);
+            ships.beginFrame(GameSettings.detail());
+        });
+        splash.add("PREPARING GRAPHICS",this::warmShip);
+        splash.add("PREPARING MATERIALS",()->ships.preload(PlayerArt.prepare(GamePanel.player,true)));
+        for (var role : new ShipSpec.Role[]{ShipSpec.Role.SCOUT,ShipSpec.Role.FIGHTER}) {
+            for (int i=0;i<3;i++) {
+                var spec=new ShipSpec(role,1,ShipSpec.Rarity.COMMON,java.util.Set.of(),ShipSpec.Boss.NONE,0,i);
+                splash.add("PREPARING FLEET",()->ships.preload(EnemySprites.prepare(spec,false,arenaScale())));
+                splash.add("PREPARING FLEET",()->ships.preload(EnemySprites.prepare(spec,true,arenaScale())));
+            }
+        }
+        splash.add("PREPARING ARMOR",()->{
+            // У Easy на старте на одну пару бронепластин больше.
+            var easy=new com.mrtgames.core.entities.player.Player();
+            easy.resetForNewRun(GameMode.EASY);
+            ships.preload(PlayerArt.prepare(easy,false));
+            ships.preload(PlayerArt.prepare(easy,true));
+        });
+    }
+
+    private float arenaScale() {
+        return Math.round(GamePanel.fieldWidth()*uiScale)/(float)GamePanel.fieldWidth();
+    }
+
+    /** Первая настоящая отрисовка заставляет драйвер подготовить программу до первого боя.
+     * Результат закрывается фоном заставки в этом же кадре. */
+    private void warmShip() {
+        var image=PlayerArt.prepare(GamePanel.player,false);
+        ships.hull(image,200,300,26,0,1,0,false);
+        ships.playerLights(.7f,.5f);
+        ships.shield(200,300,30,0,.8f,true);
+        ships.flash(200,270,30,1);
+        menuViewport.apply();
+        batch.setProjectionMatrix(menuViewport.getCamera().combined);
+        batch.begin();
+        ships.draw(batch,0,0);
+        batch.end();
+        ships.beginFrame(GameSettings.detail());
+    }
+
+    private void beginMenu() {
+        menuViewport.apply();
+        batch.setProjectionMatrix(menuViewport.getCamera().combined);
+        batch.begin();
+        ui.begin(menuViewport.getScreenHeight()*(float)Gdx.graphics.getBackBufferHeight()
+                /Gdx.graphics.getHeight()/GamePanel.HEIGHT);
+    }
+
+    private void drawLaunch(float delta) {
+        splash.advance(delta);
+        ScreenUtils.clear(.004f,.006f,.016f,1);
+        renderSpaceBackdrop(delta);
+        beginMenu();
+        splash.draw(ui);
+        batch.end();
+        if (splash.finished()) {
+            ui.finishLaunch();
+            splash=null;
+            leftWasDown=Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT);
+            Gdx.input.setInputProcessor(new LegacyInput());
+        }
     }
 
     @Override
     public void render() {
         if (Gdx.graphics.getWidth() <= 0 || Gdx.graphics.getHeight() <= 0) return;
+        if (loading()) {
+            drawLaunch(Gdx.graphics.getDeltaTime());
+            return;
+        }
         GameSettings.sampleFrame(Gdx.graphics.getDeltaTime(), GamePanel.states == GamePanel.STATES.PLAY);
         updatePointer();
         renderFrame(null, Gdx.graphics.getDeltaTime());

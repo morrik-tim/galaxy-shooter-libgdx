@@ -97,6 +97,7 @@ public class Player {
     public void launchMissile() {
         if (missiles <= 0) return;
         missiles--;
+        flight.fired(1);
         GamePanel.bullets.add(new Bullet(270 + flight.headingDegrees, getX(), getY(), progress, true));
     }
 
@@ -390,7 +391,10 @@ public class Player {
                         spawnX, spawnY, progress));
             }
             if (this.gameMode.hasLimitedAmmo()) this.ammo -= projectileCount;
-            if (projectileCount > 0) GamePanel.a_fire.playPolyphonic();
+            if (projectileCount > 0) {
+                flight.fired(projectileCount);
+                GamePanel.a_fire.playPolyphonic();
+            }
         }
         if (faultTicks > 0 && --faultTicks == 0) clearFault();
         if (this.recovering && CombatClock.nanos() - this.recoveryTimer >= DAMAGE_FEEDBACK_DURATION_NANOS) {

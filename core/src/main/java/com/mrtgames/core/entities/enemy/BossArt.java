@@ -146,7 +146,6 @@ final class BossArt {
                 }
             }
             if (hit) fx.dot(0,0,r*.5,Color.WHITE,.67);
-            if (shield) fx.ring(r,1.5,UiTheme.CYAN,1);
         } else {
             HullDamage.drawPlume(g, stage, r, type.ordinal());
             burst(g, fight.burst(true), -r * .7);

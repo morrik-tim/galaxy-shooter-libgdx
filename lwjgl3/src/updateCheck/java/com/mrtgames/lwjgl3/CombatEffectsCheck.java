@@ -39,6 +39,27 @@ final class CombatEffectsCheck {
         var ring = new Explosion(340,180,24,60);
         try {
             for (int i=0;i<9;i++) com.mrtgames.core.simulation.EffectClockStep.tick();
+            // Проверяем повторный кадр и возврат к прежней сборке без повторной загрузки текстур.
+            atlas.beginFrame();
+            PlayerArt.draw(g,player,atlas);
+            enemy.draw(g,atlas);
+            int inserts = atlas.insertions();
+            for (int i=0; i<10; i++) {
+                atlas.beginFrame();
+                PlayerArt.draw(g,player,atlas);
+                enemy.draw(g,atlas);
+                if (atlas.insertions()!=inserts || atlas.submitted()<2) throw new AssertionError("Ship cache");
+            }
+            int armor = player.getArmor();
+            player.gainArmor(1);
+            atlas.beginFrame();
+            PlayerArt.draw(g,player,atlas);
+            if (player.getArmor()>armor && atlas.insertions()!=inserts+1) throw new AssertionError("Armor module");
+            player.resetForNewRun(getGameMode());
+            int updated=atlas.insertions();
+            atlas.beginFrame();
+            PlayerArt.draw(g,player,atlas);
+            if (atlas.insertions()!=updated) throw new AssertionError("Reused ship");
             int previous = 0;
             for (Detail detail : Detail.values()) {
                 atlas.beginFrame(detail);

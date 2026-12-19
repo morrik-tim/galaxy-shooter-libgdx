@@ -2,6 +2,7 @@ package com.mrtgames.core.screens.menu;
 
 import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.entities.player.PlayerArt;
+import com.mrtgames.core.entities.player.PlayerDesign;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
@@ -14,11 +15,13 @@ public final class EvolutionMenu {
     private final List<Evolution.Hull> options;
     private int selected;
     private final List<Evolution> previews;
+    private final List<PlayerDesign> designs;
 
     public EvolutionMenu(long seed) {
         var current = GamePanel.player.progress().evolution();
         options = current.choices(seed);
         previews = options.stream().map(current::with).toList();
+        designs = options.stream().map(h -> PlayerDesign.preview(GamePanel.player,GamePanel.getGameMode(),h,seed)).toList();
     }
 
     public void select(int index) { selected = index; }
@@ -32,8 +35,6 @@ public final class EvolutionMenu {
         }
         return GamePanel.leftMouse && UiTheme.contains(mx, my, 200, 534, 306, 52);
     }
-
-    private record Preview(Evolution.Hull hull,int marks) {}
 
     public void draw(UiCanvas g) {
         var player = GamePanel.player;
@@ -58,10 +59,11 @@ public final class EvolutionMenu {
             card.setStroke(oldStroke);
             var preview = previews.get(i);
             double zoom = 2.45 * preview.size();
-            card.preview(new Preview(hull, Math.min(5,preview.mark())),87,y,32*zoom,brush -> {
+            var design = designs.get(i);
+            card.preview(design,87,y,32*zoom,brush -> {
                 brush.translate(16*zoom,16*zoom);
                 brush.scale(zoom,zoom);
-                PlayerArt.drawPreview(brush,preview);
+                PlayerArt.drawPreview(brush,design);
             });
             UiTheme.drawCenteredText(g, (i + 1) + "   " + hull.name(), 247, y - 17, UiTheme.BUTTON_FONT, hull.color);
             UiTheme.drawCenteredText(g, hull.bonus, 247, y + 7, UiTheme.BODY_FONT, UiTheme.TEXT);

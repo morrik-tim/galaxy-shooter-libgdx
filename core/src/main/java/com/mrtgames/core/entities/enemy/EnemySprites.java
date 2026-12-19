@@ -2,6 +2,9 @@ package com.mrtgames.core.entities.enemy;
 
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.spawning.ShipSpec.Role;
+import com.mrtgames.core.rendering.sprites.ShipAssembly;
+import static com.mrtgames.core.rendering.sprites.ShipAssembly.Module.*;
+import static com.mrtgames.core.rendering.sprites.ShipAssembly.mount;
 import com.mrtgames.core.ui.UiTheme;
 
 import java.awt.BasicStroke;
@@ -67,11 +70,19 @@ public final class EnemySprites {
         var hull = new java.awt.Polygon();
         for (int i = 0; i < edge.length; i += 2) hull.addPoint(edge[i], edge[i + 1]);
         for (int i = edge.length - 4; i > 0; i -= 2) hull.addPoint(-edge[i], edge[i + 1]);
-        var image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB_PRE);
-        Graphics2D g = image.createGraphics();
-        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-        g.translate(size / 2, size / 2);
-        g.scale(size / 64.0, size / 64.0);
+        return ShipAssembly.bake(size,64,g -> assemble(g,hull,variant,type,rank,hit));
+    }
+
+    private static void assemble(Graphics2D g, java.awt.Polygon hull, int variant, int type, int rank, boolean hit) {
+        Role role = Role.values()[type];
+        Color accent = hit ? UiTheme.DANGER : variant == 1 ? UiTheme.GOLD : variant == 2 ? UiTheme.CYAN : UiTheme.TEXT;
+        // Место крепления двигателей следует за контуром кормы конкретного варианта.
+        double offset = 8 + variant * 2;
+        int stern = 24;
+        while (stern > 0 && !hull.contains(offset,stern)) stern--;
+        for (int side : new int[]{-1,1}) {
+            mount(g,ENGINE,side*offset,stern,8+rank*2,12,-side*variant*6,accent);
+        }
         Color metal = hit ? UiTheme.DANGER : new Color(PAINT[type]);
         g.setPaint(new java.awt.GradientPaint(-19,-18,metal,18,20,metal.darker().darker()));
         g.fill(hull);
@@ -83,10 +94,14 @@ public final class EnemySprites {
         g.fillPolygon(new int[]{0,-30,-10,0}, new int[]{-30,20,18,10}, 4);
         g.setColor(new Color(5, 13, 34, 100));
         g.fillPolygon(new int[]{0,30,12,0}, new int[]{-30,22,14,8}, 4);
-        g.setColor(new Color(0x182940));
-        g.fillOval(-8,-11,16,21);
-        g.setColor(variant == 1 ? UiTheme.GOLD : variant == 2 ? UiTheme.CYAN : UiTheme.TEXT);
-        g.fillOval(-4,-7,7,9);
+        mount(g,CANOPY,0,-3,16+variant*2,20,0,accent);
+        if (rank>0) {
+            for (int side : new int[]{-1,1}) {
+                mount(g,PLATE,side*12,1,7+2*rank,13+rank*3,-side*22,metal);
+                if (rank==2) mount(g,PLATE,side*19,6,8,14,-side*22,metal);
+            }
+        }
+        g.setColor(accent);
         for (int stripe = 0; stripe <= rank; stripe++) {
             int y = 6 + stripe * 4;
             g.drawLine(-14,y,-9,y+2);
@@ -94,7 +109,7 @@ public final class EnemySprites {
         }
         // Знаки на корпусе различимы даже без ореола редкости.
         g.setColor(metal.brighter());
-        switch (Role.values()[type]) {
+        switch (role) {
             case SUPPORT -> {
                 g.fillRect(-8,-4,16,5);
                 g.fillRect(-2,-10,5,17);
@@ -112,7 +127,6 @@ public final class EnemySprites {
             }
             default -> { }
         }
-        g.dispose();
-        return image;
+
     }
 }

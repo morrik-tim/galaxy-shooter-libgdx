@@ -5,6 +5,9 @@ import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.effects.HullDamage;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.spawning.ShipSpec.Boss;
+import com.mrtgames.core.rendering.sprites.ShipAssembly;
+import static com.mrtgames.core.rendering.sprites.ShipAssembly.Module.*;
+import static com.mrtgames.core.rendering.sprites.ShipAssembly.mount;
 import com.mrtgames.core.ui.UiTheme;
 
 import java.awt.*;
@@ -37,17 +40,18 @@ final class BossArt {
     static BufferedImage layer(Boss type, int mask) {
         int id = type.ordinal();
         if (ATLAS[id][mask] != null) return ATLAS[id][mask];
-        var sprite = new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB_PRE);
-        var g = sprite.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.translate(256, 256);
-        g.scale(2.56, 2.56);
+        return ATLAS[id][mask] = ShipAssembly.bake(512,200,g -> assemble(g,type,mask));
+    }
+
+    private static void assemble(Graphics2D g, Boss type, int mask) {
+        int id = type.ordinal();
         g.setStroke(new BasicStroke(2));
         Color tint = ACCENTS[id];
         for (int side = -1; side <= 1; side += 2) {
             var h = (Graphics2D) g.create();
             h.scale(side, 1);
-            if ((mask & (side < 0 ? 1 : 2)) != 0) {
+            boolean intact = (mask & (side < 0 ? 1 : 2)) != 0;
+            if (intact) {
                 plate(h, STEEL, NIGHT, 22,-16, 66,-19, 67,22, 26,18);
                 switch (type) {
                     case MINI -> plate(h, tint.darker(), tint, 37,-12, 98,-42, 87,6, 57,30, 44,13);
@@ -87,6 +91,13 @@ final class BossArt {
             if (type == Boss.DREADNOUGHT) {
                 for (int z = 0; z < 3; z++) plate(h, STEEL, NIGHT, 4,27+z*11, 34-z*5,20+z*11, 28-z*5,32+z*11, 4,37+z*11);
             }
+            // Бортовое оборудование исчезает вместе с разрушенным модулем.
+            if (intact) {
+                mount(h,ENGINE,62,20,14+id*2,17,-12,side<0 ? UiTheme.CYAN : tint);
+                if (type != Boss.MINI) mount(h,PLATE,80,-19,16,19,24,tint);
+                if (type == Boss.FLAGSHIP) mount(h,JET,86,24,13,16,-32,tint);
+            }
+            mount(h,ENGINE,13, type == Boss.MINI ? 54 : 62,14+id*3,22,0,tint);
             h.dispose();
         }
         g.setColor(NIGHT);
@@ -96,8 +107,7 @@ final class BossArt {
         g.drawOval(-23,-23,46,46);
         g.setPaint(new RadialGradientPaint(0, 0, 18, new float[]{0,.45f,1}, new Color[]{Color.WHITE,tint,NIGHT}));
         g.fillOval(-18,-18,36,36);
-        g.dispose();
-        return ATLAS[id][mask] = sprite;
+
     }
 
     static int moduleMask(BossEncounter fight) {

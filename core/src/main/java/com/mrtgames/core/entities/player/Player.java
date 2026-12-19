@@ -16,6 +16,7 @@ public class Player {
     /** Размер спрайта на игровом поле; сами PNG-файлы имеют повышенное разрешение. */
     private static final double SHIP_SCALE = 1.75;
     static final int SPRITE_HEIGHT = 22;
+    static final double BARREL_SPACING = 4;
     /** Сохраняет прежнее положение изображения относительно координаты столкновения. */
     static final double SPRITE_CENTER_OFFSET_Y = 3.0;
     public static final int MAX_POWER_LEVEL = 5;
@@ -380,7 +381,7 @@ public class Player {
             double forwardY = -Math.cos(headingRadians);
             for (int projectile = 0; projectile < projectileCount; projectile++) {
                 double offset = projectile - (projectileCount - 1) / 2.0;
-                double sideOffset = scale() * 4 * offset;
+                double sideOffset = scale() * BARREL_SPACING * offset;
                 int spawnX = (int) Math.round(flight.x + forwardX * (SPRITE_HEIGHT * scale() / 2.0)
                         + spreadX * sideOffset);
                 int spawnY = (int) Math.round(flight.y + SPRITE_CENTER_OFFSET_Y

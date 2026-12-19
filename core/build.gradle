@@ -39,3 +39,12 @@ tasks.register('checkCollisions', JavaExec) {
     mainClass = 'com.mrtgames.core.simulation.combat.CollisionCheck'
 }
 tasks.named('check') { dependsOn 'checkCollisions' }
+
+tasks.register('checkShips', JavaExec) {
+    group = 'verification'
+    classpath = sourceSets.saveCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.entities.player.AssemblyCheck'
+    workingDir layout.buildDirectory.dir('ship-check').get().asFile
+    doFirst { workingDir.mkdirs() }
+}
+tasks.named('check') { dependsOn 'checkShips' }

@@ -124,6 +124,12 @@ public final class GameSettings {
         SYNC.draw(g, vsync ? "V-SYNC: ON" : "V-SYNC: OFF");
         String active = quality.mode() == VisualQuality.Mode.AUTO ? "AUTO / " + quality.detail() : quality.mode().name();
         QUALITY.draw(g, "GRAPHICS: " + active);
+        String materials = switch (quality.detail()) {
+            case LOW -> "BASIC SPRITES";
+            case MEDIUM -> "SURFACE LIGHTING + GLOW";
+            case HIGH -> "SURFACE LIGHTING + GLOW + EXPLOSIONS";
+        };
+        UiTheme.drawCenteredText(g, materials, 200, 404, UiTheme.LABEL_FONT, UiTheme.MUTED);
         BINDINGS.draw(g, "CONTROLS");
         BACK.draw(g, "BACK");
     }

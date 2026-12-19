@@ -31,6 +31,7 @@ public class Explosion {
 
     public boolean submit(ShipAtlas atlas, Graphics2D unused) {
         float life = (maxRadius-r)/(float)Math.max(1,maxRadius-initialRadius);
+        atlas.flash(x,y,maxRadius,life);
         var fx = atlas.effects().at(x,y,1,0,Math.max(0,Math.min(1,life)));
         if (atlas.detail() == Detail.LOW) {
             fx.ring(r,1.5,UiTheme.GOLD,1);

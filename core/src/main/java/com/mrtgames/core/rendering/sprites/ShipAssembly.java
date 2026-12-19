@@ -13,10 +13,48 @@ public final class ShipAssembly {
 
     private ShipAssembly() {}
 
+    // Копии Graphics2D наследуют список деталей, в том числе при зеркальном отражении крыла.
+    private static final RenderingHints.Key PARTS = new RenderingHints.Key(81) {
+        @Override public boolean isCompatibleValue(Object value) { return value instanceof java.util.List<?>; }
+    };
+    record Part(Module type, java.awt.geom.AffineTransform transform) {}
+    static final class Skin extends BufferedImage {
+        final java.util.List<Part> parts = new java.util.ArrayList<>();
+        Skin(int size) { super(size,size,BufferedImage.TYPE_INT_ARGB_PRE); }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void tag(Graphics2D g, Module type) {
+        var parts = (java.util.List<Part>)g.getRenderingHint(PARTS);
+        if (parts != null) parts.add(new Part(type,g.getTransform()));
+    }
+
+    /** Кабина базового спрайта и уже нарисованный реактор босса. */
+    public static void glass(Graphics2D g, double x, double y, double w, double h) {
+        var local = (Graphics2D)g.create();
+        local.translate(x,y);
+        local.scale(w/100,h/100);
+        tag(local,Module.CANOPY);
+        local.dispose();
+    }
+
+    public static BufferedImage damageLayer(BufferedImage source, int size) {
+        if (!(source instanceof Skin skin)) return new BufferedImage(size,size,BufferedImage.TYPE_INT_ARGB_PRE);
+        var copy = new Skin(size);
+        double ratio = (double)size/source.getWidth();
+        for (var part : skin.parts) {
+            var t = java.awt.geom.AffineTransform.getScaleInstance(ratio,ratio);
+            t.concatenate(part.transform);
+            copy.parts.add(new Part(part.type,t));
+        }
+        return copy;
+    }
+
     public static BufferedImage bake(int pixels, int units, Consumer<Graphics2D> build) {
-        var image = new BufferedImage(pixels,pixels,BufferedImage.TYPE_INT_ARGB_PRE);
+        var image = new Skin(pixels);
         var g = image.createGraphics();
         try {
+            g.setRenderingHint(PARTS,image.parts);
             g.translate(pixels/2.0,pixels/2.0);
             g.scale((double)pixels/units,(double)pixels/units);
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
@@ -37,6 +75,7 @@ public final class ShipAssembly {
             g.translate(x,y);
             g.rotate(Math.toRadians(angle));
             g.scale(w/100,h/100);
+            tag(g,part);
             switch (part) {
                 case GUN -> {
                     g.setColor(DARK);

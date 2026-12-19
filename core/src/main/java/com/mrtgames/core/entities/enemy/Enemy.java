@@ -485,7 +485,7 @@ public class Enemy {
         int stage = HullDamage.stage(health / (100.0 * maxHealth));
         var hull = EnemySprites.image(g, spec, hit, 2 * r);
         var sprite = HullDamage.sprite(hull, stage);
-        if (ships != null && ships.submit(sprite,x,y,r,Math.toDegrees(heading),cloaked ? .32f : 1f)) {
+        if (ships != null && ships.hull(sprite,x,y,r,Math.toDegrees(heading),cloaked ? .32f : 1f,stage,false)) {
             drawEffects(ships.effects(),heading,stage);
             if (dossier != null) {
                 repairs(ships.effects().at(x,y,1,Math.toDegrees(heading),cloaked ? .32f : 1));

@@ -107,6 +107,7 @@ final class BossArt {
         g.drawOval(-23,-23,46,46);
         g.setPaint(new RadialGradientPaint(0, 0, 18, new float[]{0,.45f,1}, new Color[]{Color.WHITE,tint,NIGHT}));
         g.fillOval(-18,-18,36,36);
+        ShipAssembly.glass(g,0,0,46,46);
 
     }
 
@@ -128,7 +129,7 @@ final class BossArt {
         }
         int stage = HullDamage.stage(hp);
         var hull = HullDamage.sprite(layer(type, moduleMask(fight)), stage);
-        if (ships == null || !ships.submit(hull, x, y, r, 0, 1)) {
+        if (ships == null || !ships.hull(hull, x, y, r, 0, 1,stage,false)) {
             g.drawImage(hull, -r, -r, r * 2, r * 2, null);
         }
         if (ships != null) {

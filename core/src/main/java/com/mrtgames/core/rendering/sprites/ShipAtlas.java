@@ -22,6 +22,13 @@ public final class ShipAtlas implements Disposable {
     private final java.nio.IntBuffer upload = BufferUtils.newIntBuffer(514 * 514);
     private final IdentityHashMap<BufferedImage, TextureRegion> regions = new IdentityHashMap<>();
     private final ArrayList<Ship> ships = new ArrayList<>();
+    private final ShipLighting lighting=new ShipLighting();
+    private boolean litFrame;
+    public int materialUploads() { return lighting.uploads(); }
+    public int materialPages() { return lighting.pageCount(); }
+    public int lights() { return lighting.lights(); }
+    public void flash(double x,double y,int size,float life) { lighting.flash(x,y,size,life); }
+
     private int count, left, top, rowHeight;
     private boolean full, repacking;
     private final CombatFx effects = new CombatFx(this);
@@ -33,7 +40,8 @@ public final class ShipAtlas implements Disposable {
     public int fallbacks() { return fallbacks; }
 
     private static final class Ship {
-        TextureRegion region;
+        TextureRegion region, lit;
+        int state;
         double[] sector;
         float x, y, width, height, angle, alpha, red, green, blue;
     }
@@ -63,11 +71,14 @@ public final class ShipAtlas implements Disposable {
 
     public void beginFrame(Detail detail) {
         this.detail = detail;
+        lighting.begin(detail);
+        litFrame=false;
         count = 0;
         // Не перезаписываем области, пока на них ссылаются команды текущего кадра.
         repacking = full;
         if (full) {
             resets++;
+            lighting.reset();
             regions.clear();
             page=texture;
             for (Texture t : extra) t.dispose();
@@ -81,6 +92,17 @@ public final class ShipAtlas implements Disposable {
     /** Если места нет, вызывающий код дорисует корпус в слое Java2D. */
     public boolean submit(BufferedImage image, double x, double y, double radius, double angle, float alpha) {
         return sprite(image, x, y, radius*2, radius*2, angle, java.awt.Color.WHITE, alpha);
+    }
+
+    /** Поворот и состояние передаются через цвет вершины, без смены uniform на каждом корабле. */
+    public boolean hull(BufferedImage image,double x,double y,double radius,double angle,float alpha,
+                        int damage,boolean overheated) {
+        if (!submit(image,x,y,radius,angle,alpha)) return false;
+        Ship ship=ships.get(count-1);
+        ship.lit=lighting.prepare(ship.region,image,upload);
+        ship.state=damage+(overheated ? 128 : 0);
+        litFrame |= ship.lit!=null;
+        return true;
     }
 
     /** Цвет умножаем на прозрачность для того же режима смешивания, что и у корпусов. */
@@ -99,6 +121,7 @@ public final class ShipAtlas implements Disposable {
         if (count == ships.size()) ships.add(new Ship());
         Ship ship = ships.get(count++);
         ship.region = region;
+        ship.lit=null;
         ship.sector = null;
         ship.x = (float)x;
         ship.y = (float)y;
@@ -180,26 +203,53 @@ public final class ShipAtlas implements Disposable {
     }
 
     public void draw(SpriteBatch batch, float offsetX, float offsetY) {
+        boolean active=litFrame && lighting.available();
+        if (!active) {
+            render(batch,offsetX,offsetY,false);
+            return;
+        }
+        var previous=batch.getShader();
+        try {
+            lighting.start(batch,offsetX,offsetY);
+            render(batch,offsetX,offsetY,true);
+        } finally {
+            batch.setShader(previous);
+            batch.setColor(1,1,1,1);
+        }
+    }
+
+    private void render(SpriteBatch batch,float offsetX,float offsetY,boolean active) {
+        Texture page=null;
         for (int i = 0; i < count; i++) {
             Ship ship = ships.get(i);
             float a = ship.alpha, w = ship.width/2, h = ship.height/2;
-            batch.setColor(ship.red*a, ship.green*a, ship.blue*a, a);
+            if (active && page!=ship.region.getTexture()) {
+                page=ship.region.getTexture();
+                lighting.bind(batch,page);
+            }
+            boolean lit=active && ship.lit!=null;
+            if (lit) {
+                float c=com.badlogic.gdx.math.MathUtils.cosDeg(ship.angle);
+                float s=com.badlogic.gdx.math.MathUtils.sinDeg(ship.angle);
+                batch.setColor(.5f+.5f*c,.5f+.5f*s,ship.state/255f,a);
+            } else batch.setColor(ship.red*a, ship.green*a, ship.blue*a, a);
             if (ship.sector != null) {
                 drawFragment(batch,ship,offsetX+ship.x,offsetY+ship.y);
                 continue;
             }
-            batch.draw(ship.region, offsetX + ship.x - w, offsetY + ship.y - h,
+            batch.draw(lit ? ship.lit : ship.region, offsetX + ship.x - w, offsetY + ship.y - h,
                     w, h, ship.width, ship.height, 1, 1, ship.angle);
         }
         batch.setColor(1, 1, 1, 1);
     }
 
     @Override public void dispose() {
+        lighting.dispose();
         for (Texture t : extra) t.dispose();
         texture.dispose();
         regions.clear();
         ships.clear();
     }
 
-    public int texturePixels() { return (1+extra.size()) * SIZE * SIZE; }
+    public int texturePixels() { return (1+extra.size()+lighting.pageCount()) * SIZE * SIZE; }
 }

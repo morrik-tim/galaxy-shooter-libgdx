@@ -33,7 +33,7 @@ public final class HullDamage {
         if (CACHE.size() > LIMIT) CACHE.remove(CACHE.keySet().iterator().next());
         if (levels[stage - 1] != null) return levels[stage - 1];
         int size = Math.min(256, Math.max(source.getWidth(), source.getHeight()));
-        var result = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB_PRE);
+        var result = com.mrtgames.core.rendering.sprites.ShipAssembly.damageLayer(source,size);
         var g = result.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);

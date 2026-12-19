@@ -55,8 +55,8 @@ public final class PlayerArt {
             double scale=player.scale(), heading=flight.headingDegrees;
             var fx=ships.effects().at(drawCenterX,drawCenterY,scale,heading,1);
             engines(fx,flight,progress.rank(ShipProgress.SystemType.THRUST)-1);
-            if (ships.submit(sprite,
-                    drawCenterX,drawCenterY,16*scale,heading,1)) {
+            if (ships.hull(sprite,
+                    drawCenterX,drawCenterY,16*scale,heading,1,stage,fault==ShipFault.OVERHEAT)) {
                 if (stage >= 3) HullDamage.plume(fx.at(drawCenterX,drawCenterY,scale*Player.SPRITE_HEIGHT/100,heading,1),stage,0);
                 fx.at(drawCenterX,drawCenterY,scale,heading,1);
                 if (progress.breachThroughWave()>0) {

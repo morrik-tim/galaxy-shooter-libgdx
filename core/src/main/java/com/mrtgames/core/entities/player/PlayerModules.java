@@ -23,7 +23,10 @@ final class PlayerModules {
         weapons(g,model,accent);
         if (sprite != null) g.drawImage(sprite,-11,-Player.SPRITE_HEIGHT/2,23,Player.SPRITE_HEIGHT,null);
         equipment(g,model,accent);
-        if (hull == null) return;
+        if (hull == null) {
+            com.mrtgames.core.rendering.sprites.ShipAssembly.glass(g,0,-3.3,6.3,7.1);
+            return;
+        }
         mount(g,CANOPY,0,-3.3,6.3,7.1,0,accent);
         g.setColor(accent);
         for (int i=0; i<model.marks(); i++) g.fillRect(-1,1+i*2,2,1);

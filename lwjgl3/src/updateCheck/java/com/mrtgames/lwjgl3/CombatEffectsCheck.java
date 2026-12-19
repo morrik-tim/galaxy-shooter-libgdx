@@ -60,6 +60,7 @@ final class CombatEffectsCheck {
             atlas.beginFrame();
             PlayerArt.draw(g,player,atlas);
             if (atlas.insertions()!=updated) throw new AssertionError("Reused ship");
+            MaterialCheck.run(atlas,batch);
             int previous = 0;
             for (Detail detail : Detail.values()) {
                 atlas.beginFrame(detail);

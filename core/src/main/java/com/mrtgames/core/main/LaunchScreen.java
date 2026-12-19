@@ -20,6 +20,7 @@ final class LaunchScreen {
     private static final Color AMBER=new Color(255,176,58);
     private static final Font TITLE=UiTheme.TITLE_FONT.deriveFont(44f);
     private int completed;
+    private boolean runningTask;
     private float elapsed, progress, hold;
 
     void add(String label,Runnable action) { tasks.add(new Task(label,action)); }
@@ -27,11 +28,19 @@ final class LaunchScreen {
     boolean finished() { return hold>=.25f; }
 
     void advance(float delta) {
+        // При смене полноэкранного режима GLFW может синхронно вызвать render() из resize.
+        // Вложенный кадр только показывает текущую заставку, не меняя очередь и время.
+        if (runningTask) return;
         float dt=Math.min(.04f,Math.max(0,delta));
         // Первым кадром выводим заставку. Тяжёлые задачи разносим во времени.
         if (elapsed>0 && completed<tasks.size() && elapsed>=completed*(DURATION*.74f/tasks.size())) {
-            tasks.get(completed).action.run();
-            completed++;
+            runningTask=true;
+            try {
+                tasks.get(completed).action.run();
+                completed++;
+            } finally {
+                runningTask=false;
+            }
         }
         elapsed+=dt;
         float t=Math.min(1,elapsed/DURATION);

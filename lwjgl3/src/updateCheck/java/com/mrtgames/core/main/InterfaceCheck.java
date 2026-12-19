@@ -17,6 +17,21 @@ public final class InterfaceCheck {
     private final GalaxyShooterGame game;
     private final GalaxyShooterGame.FrameStats stats = new GalaxyShooterGame.FrameStats();
 
+    /** Воспроизводим синхронный вызов render при восстановлении оконного режима. */
+    public static void checkLaunchReentry() {
+        var loading=new LaunchScreen();
+        var calls=new StringBuilder();
+        loading.add("PROFILE",()->{
+            calls.append('A');
+            if (calls.length()==1) loading.advance(.04f);
+        });
+        loading.add("PROJECTILES",()->calls.append('B'));
+        loading.add("ATLAS",()->calls.append('C'));
+        for (int i=0;i<300 && !loading.finished();i++) loading.advance(1f/60);
+        if (!loading.finished() || !calls.toString().equals("ABC"))
+            throw new AssertionError("Повторная загрузка при resize: "+calls);
+    }
+
     public InterfaceCheck(GalaxyShooterGame game) { this.game=game; }
 
     private int scoreHash;

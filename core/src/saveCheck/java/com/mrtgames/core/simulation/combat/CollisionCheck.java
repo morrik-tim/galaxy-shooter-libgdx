@@ -34,7 +34,7 @@ public final class CollisionCheck {
                 prev = i;
                 link = grid.next(link);
             }
-            if (enemies.get(i).contact(x,y,Bullet.RADIUS) != MISS)
+            if (enemies.get(i).contact(x,y,Bullet.radius()) != MISS)
                 check(candidate, "Пропущено попадание при " + x + ", " + y);
         }
         check(link == -1, "Лишняя или повторная цель");
@@ -60,7 +60,7 @@ public final class CollisionCheck {
                 compare(grid,Math.nextDown((double)x),Math.nextDown((double)y));
             }
             for (var e:enemies) {
-                double d=e.getR()+Bullet.RADIUS;
+                double d=e.getR()+Bullet.radius();
                 compare(grid,e.getX(),e.getY());
                 compare(grid,e.getX()+d,e.getY());
                 compare(grid,e.getX()-d,e.getY());

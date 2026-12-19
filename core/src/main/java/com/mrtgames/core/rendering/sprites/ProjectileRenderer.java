@@ -10,6 +10,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Disposable;
 import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.main.GamePanel;
 
 import java.util.List;
 
@@ -75,15 +76,17 @@ public final class ProjectileRenderer implements Disposable {
     }
 
     private void drawShots(SpriteBatch batch, List<Bullet> shots, float offsetX, float offsetY) {
+        float size = (float)GamePanel.shotScale();
+        float half = 5 * size, trailHalf = 1.5f * size;
         for (int i = 0; i < shots.size(); i++) {
             Bullet shot = shots.get(i);
             float x = offsetX + (float) shot.getX(), y = offsetY + (float) shot.getY();
             float dx = (float) shot.velocityX(), dy = (float) shot.velocityY();
-            float length = (float) Math.sqrt(dx * dx + dy * dy);
+            float length = size * (float) Math.sqrt(dx * dx + dy * dy);
             float angle = (float) Math.toDegrees(Math.atan2(dy, dx));
-            batch.draw(trail, x - length, y - 1.5f, length, 1.5f, length, 3, 1, 1, angle);
+            batch.draw(trail, x - length, y - trailHalf, length, trailHalf, length, 2 * trailHalf, 1, 1, angle);
             int kind = shot.missile ? 3 : shot.piercing() ? 1 : shot.canBounce() ? 2 : 0;
-            batch.draw(tips[kind], x - 5, y - 5, 10, 10);
+            batch.draw(tips[kind], x - half, y - half, 2 * half, 2 * half);
         }
     }
 

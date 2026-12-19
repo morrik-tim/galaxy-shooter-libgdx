@@ -26,7 +26,8 @@ public class Enemy {
     /** Координаты, скорость, радиус, запас здоровья, тип и ранг задают поведение врага. */
     private double x;
     private double y;
-    private final int r;
+    private final int baseRadius;
+    private int r;
     private double dx;
     private double dy;
     private final ShipSpec spec;
@@ -130,20 +131,21 @@ public class Enemy {
             default -> Style.DRIFTER;
         };
         int tier = spec.boss().ordinal();
-        r = spec.role().radius + (rank - 1) * 4 + tier * 9;
+        baseRadius = spec.role().radius + (rank - 1) * 4 + tier * 9;
+        r = scaledRadius();
         double growth = (wave - 1.0) / (wave + 39.0);
         // Новые противники растут вместе с поколением. Уже появившиеся сохраняют здоровье.
         // Дополнительная прочность набирается по уровням после первой эволюции.
         int level = GamePanel.player == null ? 1 : GamePanel.player.progress().level();
         double growthAfterEvolution = Math.max(0, level - ShipProgress.LEVELS_PER_MARK - 1)
                 / (double) ShipProgress.LEVELS_PER_MARK;
-        maxHealth = (int) Math.round((1 + .5 * growthAfterEvolution) * (r - 6) * (1 + 0.50 * growth) * spec.rarity().health)
+        maxHealth = (int) Math.round((1 + .5 * growthAfterEvolution) * (baseRadius - 6) * (1 + 0.50 * growth) * spec.rarity().health)
                 + rivalLevel * 3 + tier * 8;
         health = maxHealth * 100;
         boss = spec.boss() == Boss.NONE ? null : new BossEncounter(spec, maxHealth);
         armor = has(Mod.ARMOR) ? 2 + rivalLevel : 0;
         shields = has(Mod.SHIELD) ? 2 : 0;
-        speed = Math.max(0.72, 3.55 - 0.075 * r) * GamePanel.getGameMode().getEnemySpeedMultiplier()
+        speed = Math.max(0.72, 3.55 - 0.075 * baseRadius) * GamePanel.getGameMode().getEnemySpeedMultiplier()
                 * (1 + 0.22 * growth);
         x = r + rng.nextDouble() * (GamePanel.fieldWidth() - 2 * r);
         y = -r;
@@ -156,6 +158,12 @@ public class Enemy {
 
     public double getY() {
         return this.y;
+    }
+
+    /** Размер меняется вместе с ареной, а скорость, здоровье и награды зависят от исходного корпуса. */
+    private int scaledRadius() {
+        double scale = spec.boss() == Boss.NONE ? GamePanel.shipScale() : GamePanel.bossScale();
+        return (int)Math.round(baseRadius * scale);
     }
 
     public int getR() {
@@ -552,6 +560,7 @@ public class Enemy {
 
     /** Сохраняет положение относительно границ при изменении пропорций окна. */
     public void resizeField(double ratio) {
+        r = scaledRadius();
         x *= ratio;
         previousX = (int) Math.round(previousX * ratio);
         warpX *= ratio;

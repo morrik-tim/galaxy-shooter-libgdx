@@ -117,7 +117,7 @@ final class ShipFlight {
     private void updatePosition(Player player) {
         this.x += this.velocityX * FIXED_STEP_SECONDS;
         this.y += this.velocityY * FIXED_STEP_SECONDS;
-        int margin = (int) Math.ceil(MOVEMENT_MARGIN * player.progress().evolution().size());
+        int margin = (int) Math.ceil(MOVEMENT_MARGIN * GamePanel.shipScale() * player.progress().evolution().size());
         if (this.x < margin) {
             this.x = margin;
             if (this.velocityX < 0.0) this.velocityX = 0.0;

@@ -4,6 +4,9 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.mrtgames.core.screens.menu.EvolutionMenu;
+import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.screens.settings.Controls;
 import com.mrtgames.core.screens.settings.GameSettings;
 
@@ -46,6 +49,35 @@ public final class InterfaceCheck {
 
     private static void expectDetail(String value) {
         if (!GameSettings.detail().name().equals(value)) throw new AssertionError("Expected "+value);
+    }
+
+    private void checkScale() {
+        var roles = ShipSpec.Role.values();
+        var group = new java.util.ArrayList<Enemy>();
+        for (int i=0; i<10; i++) {
+            var spec = new ShipSpec(roles[i],1,ShipSpec.Rarity.COMMON,java.util.Set.of(),ShipSpec.Boss.NONE,0,1009L*i+33);
+            var e = new Enemy(spec, 25);
+            for (int tick=0; tick<50+i*7; tick++) e.update();
+            group.add(e);
+        }
+        enemies.addAll(group);
+        var shots = new java.util.ArrayList<Bullet>();
+        for (int i=0; i<6; i++)
+            shots.add(new Bullet(270,player.getX(),player.getY()-50-i*48,player.progress(),i==5));
+        bullets.addAll(shots);
+        capture("arena");
+        for (int width : new int[]{1280,2560,3840}) {
+            game.resize(width,width*9/16);
+            if (group.get(0).getR()!=11 || player.getR()!=19 || shots.get(0).getR()!=3)
+                throw new AssertionError("16:9 scale");
+        }
+        game.resize(480,900);
+        if (group.get(0).getR()!=8 || player.getR()!=14 || shots.get(0).getR()!=2)
+            throw new AssertionError("Portrait scale");
+        game.resize(1920,1080);
+        if (group.get(0).getR()!=11) throw new AssertionError("Resize round trip");
+        bullets.removeAll(shots);
+        enemies.removeAll(group);
     }
 
     public void run() {
@@ -118,6 +150,7 @@ public final class InterfaceCheck {
         capture("confirm");
         states=STATES.PLAY;
         capture("hud");
+        checkScale();
         player.gainScore();
         capture("score");
         var model = new com.mrtgames.core.spawning.ShipSpec(

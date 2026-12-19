@@ -33,6 +33,11 @@ public class GamePanel
     public final static int HEIGHT = 600;
     private static int fieldWidth = WIDTH;
     private static boolean wideHud;
+    private static double shipScale = 1, bossScale = 1, shotScale = 1;
+
+    public static double shipScale() { return shipScale; }
+    public static double bossScale() { return bossScale; }
+    public static double shotScale() { return shotScale; }
 
     public static int fieldWidth() { return fieldWidth; }
     public static boolean wideHud() { return wideHud; }
@@ -48,6 +53,12 @@ public class GamePanel
         if (next == fieldWidth) return;
         double ratio = (double) next / fieldWidth;
         fieldWidth = next;
+        // Привязываем масштаб к ширине арены в игровых единицах, а не к плотности пикселей.
+        // От портретного окна до 16:9 размер растёт плавно, на сверхшироком экране ограничен.
+        double wide = Math.max(0, Math.min(1, (next - 480.0) / (716 * 16.0 / 9 - 480)));
+        shipScale = 1 + .35 * wide;
+        bossScale = 1 + .15 * wide;
+        shotScale = 1 + .50 * wide;
         if (player == null) return;
         player.resizeField(ratio);
         bullets.forEach(b -> b.resizeField(ratio));

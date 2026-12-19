@@ -59,7 +59,7 @@ final class EnemyRewards {
             }
             if (chosen != null) GamePanel.powerUps.add(new PowerUp(chosen.token, x + offset, y));
         }
-        if (enemy.getRank() < 2 && enemy.getR() < 20 && enemy.boss() == null) return;
+        if (enemy.getRank() < 2 && enemy.spec().role().radius < 20 && enemy.boss() == null) return;
         if (ship.perk(Perk.SALVAGE) > 0 && ship.hp() < ship.maxHp()) {
             double scrapY = y < GamePanel.HEIGHT / 2.0 ? y + 30 : y - 30;
             GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_SCRAP, x, scrapY));

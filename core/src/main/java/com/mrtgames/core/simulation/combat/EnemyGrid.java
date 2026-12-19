@@ -36,7 +36,7 @@ final class EnemyGrid {
             Enemy e = enemies.get(i);
             if (e.isDead()) continue;
             // Расширяем границы на радиус пули. Центр снаряда проверяет ровно одну ячейку.
-            int reach = e.getR() + Bullet.RADIUS;
+            double reach = e.getR() + Bullet.radius();
             int left = column(e.getX() - reach), right = column(e.getX() + reach);
             int top = row(e.getY() - reach), bottom = row(e.getY() + reach);
             for (int y = top; y <= bottom; y++) {

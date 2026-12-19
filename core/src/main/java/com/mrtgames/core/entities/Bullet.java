@@ -7,7 +7,7 @@ import com.mrtgames.core.main.GamePanel;
 
 /** Снаряд игрока: летит по заданному углу и удаляется за границами игрового поля. */
 public class Bullet {
-    public static final int RADIUS = 2;
+    public static double radius() { return 2 * GamePanel.shotScale(); }
     private double x;
     private double y;
     private double dx;
@@ -63,7 +63,7 @@ public class Bullet {
     }
 
     public double getR() {
-        return RADIUS;
+        return radius();
     }
 
     /** Помечает снаряд, попавший во врага, для удаления после прохода по списку. */
@@ -98,7 +98,10 @@ public class Bullet {
         boolean wallX = x < 0 || x > GamePanel.fieldWidth();
         boolean wallY = y < 0 || y > GamePanel.HEIGHT;
         if (!wallX && !wallY) return false;
-        if (bounces == 0) return x < -RADIUS || x > GamePanel.fieldWidth() + RADIUS || y < -RADIUS || y > GamePanel.HEIGHT + RADIUS;
+        if (bounces == 0) {
+            double r = radius();
+            return x < -r || x > GamePanel.fieldWidth() + r || y < -r || y > GamePanel.HEIGHT + r;
+        }
         // В углу отражаем обе координаты, сохраняя остаток шага и списывая один отскок.
         bounces--;
         if (wallX) {

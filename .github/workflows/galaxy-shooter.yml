@@ -3,7 +3,7 @@ name: Galaxy Shooter CI
 on:
   push:
     branches: ['**']
-    tags: ['v*']
+    tags: ['v*', 'itch-sync-v*']
   pull_request:
   workflow_dispatch:
 
@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   build:
+    if: ${{ !startsWith(github.ref, 'refs/tags/itch-sync-v') }}
     runs-on: windows-2025
     timeout-minutes: 25
     outputs:
@@ -62,7 +63,7 @@ jobs:
   release:
     needs: build
     concurrency: galaxy-shooter-publication
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -92,3 +93,50 @@ jobs:
           gh release create "v$VERSION" --verify-tag --draft --notes-file notes.md \
             --title "Galaxy Shooter $VERSION" "$base-Setup.exe" "$base-SHA256.txt"
           gh release edit "v$VERSION" --draft=false --latest
+
+  itch:
+    name: Publish stable Windows installer to itch.io
+    needs: release
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' &&
+          (needs.release.result == 'success' ||
+           (needs.release.result == 'skipped' && startsWith(github.ref_name, 'itch-sync-v'))) }}
+    runs-on: ubuntu-latest
+    concurrency: galaxy-shooter-publication
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Fetch and verify the current stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#itch-sync-}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" == "$tag" ]]
+          version="${tag#v}"
+          base="Galaxy-Shooter-$version"
+          gh release download "$tag" -p "$base-Setup.exe" -p "$base-SHA256.txt"
+          hash=$(sha256sum "$base-Setup.exe" | cut -d' ' -f1)
+          [[ "$(tr -d '\r' < "$base-SHA256.txt")" == "$hash  $base-Setup.exe" ]]
+          mkdir package
+          mv "$base-Setup.exe" package/
+          echo "ITCH_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Verify the official Butler binary
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --proto '=https' -o butler.zip \
+            https://github.com/itchio/butler/releases/download/v15.32.0/butler-linux-amd64.zip
+          echo '5db7b053fc9b578b86ffaf3520a12b952eb95c9225171cc5720dfbc9fe4574b3  butler.zip' | sha256sum --check
+          unzip -q butler.zip
+          chmod +x linux-amd64/butler
+          ./linux-amd64/butler version
+      - name: Push only the verified installer
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$BUTLER_API_KEY" || { echo "::error::Missing BUTLER_API_KEY"; exit 1; }
+          ./linux-amd64/butler push package morrik-tim/galaxy-shooter:windows-installer --userversion "$ITCH_VERSION"

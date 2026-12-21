@@ -9,7 +9,7 @@
 [![Скачать для Windows x64](https://img.shields.io/badge/Windows_x64-Скачать_игру-53DDF2?style=for-the-badge)](https://github.com/morrik-tim/galaxy-shooter-libgdx/releases/latest)
 [![Сборка](https://github.com/morrik-tim/galaxy-shooter-libgdx/actions/workflows/galaxy-shooter.yml/badge.svg?branch=feature%2Fgpu-renderer)](https://github.com/morrik-tim/galaxy-shooter-libgdx/actions/workflows/galaxy-shooter.yml)
 
-[Управление](#управление) · [Справочник](#противники) · [История версий](CHANGELOG.md) · [Сборка проекта](docs/BUILD.md)
+[Управление](#управление) · [Справочник](#противники) · [История версий](CHANGELOG.md) · [Сборка проекта](docs/BUILD.md) · [План развития](docs/ROADMAP.md)
 
 </div>
 

@@ -97,6 +97,7 @@ public class GamePanel
     public static Menu menu;
     public static GameOver gameOver;
     static EvolutionMenu evolutionMenu;
+    public static com.mrtgames.core.screens.menu.PartsMenu partsMenu;
     public static final ShipReport shipReport = new ShipReport();
     public static Audio a_fire;
     public static Audio a_dead;
@@ -175,11 +176,15 @@ public class GamePanel
         this.updateAccumulator += clampedDelta;
         while (this.updateAccumulator >= 1f / UPDATE_RATE) {
             if (states == STATES.PLAY) {
-                if (!player.progress().ready()) this.simulation.update();
+                if (!player.progress().ready() && !player.progress().awaitingPart()) this.simulation.update();
                 if (states == STATES.PLAY && player.progress().ready()) {
                     clearRunInput();
                     evolutionMenu = new EvolutionMenu(simulation.runSeed());
                     states = STATES.EVOLUTION;
+                } else if (states == STATES.PLAY && player.progress().awaitingPart()) {
+                    clearRunInput();
+                    partsMenu = new com.mrtgames.core.screens.menu.PartsMenu(simulation.runSeed(), player.progress());
+                    states = STATES.PARTS;
                 }
                 ++this.updates;
             }
@@ -207,12 +212,13 @@ public class GamePanel
             case MENU -> menu.update();
             case GAMEOVER -> gameOver.update();
             case REPORT -> shipReport.update();
+            case PARTS -> { if (leftMouse && partsMenu.update()) confirmPart(); }
             case EVOLUTION -> {
                 if (leftMouse && evolutionMenu.update()) confirmEvolution();
             }
             case CONFIRM_RESTART -> { /* Обрабатывается до шага симуляции. */ }
         }
-        if (a_msc == null || states == STATES.EVOLUTION) return;
+        if (a_msc == null || states == STATES.EVOLUTION || states == STATES.PARTS) return;
         if (states == STATES.PLAY) {
             if (a_msc.isPlaying()) a_msc.stop();
         } else if (!a_msc.isPlaying()) {
@@ -225,6 +231,14 @@ public class GamePanel
     }
 
     static long activeSeed() { return session.simulation.runSeed(); }
+
+    public static void confirmPart() {
+        if (states != STATES.PARTS) return;
+        player.progress().choosePart(partsMenu.choice());
+        partsMenu = null;
+        clearRunInput();
+        states = STATES.PLAY;
+    }
 
     public static void confirmEvolution() {
         if (states != STATES.EVOLUTION) return;
@@ -362,7 +376,7 @@ public class GamePanel
         CONFIRM_RESTART,
         /** Активная игровая сессия. */
         PLAY,
-        EVOLUTION,
+        PARTS, EVOLUTION,
         REPORT,
         /** Пауза. */
         MENU,

@@ -1,0 +1,74 @@
+package com.mrtgames.core.screens.menu;
+
+import com.mrtgames.core.entities.player.progression.Loadout;
+import com.mrtgames.core.entities.player.progression.Loadout.Part;
+import com.mrtgames.core.entities.player.progression.ShipProgress;
+import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.ui.UiCanvas;
+import com.mrtgames.core.ui.UiTheme;
+import java.awt.Color;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Random;
+
+/** Состав предложений восстанавливается из ключа забега, уровня и очереди наград. */
+public final class PartsMenu {
+    private static final Color[] COLORS = {UiTheme.TEXT, new Color(0x70efa5), UiTheme.CYAN,
+            new Color(0xc891ff), UiTheme.GOLD};
+    private final List<Part> options;
+    private final Loadout[] designs = new Loadout[3];
+    private int selected;
+
+    public PartsMenu(long seed, ShipProgress ship) {
+        var pool = new ArrayList<Part>();
+        var random = new Random(seed ^ (ship.level() * 0x9E3779B97F4A7C15L) ^ ship.pending());
+        for (Part part : Part.values()) {
+            if (part != Part.STOCK && ship.loadout().at(part.slot).part() != part) pool.add(part);
+        }
+        options = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            int sum = 0;
+            Part pick = null;
+            for (Part part : pool) {
+                int weight = 1 << (4 - part.rarity.ordinal());
+                if (ship.loadout().count(part.set) > 0) weight *= 2;
+                sum += weight;
+                if (random.nextInt(sum) < weight) pick = part;
+            }
+            options.add(pick);
+            designs[i] = ship.loadout().with(pick.slot, pick);
+            pool.remove(pick);
+        }
+    }
+
+    public void select(int i) { selected = Math.floorMod(i, 3); }
+    public void move(int step) { select(selected + step); }
+    public Loadout choice() { return designs[selected]; }
+
+    public boolean update() {
+        int x = GamePanel.mouseX, y = GamePanel.mouseY;
+        for (int i = 0; i < 3; i++) if (UiTheme.contains(x, y, 200, 150 + 125*i, 340, 112)) select(i);
+        return UiTheme.contains(x, y, 200, 525, 285, 42);
+    }
+
+    public void draw(UiCanvas g) {
+        var player = GamePanel.player;
+        UiTheme.drawPanel(g, 200, 300, 372, 560);
+        UiTheme.drawTitle(g, "CHOOSE PART", 200, 72, UiTheme.CYAN);
+        for (int i = 0; i < 3; i++) {
+            var part = options.get(i);
+            var next = designs[i];
+            int y = 150 + 125*i;
+            UiTheme.drawButton(g, (i+1) + "   " + part.label, 200, y-31, 316, 34, i==selected, i==selected);
+            UiTheme.drawCenteredText(g, part.rarity + "   /   " + part.set + "   " + next.count(part.set) + "/5",
+                    200, y+5, UiTheme.LABEL_FONT, COLORS[part.rarity.ordinal()]);
+            UiTheme.drawCenteredText(g, "REPLACES " + player.progress().loadout().at(part.slot).part().label
+                    + "   /   " + part.slot, 200, y+25, UiTheme.LABEL_FONT, UiTheme.MUTED);
+            UiTheme.drawCenteredText(g, String.format(Locale.ROOT, "DMG %d%%    LOAD %.1f KG    THRUST %.1f%%",
+                    player.damagePercent(next), player.payloadKg(next), 100*player.thrustFactor(next)),
+                    200, y+46, UiTheme.LABEL_FONT, UiTheme.TEXT);
+        }
+        UiTheme.drawButton(g, "INSTALL", 200, 525, 285, 42, false, true);
+    }
+}

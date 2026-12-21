@@ -8,8 +8,8 @@ import java.util.StringJoiner;
 /** Неизменяемая сборка. Масса и множители заданы относительно штатных деталей. */
 public final class Loadout {
     public enum Slot { NOSE, COCKPIT, LEFT_WING, HULL, RIGHT_WING, LEFT_SIDE, RIGHT_SIDE, STERN }
-    public enum Rarity { COMMON, UNCOMMON }
-    public enum SetName { NONE, DEADEYE, VELOCITY, INFERNO, PLASMA, CRYO, DEMOLITION }
+    public enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY }
+    public enum SetName { NONE, BASTION, ARSENAL, DEADEYE, VELOCITY, INFERNO, PLASMA, CRYO, DEMOLITION }
 
     public enum Part {
         STOCK(null, "STANDARD", Rarity.COMMON, SetName.NONE, 0, 0, 0),
@@ -19,6 +19,34 @@ public final class Loadout {
         ENERGY(Slot.NOSE, "ENERGY", Rarity.UNCOMMON, SetName.PLASMA, 5, -10, 0),
         CRYO(Slot.NOSE, "CRYO", Rarity.UNCOMMON, SetName.CRYO, 8, -10, 0),
         EXPLOSIVE(Slot.NOSE, "EXPLOSIVE", Rarity.UNCOMMON, SetName.DEMOLITION, 14, -20, 0),
+        INFERNO_COCKPIT(Slot.COCKPIT, "THERMAL VISION", Rarity.COMMON, SetName.INFERNO, 2, 2, 0),
+        INFERNO_HULL(Slot.HULL, "THERMAL CORE", Rarity.UNCOMMON, SetName.INFERNO, 2, 3, 0),
+        INFERNO_LEFT_WING(Slot.LEFT_WING, "THERMAL L FIN", Rarity.RARE, SetName.INFERNO, 2, 0, 5),
+        INFERNO_RIGHT_WING(Slot.RIGHT_WING, "THERMAL R FIN", Rarity.EPIC, SetName.INFERNO, 2, 0, 6),
+        INFERNO_LEFT_SIDE(Slot.LEFT_SIDE, "THERMAL L POD", Rarity.LEGENDARY, SetName.INFERNO, 2, 6, 0),
+        INFERNO_RIGHT_SIDE(Slot.RIGHT_SIDE, "THERMAL R POD", Rarity.COMMON, SetName.INFERNO, 2, 2, 0),
+        INFERNO_STERN(Slot.STERN, "THERMAL DRIVE", Rarity.UNCOMMON, SetName.INFERNO, 2, 0, 4),
+        BASTION_COCKPIT(Slot.COCKPIT, "GUARD VISION", Rarity.UNCOMMON, SetName.BASTION, 3, 3, 0),
+        BASTION_HULL(Slot.HULL, "GUARD CORE", Rarity.RARE, SetName.BASTION, 3, 4, 0),
+        BASTION_LEFT_WING(Slot.LEFT_WING, "GUARD L FIN", Rarity.EPIC, SetName.BASTION, 3, 0, 6),
+        BASTION_RIGHT_WING(Slot.RIGHT_WING, "GUARD R FIN", Rarity.LEGENDARY, SetName.BASTION, 3, 0, 7),
+        BASTION_LEFT_SIDE(Slot.LEFT_SIDE, "GUARD L POD", Rarity.COMMON, SetName.BASTION, 3, 2, 0),
+        BASTION_RIGHT_SIDE(Slot.RIGHT_SIDE, "GUARD R POD", Rarity.UNCOMMON, SetName.BASTION, 3, 3, 0),
+        BASTION_STERN(Slot.STERN, "GUARD DRIVE", Rarity.RARE, SetName.BASTION, 3, 0, 5),
+        DEADEYE_COCKPIT(Slot.COCKPIT, "PRECISION VISION", Rarity.RARE, SetName.DEADEYE, 4, 4, 0),
+        DEADEYE_HULL(Slot.HULL, "PRECISION CORE", Rarity.EPIC, SetName.DEADEYE, 4, 5, 0),
+        DEADEYE_LEFT_WING(Slot.LEFT_WING, "PRECISION L FIN", Rarity.LEGENDARY, SetName.DEADEYE, 4, 0, 7),
+        DEADEYE_RIGHT_WING(Slot.RIGHT_WING, "PRECISION R FIN", Rarity.COMMON, SetName.DEADEYE, 4, 0, 3),
+        DEADEYE_LEFT_SIDE(Slot.LEFT_SIDE, "PRECISION L POD", Rarity.UNCOMMON, SetName.DEADEYE, 4, 3, 0),
+        DEADEYE_RIGHT_SIDE(Slot.RIGHT_SIDE, "PRECISION R POD", Rarity.RARE, SetName.DEADEYE, 4, 4, 0),
+        DEADEYE_STERN(Slot.STERN, "PRECISION DRIVE", Rarity.EPIC, SetName.DEADEYE, 4, 0, 6),
+        ARSENAL_COCKPIT(Slot.COCKPIT, "ORDNANCE VISION", Rarity.EPIC, SetName.ARSENAL, 5, 5, 0),
+        ARSENAL_HULL(Slot.HULL, "ORDNANCE CORE", Rarity.LEGENDARY, SetName.ARSENAL, 5, 6, 0),
+        ARSENAL_LEFT_WING(Slot.LEFT_WING, "ORDNANCE L FIN", Rarity.COMMON, SetName.ARSENAL, 5, 0, 3),
+        ARSENAL_RIGHT_WING(Slot.RIGHT_WING, "ORDNANCE R FIN", Rarity.UNCOMMON, SetName.ARSENAL, 5, 0, 4),
+        ARSENAL_LEFT_SIDE(Slot.LEFT_SIDE, "ORDNANCE L POD", Rarity.RARE, SetName.ARSENAL, 5, 4, 0),
+        ARSENAL_RIGHT_SIDE(Slot.RIGHT_SIDE, "ORDNANCE R POD", Rarity.EPIC, SetName.ARSENAL, 5, 5, 0),
+        ARSENAL_STERN(Slot.STERN, "ORDNANCE DRIVE", Rarity.LEGENDARY, SetName.ARSENAL, 5, 0, 7),
         TURBINE(Slot.STERN, "BOOSTER", Rarity.UNCOMMON, SetName.VELOCITY, 10, 0, 15);
 
         public final Slot slot;
@@ -48,6 +76,8 @@ public final class Loadout {
     private static final Module STANDARD = new Module(Part.STOCK, 1);
     public static final Loadout STOCK = new Loadout(Map.of());
     private final Map<Slot, Module> parts;
+    private final int[] counts = new int[SetName.values().length];
+    public int count(SetName set) { return counts[set.ordinal()]; }
     private final int mass;
     private final double damage, thrust;
 
@@ -55,6 +85,7 @@ public final class Loadout {
         this.parts = Map.copyOf(parts);
         int kg = 0, power = 0, drive = 0;
         for (Module module : parts.values()) {
+            counts[module.part.set.ordinal()]++;
             kg += module.part.kg;
             power += module.part.damage;
             drive += module.part.thrust;

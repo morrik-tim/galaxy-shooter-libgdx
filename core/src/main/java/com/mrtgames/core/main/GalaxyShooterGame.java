@@ -368,6 +368,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         boolean clickOnly = report != null || GamePanel.states == GamePanel.STATES.CONFIRM_RESTART
                 || GamePanel.states == GamePanel.STATES.MENU
                 || GamePanel.states == GamePanel.STATES.REPORT
+                || GamePanel.states == GamePanel.STATES.PARTS
                 || GamePanel.states == GamePanel.STATES.EVOLUTION
                 || GamePanel.states == GamePanel.STATES.GAMEOVER
                 || GamePanel.states == GamePanel.STATES.MENUDEF;
@@ -389,7 +390,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             if (GameSettings.open) return true;
             if (GamePanel.player == null) return false;
             if (GamePanel.states == GamePanel.STATES.CONFIRM_RESTART && keycode != Keys.ESCAPE) return true;
-            if (GamePanel.states == GamePanel.STATES.EVOLUTION) return true;
+            if (GamePanel.states == GamePanel.STATES.PARTS || GamePanel.states == GamePanel.STATES.EVOLUTION) return true;
             switch (keycode) {
                 case Keys.ESCAPE -> {
                     if (GamePanel.states == GamePanel.STATES.CONFIRM_RESTART) GamePanel.cancelRestart();
@@ -424,6 +425,16 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             }
             if (GamePanel.player == null) return false;
             if (GamePanel.states == GamePanel.STATES.CONFIRM_RESTART) return true;
+            if (GamePanel.states == GamePanel.STATES.PARTS) {
+                switch (keycode) {
+                    case Keys.NUM_1, Keys.NUM_2, Keys.NUM_3 -> GamePanel.partsMenu.select(keycode - Keys.NUM_1);
+                    case Keys.UP, Keys.W -> GamePanel.partsMenu.move(-1);
+                    case Keys.DOWN, Keys.S -> GamePanel.partsMenu.move(1);
+                    case Keys.ENTER -> GamePanel.confirmPart();
+                    default -> { }
+                }
+                return true;
+            }
             if (GamePanel.states == GamePanel.STATES.EVOLUTION) {
                 switch (keycode) {
                     case Keys.NUM_1, Keys.NUM_2, Keys.NUM_3 -> GamePanel.evolutionMenu.select(keycode - Keys.NUM_1);

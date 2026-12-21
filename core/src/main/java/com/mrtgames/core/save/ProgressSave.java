@@ -19,7 +19,7 @@ import java.util.function.LongSupplier;
 
 /** Единый профиль игрока. Рекорд обновляется независимо от снимка на старте волны. */
 public final class ProgressSave {
-    private static final int CHECKPOINT_VERSION = 16;
+    private static final int CHECKPOINT_VERSION = 17;
     private static final String PROFILE_HEADER = "4|";
     private final Path file;
     private int bestScore;
@@ -219,7 +219,8 @@ public final class ProgressSave {
                     || (formatVersion == 13 && values.length == 36)
                     || (formatVersion == 14 && values.length == 37)
                     || (formatVersion == 15 && values.length == 38)
-                    || (formatVersion == CHECKPOINT_VERSION && values.length == 39)) {
+                    || (formatVersion == 16 && values.length == 39)
+                    || (formatVersion == CHECKPOINT_VERSION && values.length == 40)) {
                 boolean legacyMouse = formatVersion == 2 && "MOUSE_TEST".equals(values[7]);
                 GameMode mode = legacyMouse ? GameMode.NORMAL : GameMode.valueOf(values[7]);
                 int lives = Integer.parseInt(values[3]);
@@ -239,7 +240,8 @@ public final class ProgressSave {
                             formatVersion >= 12 ? Integer.parseInt(values[33]) : 0,
                             formatVersion >= 12 ? Integer.parseInt(values[34]) : 0,
                             formatVersion >= 15 && !values[37].equals("-") ? Loadout.decode(values[37]) : Loadout.STOCK,
-                            formatVersion >= 16 ? RunStats.Snapshot.decode(values[38]) : RunStats.EMPTY);
+                            formatVersion >= 16 ? RunStats.Snapshot.decode(values[38]) : RunStats.EMPTY,
+                            formatVersion >= 17 ? Integer.parseInt(values[39]) : 0);
                 }
                 checkpoint = new Checkpoint(
                         Integer.parseInt(values[1]), Integer.parseInt(values[2]), lives,
@@ -274,8 +276,9 @@ public final class ProgressSave {
         // Старый формат подходит, пока нет данных новых систем.
         String equipment = checkpoint.ship().loadout().encode();
         var stats = checkpoint.ship().stats();
-        boolean detailed = !stats.equals(RunStats.EMPTY);
-        return (detailed ? CHECKPOINT_VERSION : equipment.isEmpty() ? 14 : 15) + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
+        int pending = checkpoint.ship().pending();
+        boolean detailed = pending > 0 || !stats.equals(RunStats.EMPTY);
+        return (pending > 0 ? CHECKPOINT_VERSION : detailed ? 16 : equipment.isEmpty() ? 14 : 15) + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
                 + "|" + checkpoint.lives() + "|" + checkpoint.powerLevel() + "|" + checkpoint.power()
                 + "|" + checkpoint.speed() + "|" + checkpoint.gameMode().name() + "|" + checkpoint.ammo()
                 + "|" + checkpoint.armor() + "|" + (checkpoint.mouseAim() ? "MOUSE" : "KEYBOARD")
@@ -291,7 +294,7 @@ public final class ProgressSave {
                 + "|" + checkpoint.ship().kills() + "|" + checkpoint.ship().bosses()
                 + "|" + checkpoint.ship().breachThroughWave() + "|" + checkpoint.ship().scars() + "|" + checkpoint.fleet().encode() + "|" + checkpoint.missiles()
                 + (detailed ? "|" + (equipment.isEmpty() ? "-" : equipment) + "|" + stats.encode()
-                            : equipment.isEmpty() ? "" : "|" + equipment);
+                            : equipment.isEmpty() ? "" : "|" + equipment) + (pending > 0 ? "|" + pending : "");
     }
 
     /** Смена волны и поражение не ждут таймера рекорда. Уважаем задержку после ошибки диска. */

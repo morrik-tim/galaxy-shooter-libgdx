@@ -52,6 +52,7 @@ final class GameFrame {
             case CONFIRM_RESTART -> RestartPrompt.draw(g);
             case MENU -> menu.draw(g);
             case REPORT -> shipReport.draw(g);
+            case PARTS -> partsMenu.draw(g);
             case EVOLUTION -> evolutionMenu.draw(g);
             case GAMEOVER -> gameOver.draw(g);
             case PLAY -> {

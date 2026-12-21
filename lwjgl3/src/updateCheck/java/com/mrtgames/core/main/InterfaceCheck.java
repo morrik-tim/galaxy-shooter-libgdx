@@ -198,6 +198,25 @@ public final class InterfaceCheck {
             shipReport.update();
             if (player.progress().loadout().massKg() != 30) throw new AssertionError("Parts not applied");
             player.progress().equip(original);
+            var prior = player.progress().snapshot();
+            player.progress().earn(140, 42);
+            if (!player.progress().awaitingPart()) throw new AssertionError("Missing choice");
+            states = STATES.PARTS;
+            partsMenu = new com.mrtgames.core.screens.menu.PartsMenu(42, player.progress());
+            capture("choice");
+            var choices = new java.util.HashSet<com.mrtgames.core.entities.player.progression.Loadout>();
+            var restored = new com.mrtgames.core.entities.player.progression.ShipProgress();
+            restored.restore(getGameMode(), player.progress().snapshot());
+            var again = new com.mrtgames.core.screens.menu.PartsMenu(42, restored);
+            for (int i=0; i<3; i++) {
+                partsMenu.select(i);
+                again.select(i);
+                if (!choices.add(partsMenu.choice()) || !partsMenu.choice().equals(again.choice())) throw new AssertionError("Offer");
+            }
+            confirmPart();
+            if (states != STATES.PLAY || player.progress().pending() != 0) throw new AssertionError("Reward queue");
+            player.progress().restore(getGameMode(), prior);
+            states = STATES.REPORT;
         } finally {
             if (flag == null) System.clearProperty("galaxy.experimental");
             else System.setProperty("galaxy.experimental", flag);

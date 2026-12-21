@@ -1,6 +1,7 @@
 package com.mrtgames.lwjgl3;
 
 import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.entities.player.progression.Loadout.Slot;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.RunStats.Key;
@@ -79,5 +80,25 @@ final class ArsenalCheck {
         check(b.registerHit(one) && !b.update() && b.beforeBounce() == 1 && b.reflected());
         check(b.spendWave() && !b.spendWave() && b.spendScrap() && !b.spendScrap());
         check(ship.stats().accuracy() == 100 && ship.stats().get(Key.HITS) == 1);
+        var pilot = new com.mrtgames.core.entities.player.Player();
+        pilot.resetForNewRun(com.mrtgames.core.main.GameMode.NORMAL);
+        var gear = Loadout.STOCK.with(Slot.LEFT_WING, INFERNO_LEFT_WING)
+                .with(Slot.RIGHT_WING, BASTION_RIGHT_WING).with(Slot.LEFT_SIDE, INFERNO_LEFT_SIDE);
+        pilot.progress().equip(gear);
+        check(pilot.volleySize()==3 && gear.fireTier()==1);
+        double weight = pilot.payloadKg();
+        pilot.gainArmor(1);
+        while (pilot.getArmor()>0) {
+            pilot.takeImpact(one.spec(),1,pilot.getX()-10,pilot.getY()-5);
+            check(pilot.progress().offline()==null);
+        }
+        pilot.takeImpact(one.spec(),1,pilot.getX()-10,pilot.getY()-5);
+        check(pilot.progress().offline()==Slot.LEFT_WING && pilot.volleySize()==2);
+        check(pilot.progress().active().fireTier()==0 && pilot.payloadKg()==weight);
+        pilot.gainLife();
+        check(pilot.volleySize()==3 && pilot.progress().active().equals(gear));
+        pilot.launchMissile();
+        check(bullets.get(bullets.size()-1).round==INCENDIARY && pilot.missiles==0);
+        bullets.remove(bullets.size()-1);
     }
 }

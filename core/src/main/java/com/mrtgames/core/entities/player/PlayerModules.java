@@ -24,6 +24,12 @@ final class PlayerModules {
         weapons(g,model,accent);
         if (sprite != null) g.drawImage(sprite,-11,-Player.SPRITE_HEIGHT/2,23,Player.SPRITE_HEIGHT,null);
         equipment(g,model,accent);
+        for (int side : new int[]{-1, 1}) {
+            Slot wing = side < 0 ? Slot.LEFT_WING : Slot.RIGHT_WING;
+            Slot pod = side < 0 ? Slot.LEFT_SIDE : Slot.RIGHT_SIDE;
+            if (model.loadout().installed(wing)) mount(g,GUN,9*side,-4,3.3,9,0,tint(model,wing));
+            if (model.loadout().installed(pod)) mount(g,PLATE,12*side,3,4,9,0,tint(model,pod));
+        }
         if (hull == null) {
             com.mrtgames.core.rendering.sprites.ShipAssembly.glass(g,0,-3.3,6.3,7.1);
             return;
@@ -35,6 +41,15 @@ final class PlayerModules {
             g.setStroke(new java.awt.BasicStroke(.5f));
             g.drawOval(-13,-13,26,26);
         }
+    }
+
+    private static Color tint(PlayerDesign model, Slot slot) {
+        return switch (model.loadout().at(slot).part().set) {
+            case INFERNO -> new Color(0xff7241);
+            case BASTION -> UiTheme.CYAN;
+            case DEADEYE -> UiTheme.GOLD;
+            default -> new Color(0xb68aff);
+        };
     }
 
     private static void wings(Graphics2D g, Evolution.Hull hull, Color accent) {

@@ -90,7 +90,7 @@ public final class CombatResolver {
         else if (shot.round == Part.STOCK) enemy.hitByShot(damage, part);
         else enemy.hitByShot(damage, part, shot.round);
         GamePanel.a_hit.sound();
-        if (!shot.missile) resolveCombos(shot, enemy, damage);
+        if (!shot.missile || shot.round == Part.EXPLOSIVE) resolveCombos(shot, enemy, damage);
         int dealt = before - enemy.remainingHealth();
         stats.add(shot.missile ? Key.MISSILE : Key.GUN, dealt);
         if (part == BossEncounter.Part.ENGINE) stats.add(Key.ENGINE, dealt);
@@ -187,7 +187,7 @@ public final class CombatResolver {
                 e.hit(100, part);
                 GamePanel.player.progress().stats().add(Key.RAM, before - e.remainingHealth());
                 boolean brokePlate = GamePanel.player.getArmor() > 0;
-                GamePanel.player.takeImpact(e.spec(), waveNumber);
+                GamePanel.player.takeImpact(e.spec(), waveNumber, e.getX(), e.getY());
                 var known = fleet.find(e.spec().seed());
                 boolean eligible = e.rivalLevel() > 0 ? known != null && !known.dead()
                         : known == null && fleet.active().size() < 3;

@@ -108,6 +108,18 @@ public final class Loadout {
     }
 
     public Module at(Slot slot) { return parts.getOrDefault(Objects.requireNonNull(slot), STANDARD); }
+    public boolean installed(Slot slot) { return parts.containsKey(slot); }
+    public Part ammo(Slot slot) {
+        if (slot == Slot.NOSE) return at(slot).part;
+        return switch (at(slot).part.set) {
+            case INFERNO -> Part.INCENDIARY;
+            case DEADEYE -> Part.AP;
+            case ARSENAL -> Part.EXPLOSIVE;
+            case BASTION -> Part.CRYO;
+            case NONE -> Part.STOCK;
+        };
+    }
+
     public int massKg() { return mass; }
     public double damageFactor() { return damage; }
     public double thrustFactor() { return thrust; }

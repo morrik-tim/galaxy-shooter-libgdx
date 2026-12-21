@@ -46,9 +46,13 @@ public class Bullet {
     }
 
     public Bullet(double angle, int x, int y, ShipProgress ship, boolean missile) {
+        this(angle, x, y, ship, missile, missile ? null : Loadout.Slot.NOSE);
+    }
+
+    public Bullet(double angle, int x, int y, ShipProgress ship, boolean missile, Loadout.Slot mount) {
         this.missile = missile;
-        firingParts = ship.loadout();
-        round = missile ? Loadout.Part.STOCK : ship.loadout().at(Loadout.Slot.NOSE).part();
+        firingParts = ship.active();
+        round = mount == null ? Loadout.Part.STOCK : firingParts.ammo(mount);
         bounces = missile ? 0 : ship.effectivePerk(Perk.BOUNCE);
         penetration = missile ? 0 : ship.effectivePerk(Perk.PIERCE);
         this.x = x;

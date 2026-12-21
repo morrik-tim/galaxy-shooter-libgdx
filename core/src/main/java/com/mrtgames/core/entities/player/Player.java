@@ -3,6 +3,7 @@ package com.mrtgames.core.entities.player;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.player.progression.RunStats.Key;
 import com.mrtgames.core.entities.player.progression.Loadout;
+import com.mrtgames.core.entities.player.progression.Loadout.Slot;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
@@ -31,14 +32,21 @@ public class Player {
 
     public ShipProgress progress() { return progress; }
 
+    private int wingGuns() {
+        if (progress.single()) return 0;
+        return (progress.active().installed(Slot.LEFT_WING) ? 1 : 0)
+                + (progress.active().installed(Slot.RIGHT_WING) ? 1 : 0);
+    }
+
     public int volleySize() {
         int count = progress.single() ? 1 : Math.min(5, 1 + progress.upgrades(VOLLEY));
+        count += wingGuns();
         if (fault == ShipFault.GUN_JAM) count = Math.max(1, count - 1);
         return gameMode.hasLimitedAmmo() ? Math.min(count, ammo) : count;
     }
 
     // Подбираемые усилители добавляют урон и скорострельность независимо от размера залпа.
-    public int damagePercent() { return damagePercent(progress.loadout()); }
+    public int damagePercent() { return damagePercent(progress.active()); }
 
     public int damagePercent(Loadout parts) {
         return (int) Math.round((100 + 15 * progress.upgrades(POWER) + 10 * powerLevel)
@@ -94,11 +102,15 @@ public class Player {
     }
 
     /** Стартовая загрузка нейтральна. С ростом массы штраф плавно приближается к 30%. */
-    public double thrustFactor() { return thrustFactor(progress.loadout()); }
+    public double thrustFactor() { return thrustFactor(progress.active(), payloadKg()); }
 
     public double thrustFactor(Loadout parts) {
+        return thrustFactor(parts, payloadKg(parts));
+    }
+
+    private double thrustFactor(Loadout parts, double kg) {
         double startingKg = STARTING_MISSILES * MISSILE_KG + Math.max(0, gameMode.getStartingAmmo()) * ROUND_KG;
-        double excessKg = payloadKg(parts) - startingKg;
+        double excessKg = kg - startingKg;
         return parts.thrustFactor() * (1 - .30 * excessKg / (120 + Math.abs(excessKg)));
     }
 
@@ -107,7 +119,14 @@ public class Player {
         missiles--;
         progress.stats().add(Key.FIRED, 1);
         flight.fired(1);
-        GamePanel.bullets.add(new Bullet(270 + flight.headingDegrees, getX(), getY(), progress, true));
+        // Обе установки используют общий боезапас. На одно нажатие уходит одна ракета.
+        boolean left = progress.active().installed(Slot.LEFT_SIDE);
+        boolean right = progress.active().installed(Slot.RIGHT_SIDE);
+        Slot pod = left && (!right || (missiles & 1) == 0) ? Slot.LEFT_SIDE : right ? Slot.RIGHT_SIDE : null;
+        double side = pod == null ? 0 : (pod == Slot.LEFT_SIDE ? -12 : 12) * scale();
+        double angle = Math.toRadians(flight.headingDegrees);
+        GamePanel.bullets.add(new Bullet(270 + flight.headingDegrees,
+                getX() + (int)Math.round(side*Math.cos(angle)), getY() + (int)Math.round(side*Math.sin(angle)), progress, true, pod));
     }
 
     /** В Easy и Normal значение -1 означает бесконечный боезапас. */
@@ -186,12 +205,31 @@ public class Player {
         }
     }
 
-    public boolean needsSystemRepair() { return fault != null || progress.breachThroughWave() > 0; }
+    public boolean needsSystemRepair() { return fault != null || progress.offline() != null || progress.breachThroughWave() > 0; }
 
     public ShipFault fault() { return fault; }
     public int faultTicks() { return faultTicks; }
 
+    /** Угол контакта переводится в локальные координаты корабля. */
+    public void takeImpact(ShipSpec enemy, int wave, double x, double y) {
+        boolean exposed = armor == 0 && fault == null && progress.offline() == null;
+        takeImpact(enemy, wave);
+        if (!exposed || isDead() || progress.loadout() == Loadout.STOCK) return;
+        double angle = Math.atan2(y-flight.y, x-flight.x) - Math.toRadians(flight.headingDegrees);
+        double lateral = Math.cos(angle), forward = -Math.sin(angle);
+        Slot slot;
+        if (Math.abs(lateral) < .35) slot = forward > 0 ? Slot.NOSE : Slot.STERN;
+        else if (Math.abs(lateral) < .65) slot = forward > 0 ? Slot.COCKPIT : Slot.HULL;
+        else if (forward > 0) slot = lateral < 0 ? Slot.LEFT_WING : Slot.RIGHT_WING;
+        else slot = lateral < 0 ? Slot.LEFT_SIDE : Slot.RIGHT_SIDE;
+        if (progress.loadout().installed(slot)) {
+            progress.disable(slot);
+            if (faultTicks == 0) faultTicks = ShipFault.GUN_JAM.duration;
+        }
+    }
+
     public void clearFault() {
+        progress.disable(null);
         fault = null;
         faultTicks = 0;
     }
@@ -391,15 +429,19 @@ public class Player {
             double spreadY = Math.sin(headingRadians);
             double forwardX = Math.sin(headingRadians);
             double forwardY = -Math.cos(headingRadians);
+            int central = Math.min(projectileCount, Math.max(1, projectileCount - wingGuns()));
             for (int projectile = 0; projectile < projectileCount; projectile++) {
-                double offset = projectile - (projectileCount - 1) / 2.0;
-                double sideOffset = scale() * BARREL_SPACING * offset;
+                boolean wing = projectile >= central;
+                int side = projectile == central && progress.active().installed(Slot.LEFT_WING) ? -1 : 1;
+                Slot mount = !wing ? Slot.NOSE : side < 0 ? Slot.LEFT_WING : Slot.RIGHT_WING;
+                double offset = wing ? side : projectile - (central - 1) / 2.0;
+                double sideOffset = scale() * (wing ? 9 * side : BARREL_SPACING * offset);
                 int spawnX = (int) Math.round(flight.x + forwardX * (SPRITE_HEIGHT * scale() / 2.0)
                         + spreadX * sideOffset);
                 int spawnY = (int) Math.round(flight.y + SPRITE_CENTER_OFFSET_Y
                         + forwardY * (SPRITE_HEIGHT * scale() / 2.0) + spreadY * sideOffset);
                 GamePanel.bullets.add(new Bullet(270.0 + 5 * offset + flight.headingDegrees,
-                        spawnX, spawnY, progress));
+                        spawnX, spawnY, progress, false, mount));
             }
             if (this.gameMode.hasLimitedAmmo()) this.ammo -= projectileCount;
             if (projectileCount > 0) {

@@ -158,10 +158,20 @@ public final class ShipProgress {
     private final RunStats stats = new RunStats();
     public RunStats stats() { return stats; }
     private Loadout loadout = Loadout.STOCK;
+    // Повреждение действует до ремонта или конца волны. Масса и сохранённая сборка остаются прежними.
+    private Loadout.Slot offline;
+    private Loadout active;
+    public Loadout active() { return offline == null ? loadout : active; }
+    public Loadout.Slot offline() { return offline; }
+    public void disable(Loadout.Slot slot) {
+        offline = slot;
+        active = slot == null ? null : loadout.with(slot, Loadout.Part.STOCK);
+    }
     public Loadout loadout() { return loadout; }
     public void equip(Loadout value) {
         if (!loadout.equals(value)) stats.add(RunStats.Key.SWAPS, 1);
         loadout = java.util.Objects.requireNonNull(value);
+        disable(offline);
     }
 
     private Evolution evolution;
@@ -183,6 +193,7 @@ public final class ShipProgress {
         loadout = Loadout.STOCK;
         stats.restore(RunStats.EMPTY);
         pending = elite = 0;
+        disable(null);
         kills = bosses = scars = 0;
         sealBreach();
         Arrays.fill(perks, 0);
@@ -217,6 +228,7 @@ public final class ShipProgress {
         breachThroughWave = saved.breachThroughWave();
         scars = saved.scars();
         loadout = saved.loadout();
+        disable(null);
         stats.restore(saved.stats());
         pending = saved.pending();
         elite = saved.elite();

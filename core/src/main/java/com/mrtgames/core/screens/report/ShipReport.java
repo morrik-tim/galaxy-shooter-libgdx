@@ -8,6 +8,7 @@ import com.mrtgames.core.ui.MenuButton;
 import com.mrtgames.core.ui.UiTheme;
 
 import java.util.Locale;
+import static com.mrtgames.core.entities.player.progression.RunStats.Key.*;
 import com.mrtgames.core.entities.player.PlayerArt;
 import com.mrtgames.core.entities.player.PlayerDesign;
 import com.mrtgames.core.entities.player.progression.Loadout;
@@ -19,7 +20,7 @@ public final class ShipReport {
     private static final int PAGE_SIZE = 3;
     private GamePanel.STATES source;
     private int page;
-    private enum Page { MODULES, REPORT, DOSSIER, GUIDE }
+    private enum Page { STATS, MODULES, REPORT, DOSSIER, GUIDE }
     private Page section = Page.REPORT;
     private final EnemyGuide guide = new EnemyGuide();
     private int officer;
@@ -50,7 +51,10 @@ public final class ShipReport {
 
     static final MenuButton PREV = new MenuButton(118, 485, 96, 32);
     static final MenuButton NEXT = new MenuButton(282, 485, 96, 32);
-    private static final MenuButton MODULES = new MenuButton(CENTER, 485, 84, 32);
+    private static final MenuButton MODULES = new MenuButton(244, 485, 80, 32);
+    private static final MenuButton STATS = new MenuButton(156, 485, 80, 32);
+    private static final MenuButton OLDER = new MenuButton(74, 485, 64, 32);
+    private static final MenuButton NEWER = new MenuButton(326, 485, 64, 32);
     private static final MenuButton NOSE = new MenuButton(CENTER, 250, 280, 38);
     private static final MenuButton STERN = new MenuButton(CENTER, 300, 280, 38);
     private static final MenuButton APPLY = new MenuButton(CENTER, 470, 240, 38);
@@ -72,6 +76,7 @@ public final class ShipReport {
     public void update() {
         if (!GamePanel.leftMouse) return;
         switch (section) {
+            case STATS -> { if (RETURN.clicked()) close(); }
             case MODULES -> {
                 if (RETURN.clicked()) close();
                 else if (NOSE.clicked()) toggle(Part.CANNON);
@@ -91,11 +96,12 @@ public final class ShipReport {
                 else if (NEXT.clicked() && officer + 1 < GamePanel.rivalFleet().entries().size()) officer++;
             }
             case REPORT -> {
-                if (MODULES.clicked() && workshop()) {
+                if (STATS.clicked()) section = Page.STATS;
+                else if (MODULES.clicked() && workshop()) {
                     candidate = GamePanel.player.progress().loadout();
                     section = Page.MODULES;
-                } else if (PREV.clicked() && page > 0) page--;
-                else if (NEXT.clicked() && (page + 1) * PAGE_SIZE < GamePanel.player.progress().evolution().history().size()) page++;
+                } else if (OLDER.clicked() && page > 0) page--;
+                else if (NEWER.clicked() && (page + 1) * PAGE_SIZE < GamePanel.player.progress().evolution().history().size()) page++;
                 else if (RIVALS.clicked()) section = Page.DOSSIER;
                 else if (GUIDE.clicked()) section = Page.GUIDE;
                 else if (BACK.clicked()) close();
@@ -104,6 +110,7 @@ public final class ShipReport {
     }
 
     public void draw(UiCanvas g) {
+        if (section == Page.STATS) { drawStats(g); return; }
         if (section == Page.MODULES) { drawModules(g); return; }
         if (section == Page.DOSSIER) { drawDossier(g); return; }
         if (section == Page.GUIDE) {
@@ -140,8 +147,9 @@ public final class ShipReport {
         for (int i = start; i < Math.min(start + PAGE_SIZE, history.size()); i++) {
             line(g, "MK " + (i + 2) + "   ·   " + history.get(i).name(), 407 + 21 * (i - start));
         }
-        if (page > 0) PREV.draw(g, "PREV");
-        if (start + PAGE_SIZE < history.size()) NEXT.draw(g, "NEXT");
+        STATS.draw(g, "STATS");
+        if (page > 0) OLDER.draw(g, "<");
+        if (start + PAGE_SIZE < history.size()) NEWER.draw(g, ">");
         if (workshop()) MODULES.draw(g, "PARTS");
         RIVALS.draw(g, "RIVALS");
         GUIDE.draw(g, "FIELD GUIDE");
@@ -181,6 +189,28 @@ public final class ShipReport {
         }
         RETURN.draw(g, "BACK");
     }
+
+    private void drawStats(UiCanvas g) {
+        var ship = GamePanel.player.progress();
+        var stats = ship.stats();
+        UiTheme.drawPanel(g, CENTER, 300, 360, 554);
+        UiTheme.drawTitle(g, "RUN STATS", CENTER, 74, UiTheme.CYAN);
+        line(g, "SHOTS  " + stats.get(FIRED) + "     HITS  " + stats.get(HITS), 114);
+        line(g, String.format(Locale.ROOT, "ACCURACY   %.1f%%", stats.accuracy()), 141);
+        int y = 181;
+        for (var key : DAMAGE_ROWS) {
+            line(g, String.format(Locale.ROOT, "%s    %.2f", key, stats.get(key) / 100.0), y);
+            y += 26;
+        }
+        line(g, "HULL LOST  " + stats.get(TAKEN) + "     REPAIRED  " + stats.get(REPAIRED), 383);
+        line(g, "BLOCKED  " + stats.get(BLOCKED) + "     REFITS  " + stats.get(SWAPS), 411);
+        line(g, "KILLS  " + ship.kills() + "     BOSSES  " + ship.bosses(), 439);
+        if (!stats.cause().equals("-")) line(g, "DESTROYED BY  " + stats.cause(), 478);
+        RETURN.draw(g, "BACK");
+    }
+
+    private static final java.util.List<com.mrtgames.core.entities.player.progression.RunStats.Key> DAMAGE_ROWS =
+            java.util.List.of(GUN, MISSILE, RAM, FIRE, BLAST, ENGINE, REACTOR);
 
     private record Preview(PlayerDesign design) {}
 

@@ -180,8 +180,14 @@ public final class InterfaceCheck {
         String flag = System.setProperty("galaxy.experimental", "true");
         try {
             var original = player.progress().loadout();
+            mouseX = 156;
             mouseY = 485;
             shipReport.update();
+            capture("stats");
+            shipReport.close();
+            mouseX = 244;
+            shipReport.update();
+            mouseX = 200;
             mouseY = 250;
             shipReport.update();
             mouseY = 300;

@@ -17,6 +17,8 @@ public class Bullet {
     private Enemy firstHit;
     private Enemy[] otherHits;
     private int hits;
+    private int contacts;
+    public int contacts() { return contacts; }
     private boolean consumed;
     public final boolean missile;
 
@@ -41,6 +43,7 @@ public class Bullet {
     public boolean registerHit(Enemy enemy) {
         if (consumed || enemy == firstHit) return false;
         for (int i = 1; i < hits; i++) if (otherHits[i-1] == enemy) return false;
+        contacts++;
         if (hits == penetration) consume();
         else {
             // До второго пробития массив не нужен. Рикошет не даёт повторно поразить ту же цель.

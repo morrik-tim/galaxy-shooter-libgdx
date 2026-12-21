@@ -1,6 +1,7 @@
 package com.mrtgames.core.entities.player;
 
 import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.entities.player.progression.RunStats.Key;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.ShipFault;
@@ -104,6 +105,7 @@ public class Player {
     public void launchMissile() {
         if (missiles <= 0) return;
         missiles--;
+        progress.stats().add(Key.FIRED, 1);
         flight.fired(1);
         GamePanel.bullets.add(new Bullet(270 + flight.headingDegrees, getX(), getY(), progress, true));
     }
@@ -178,6 +180,7 @@ public class Player {
     public void takeImpact(ShipSpec enemy, int wave) {
         boolean exposed = armor == 0;
         takeDamage(ShipFault.from(enemy.role()));
+        if (isDead()) progress.stats().destroyedBy(enemy.role().name());
         if (exposed && (enemy.role() == ShipSpec.Role.BERSERKER || enemy.boss() != ShipSpec.Boss.NONE)) {
             progress.breach(wave);
         }
@@ -196,6 +199,7 @@ public class Player {
     /** Броня поглощает и удар, и неисправность. Повторный удар не продлевает таймер. */
     public void takeDamage(ShipFault incoming) {
         if (this.armor > 0) {
+            progress.stats().add(Key.BLOCKED, 1);
             --this.armor;
             this.startDamageRecovery();
             return;
@@ -399,6 +403,7 @@ public class Player {
             }
             if (this.gameMode.hasLimitedAmmo()) this.ammo -= projectileCount;
             if (projectileCount > 0) {
+                progress.stats().add(Key.FIRED, projectileCount);
                 flight.fired(projectileCount);
                 GamePanel.a_fire.playPolyphonic();
             }

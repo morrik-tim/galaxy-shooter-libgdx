@@ -212,6 +212,8 @@ public class Enemy {
         this.slow = b;
     }
 
+    public int remainingHealth() { return Math.max(0, health); }
+
     public boolean isDead() {
         return this.dead;
     }

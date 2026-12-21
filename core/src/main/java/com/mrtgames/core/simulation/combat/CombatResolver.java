@@ -3,6 +3,7 @@ package com.mrtgames.core.simulation.combat;
 import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.entities.player.progression.RunStats.Key;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.entities.enemy.BossEncounter;
 import com.mrtgames.core.entities.enemy.Enemy;
@@ -73,8 +74,16 @@ public final class CombatResolver {
         var part = enemy.contact(shot.getX(), shot.getY(), shot.getR());
         if (part == BossEncounter.Part.MISS || !shot.registerHit(enemy)) return false;
         enemy.contactPoint(shot.getX(),shot.getY());
+        var stats = GamePanel.player.progress().stats();
+        if (shot.contacts() == 1) stats.add(Key.CONNECTED, 1);
+        stats.add(Key.HITS, 1);
+        int before = enemy.remainingHealth();
         enemy.hitByShot(GamePanel.player.damagePercent() * (shot.missile ? 4 : 1), part);
         GamePanel.a_hit.sound();
+        int dealt = before - enemy.remainingHealth();
+        stats.add(shot.missile ? Key.MISSILE : Key.GUN, dealt);
+        if (part == BossEncounter.Part.ENGINE) stats.add(Key.ENGINE, dealt);
+        if (part == BossEncounter.Part.REACTOR) stats.add(Key.REACTOR, dealt);
         return shot.isConsumed();
     }
 
@@ -115,7 +124,9 @@ public final class CombatResolver {
                 var part = e.contact(px, py, pr);
                 if (part == BossEncounter.Part.MISS) continue;
                 e.contactPoint(px,py);
+                int before = e.remainingHealth();
                 e.hit(100, part);
+                GamePanel.player.progress().stats().add(Key.RAM, before - e.remainingHealth());
                 boolean brokePlate = GamePanel.player.getArmor() > 0;
                 GamePanel.player.takeImpact(e.spec(), waveNumber);
                 var known = fleet.find(e.spec().seed());

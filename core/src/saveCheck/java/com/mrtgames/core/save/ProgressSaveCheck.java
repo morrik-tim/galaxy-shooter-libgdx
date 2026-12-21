@@ -94,7 +94,7 @@ public final class ProgressSaveCheck {
             var custom = new Checkpoint(21, 80, 2, 3, 1, 5, GameMode.HARDCORE, 1250, 2, true,
                     loaded.runSeed(), upgraded.snapshot(), loaded.fleet(), 3);
             new ProgressSave(file).save(custom);
-            check(Files.readAllLines(file).get(1).startsWith("15|") && custom.equals(new ProgressSave(file).checkpoint()),
+            check(Files.readAllLines(file).get(1).startsWith("16|") && custom.equals(new ProgressSave(file).checkpoint()),
                     "Сохранение модулей и ракет");
             upgraded.reset(GameMode.NORMAL);
             check(upgraded.loadout().equals(Loadout.STOCK), "Новый забег без старых модулей");
@@ -212,7 +212,7 @@ public final class ProgressSaveCheck {
 
     private static void checkProfileProtection(Path file, Checkpoint wave) throws IOException {
         String original = Files.readString(file);
-        for (String future : new String[]{"5|12345", "4|12345\n16|future"}) {
+        for (String future : new String[]{"5|12345", "4|12345\n17|future"}) {
             Files.writeString(file, future);
             var profile = new ProgressSave(file);
             check(!profile.ready(), "Новая версия должна блокировать запуск");

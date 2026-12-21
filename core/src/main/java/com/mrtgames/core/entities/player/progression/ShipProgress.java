@@ -30,10 +30,10 @@ public final class ShipProgress {
     public static final int HIT = 25;
 
     public record Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history,
-                           List<Integer> perks, int kills, int bosses, int breachThroughWave, int scars, Loadout loadout) {
+                           List<Integer> perks, int kills, int bosses, int breachThroughWave, int scars, Loadout loadout, RunStats.Snapshot stats) {
         public Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history,
                         List<Integer> perks, int kills, int bosses, int breachThroughWave, int scars) {
-            this(levels, xp, hp, single, history, perks, kills, bosses, breachThroughWave, scars, Loadout.STOCK);
+            this(levels, xp, hp, single, history, perks, kills, bosses, breachThroughWave, scars, Loadout.STOCK, RunStats.EMPTY);
         }
         public Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history, List<Integer> perks) {
             this(levels, xp, hp, single, history, perks, 0, 0, 0, 0);
@@ -46,6 +46,7 @@ public final class ShipProgress {
         }
         public Snapshot {
             java.util.Objects.requireNonNull(loadout);
+            java.util.Objects.requireNonNull(stats);
             if (breachThroughWave < 0 || scars < 0 || scars > MAX_SCARS) throw new IllegalArgumentException("Повреждение корпуса");
             if (bosses < 0 || kills < bosses) throw new IllegalArgumentException("Некорректная статистика побед");
             history = List.copyOf(history);
@@ -122,13 +123,18 @@ public final class ShipProgress {
 
     public int repairFromScrap() {
         int before = hp;
-        if (hp > 0) hp = Math.min(maxHp(), hp + 5 * effectivePerk(Perk.SALVAGE));
+        heal(5 * effectivePerk(Perk.SALVAGE));
         return hp - before;
     }
 
+    private final RunStats stats = new RunStats();
+    public RunStats stats() { return stats; }
     private Loadout loadout = Loadout.STOCK;
     public Loadout loadout() { return loadout; }
-    public void equip(Loadout value) { loadout = java.util.Objects.requireNonNull(value); }
+    public void equip(Loadout value) {
+        if (!loadout.equals(value)) stats.add(RunStats.Key.SWAPS, 1);
+        loadout = java.util.Objects.requireNonNull(value);
+    }
 
     private Evolution evolution;
     private int ticks;
@@ -147,6 +153,7 @@ public final class ShipProgress {
     public void reset(GameMode mode) {
         this.mode = mode;
         loadout = Loadout.STOCK;
+        stats.restore(RunStats.EMPTY);
         kills = bosses = scars = 0;
         sealBreach();
         Arrays.fill(perks, 0);
@@ -162,7 +169,7 @@ public final class ShipProgress {
 
     public Snapshot snapshot() {
         return new Snapshot(Arrays.stream(levels).boxed().toList(), xp, hp, single, evolution.history(),
-                Arrays.stream(perks).boxed().toList(), kills, bosses, breachThroughWave, scars, loadout);
+                Arrays.stream(perks).boxed().toList(), kills, bosses, breachThroughWave, scars, loadout, stats.snapshot());
     }
 
     public void restore(GameMode mode, Snapshot saved) {
@@ -181,6 +188,7 @@ public final class ShipProgress {
         breachThroughWave = saved.breachThroughWave();
         scars = saved.scars();
         loadout = saved.loadout();
+        stats.restore(saved.stats());
     }
 
     // Старые бонусные жизни сохраняем, поднимая вместимость корпуса при необходимости.
@@ -232,7 +240,7 @@ public final class ShipProgress {
     public void onKill(boolean boss) {
         if (kills < Integer.MAX_VALUE) kills++;
         if (boss && bosses < Integer.MAX_VALUE) bosses++;
-        if (hp > 0) hp = Math.min(maxHp(), hp + evolution.count(Evolution.Hull.REAPER));
+        heal(evolution.count(Evolution.Hull.REAPER));
     }
     public int rank(SystemType system) { return levels[system.ordinal()]; }
     public int xp() { return xp; }
@@ -241,10 +249,17 @@ public final class ShipProgress {
     public int maxHp() { return evolution.hp(capacity(mode, rank(SystemType.HULL))); }
     public int maxArmor() { return evolution.armor(mode.getMaxArmor() + rank(SystemType.ARMOR) - 1); }
     public void damage() {
+        stats.add(RunStats.Key.TAKEN, Math.min(hp, HIT));
         hp = Math.max(0, hp - HIT);
         scars = Math.min(MAX_SCARS, scars + 1);
     }
-    public void repair() { if (hp > 0) hp = Math.min(maxHp(), hp + HIT); }
+    public void repair() { heal(HIT); }
+    private void heal(int amount) {
+        if (hp <= 0 || amount <= 0) return;
+        int restored = Math.min(maxHp() - hp, amount);
+        hp += restored;
+        stats.add(RunStats.Key.REPAIRED, restored);
+    }
     public boolean single() { return single; }
     public void toggleFire() { if (mode.hasLimitedAmmo()) single = !single; }
     public Upgrade notice() { return notices.peek(); }
@@ -252,6 +267,7 @@ public final class ShipProgress {
     public void tick() {
         // Утечка оставляет шанс добраться до ремонта даже с одной единицей корпуса.
         if (breachThroughWave > 0 && hp > 1 && ++leakTicks >= 120) {
+            stats.add(RunStats.Key.TAKEN, 1);
             hp--;
             leakTicks = 0;
         }

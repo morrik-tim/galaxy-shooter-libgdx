@@ -474,7 +474,7 @@ public final class ProgressSaveCheck {
             for (var perk : Perk.ALL) {
                 check(ship.effectivePerk(perk) == 0, "Связь требует подбора");
                 while (ship.upgrade(perk)) { }
-                check(ship.effectivePerk(perk) == (hull.affinity() == perk ? 4 : 3), "Предел связи");
+                check(ship.effectivePerk(perk) == (hull.affinity() == perk ? 5 : 3), "Предел связи");
             }
         }
         player.resetForNewRun(GameMode.NORMAL);

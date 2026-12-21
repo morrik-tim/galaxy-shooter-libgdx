@@ -147,7 +147,7 @@ public final class ShipReport {
         }
         for (var perk : Perk.ALL) {
             int index = perk.ordinal();
-            UiTheme.drawCenteredText(g, perk.name() + "  " + ship.perk(perk) + "/" + Perk.LIMIT + (ship.effectivePerk(perk) > ship.perk(perk) ? " +1" : ""),
+            UiTheme.drawCenteredText(g, perk.name() + "  " + ship.perk(perk) + "/" + Perk.LIMIT + (ship.effectivePerk(perk) > ship.perk(perk) ? " +" + (ship.effectivePerk(perk)-ship.perk(perk)) : ""),
                     120 + 160 * (index % 2), 318 + 22 * (index / 2), UiTheme.BODY_FONT, perk.color);
         }
         if (ship.breachThroughWave() > 0) line(g, "HULL LEAK THROUGH WAVE " + ship.breachThroughWave(), 361);

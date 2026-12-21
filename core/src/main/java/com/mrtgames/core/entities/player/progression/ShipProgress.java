@@ -106,7 +106,7 @@ public final class ShipProgress {
 
     public int effectivePerk(Perk perk) {
         int rank = perk(perk);
-        return rank > 0 && evolution.supports(perk) ? rank + 1 : rank;
+        return rank + evolution.link(perk, rank);
     }
 
     /** Следы попаданий остаются до конца забега. Утечку можно устранить ремонтом. */

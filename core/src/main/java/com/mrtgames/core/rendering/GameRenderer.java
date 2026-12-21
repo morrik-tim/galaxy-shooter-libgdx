@@ -198,8 +198,8 @@ public final class GameRenderer {
         int statusX = wide ? (width - 54) * 3 / 4 : 178;
         int perkX = statusX - (active - 1) * 43;
         for (var perk : Perk.ALL) {
-            if (ship.perk(perk) == 0) continue;
-            UiTheme.drawCenteredText(g, perk.name() + " " + ship.perk(perk) + (ship.effectivePerk(perk) > ship.perk(perk) ? "+1" : ""), perkX, wide ? labelY : bottomCenterY + 12,
+            if (ship.effectivePerk(perk) == 0) continue;
+            UiTheme.drawCenteredText(g, perk.name() + " " + ship.perk(perk) + (ship.effectivePerk(perk) > ship.perk(perk) ? "+" + (ship.effectivePerk(perk)-ship.perk(perk)) : ""), perkX, wide ? labelY : bottomCenterY + 12,
                     UiTheme.LABEL_FONT, perk.color);
             perkX += 86;
         }

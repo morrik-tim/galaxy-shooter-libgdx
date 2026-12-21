@@ -52,6 +52,16 @@ public final class AssemblyCheck {
 
     public static void main(String[] args) throws Exception {
         sets();
+        var masteryHistory = new java.util.ArrayList<com.mrtgames.core.entities.player.progression.Evolution.Hull>();
+        for (int i=1;i<=5;i++) {
+            var hull = com.mrtgames.core.entities.player.progression.Evolution.Hull.DESTROYER;
+            masteryHistory.add(hull);
+            var evo = new com.mrtgames.core.entities.player.progression.Evolution(masteryHistory);
+            check(evo.link(hull.affinity(),1)==Math.min(i,2),"Повторная специализация");
+            check(evo.link(hull.affinity(),0)==(i>=3 ? 1 : 0),"Встроенный перк");
+            check(evo.setPower(Loadout.STOCK)==1,"Штатная сборка");
+            check((evo.setPower(Loadout.STOCK.with(Slot.NOSE,Part.AP).with(Slot.HULL,Part.DEADEYE_HULL))>1)==(i>=4),"Мастерство комплекта");
+        }
         var player = new Player();
         var ship = player.progress();
         var initial = PlayerArt.sprite(player,false,0);

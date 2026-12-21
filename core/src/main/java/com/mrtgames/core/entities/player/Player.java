@@ -50,7 +50,7 @@ public class Player {
 
     public int damagePercent(Loadout parts) {
         return (int) Math.round((100 + 15 * progress.upgrades(POWER) + 10 * powerLevel)
-                * progress.evolution().damage() * parts.damageFactor());
+                * progress.evolution().damage() * parts.damageFactor() * progress.evolution().setPower(parts));
     }
 
     public void evolve(Evolution.Hull hull, long seed) {

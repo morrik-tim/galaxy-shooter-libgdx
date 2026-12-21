@@ -75,7 +75,10 @@ public final class EvolutionMenu {
         UiTheme.drawCenteredText(g, "MAX HP  " + ship.maxHp() + " > " + hp + "     ARMOR  "
                 + ship.maxArmor() + " > " + armor + "     SIZE  " + Math.round(next.size() * 100) + "%",
                 200, 435, UiTheme.LABEL_FONT, UiTheme.GOLD);
-        UiTheme.drawCenteredText(g, choice().affinity().name() + " LINK  /  +1 WHEN UNLOCKED", 200, 458, UiTheme.LABEL_FONT, UiTheme.CYAN);
+        var perk = choice().affinity();
+        int mastery = previews.get(selected).mastery(perk);
+        String effect = mastery >= 3 ? "INNATE I   /   +2 ON PICKUP" : mastery == 2 ? "+2 WHEN UNLOCKED" : "+1 WHEN UNLOCKED";
+        UiTheme.drawCenteredText(g, perk.name() + " LINK  /  " + effect, 200, 458, UiTheme.LABEL_FONT, UiTheme.CYAN);
         UiTheme.drawCenteredText(g, "1 / 2 / 3   SELECT      ENTER   CONFIRM", 200, 484, UiTheme.LABEL_FONT, UiTheme.MUTED);
         boolean apply = UiTheme.contains(mx, my, 200, 534, 306, 52);
         UiTheme.drawButton(g, "INSTALL " + choice().name(), 200, 534, 306, 52, apply, true);

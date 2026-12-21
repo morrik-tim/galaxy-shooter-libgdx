@@ -38,6 +38,34 @@ public final class Evolution {
     private final List<Hull> history;
     private final int[] counts = new int[Hull.values().length];
 
+    private final int[] mastery = new int[Perk.ALL.size()];
+    public int mastery(Perk perk) { return mastery[perk.ordinal()]; }
+
+    /** Смешанные корпуса не заменяют повторный выбор одной специализации. */
+    public int link(Perk perk, int base) {
+        int repeats = mastery(perk);
+        if (repeats == 0) return 0;
+        if (base == 0) return repeats >= 3 ? 1 : 0;
+        return repeats >= 2 ? 2 : 1;
+    }
+
+    /** На MK V усиливаем соответствующий комплект. Прирост от повторов ограничен. */
+    public double setPower(Loadout gear) {
+        if (mark() < 5 || gear == Loadout.STOCK) return 1;
+        double bonus = 0;
+        for (var perk : Perk.ALL) {
+            var set = switch (perk) {
+                case PIERCE -> Loadout.SetName.DEADEYE;
+                case BOUNCE -> Loadout.SetName.ARSENAL;
+                case SHOCK -> Loadout.SetName.INFERNO;
+                case SALVAGE -> Loadout.SetName.BASTION;
+            };
+            int n = mastery(perk);
+            if (n > 0) bonus += .02 * gear.tier(set) * (2 - 1.0/n);
+        }
+        return 1 + bonus;
+    }
+
     private final EnumSet<Perk> affinities = EnumSet.noneOf(Perk.class);
     public boolean supports(Perk perk) { return affinities.contains(perk); }
 
@@ -46,6 +74,8 @@ public final class Evolution {
         for (Hull hull : history) {
             counts[hull.ordinal()]++;
             affinities.add(hull.affinity());
+            int index = hull.affinity().ordinal();
+            mastery[index] = Math.max(mastery[index], count(hull));
         }
     }
 

@@ -96,6 +96,24 @@ public final class ProgressSaveCheck {
             new ProgressSave(file).save(custom);
             check(Files.readAllLines(file).get(1).startsWith("16|") && custom.equals(new ProgressSave(file).checkpoint()),
                     "Сохранение модулей и ракет");
+            String flag = System.getProperty("galaxy.experimental");
+            try {
+                System.setProperty("galaxy.experimental","true");
+                upgraded.onKill(true);
+                var queued = new Checkpoint(21, 80, 2, 3, 1, 5, GameMode.HARDCORE, 1250, 2, true,
+                        loaded.runSeed(), upgraded.snapshot(), loaded.fleet(), 3);
+                new ProgressSave(file).save(queued);
+                check(upgraded.eliteChoice() && queued.equals(new ProgressSave(file).checkpoint()), "Награда босса");
+                var menu = new com.mrtgames.core.screens.menu.PartsMenu(loaded.runSeed(), upgraded);
+                for (int i=0; i<3; i++) {
+                    menu.select(i);
+                    for (Slot slot : Slot.values()) if (!parts.at(slot).equals(menu.choice().at(slot)))
+                        check(menu.choice().at(slot).part().rarity.ordinal() >= Loadout.Rarity.RARE.ordinal(), "Редкость босса");
+                }
+            } finally {
+                if (flag == null) System.clearProperty("galaxy.experimental");
+                else System.setProperty("galaxy.experimental",flag);
+            }
             upgraded.reset(GameMode.NORMAL);
             check(upgraded.loadout().equals(Loadout.STOCK), "Новый забег без старых модулей");
             new ProgressSave(file).save(stocked);

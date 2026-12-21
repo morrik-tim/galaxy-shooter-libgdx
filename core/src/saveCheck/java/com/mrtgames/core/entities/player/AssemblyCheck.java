@@ -1,5 +1,8 @@
 package com.mrtgames.core.entities.player;
 
+import com.mrtgames.core.entities.player.progression.Loadout;
+import com.mrtgames.core.entities.player.progression.Loadout.*;
+
 import com.mrtgames.core.entities.enemy.EnemySprites;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Loadout.Part;
@@ -26,7 +29,29 @@ public final class AssemblyCheck {
         return Arrays.hashCode(image.getRGB(0,0,128,128,null,0,128));
     }
 
+    private static void sets() {
+        var sets = new SetName[]{SetName.INFERNO, SetName.BASTION, SetName.ARSENAL, SetName.DEADEYE};
+        for (int[] sizes : new int[][]{{5,3},{4,4},{2,2,2,2},{8}}) {
+            for (int start=0; start<4; start++) {
+                Loadout ship = Loadout.STOCK;
+                int index=0;
+                for (int group=0; group<sizes.length; group++) {
+                    var set=sets[(group+start)%4];
+                    for (int i=0; i<sizes[group]; i++) {
+                        Slot slot=Slot.values()[index++];
+                        var part=java.util.Arrays.stream(Part.values()).filter(v -> v.slot==slot && v.set==set).findFirst().orElseThrow();
+                        ship=ship.with(slot,part);
+                        check(ship.tier(set)==Math.min(i,4), "Порог " + set);
+                    }
+                }
+                check(ship.equals(Loadout.decode(ship.encode())), "Смешанные комплекты");
+                check(ship.with(Slot.NOSE, Part.STOCK).count(sets[start])==sizes[0]-1,"Снятие детали");
+            }
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        sets();
         var player = new Player();
         var ship = player.progress();
         var initial = PlayerArt.sprite(player,false,0);

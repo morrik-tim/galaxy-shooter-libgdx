@@ -38,6 +38,7 @@ public class Bullet {
     public final boolean missile;
     // Смена орудия не меняет снаряды, уже находящиеся в полёте.
     public final Loadout.Part round;
+    public final Loadout firingParts;
 
     /** Создаёт снаряд в точке выстрела; угол задаётся в градусах. */
     public Bullet(double angle, int x, int y, ShipProgress ship) {
@@ -46,6 +47,7 @@ public class Bullet {
 
     public Bullet(double angle, int x, int y, ShipProgress ship, boolean missile) {
         this.missile = missile;
+        firingParts = ship.loadout();
         round = missile ? Loadout.Part.STOCK : ship.loadout().at(Loadout.Slot.NOSE).part();
         bounces = missile ? 0 : ship.effectivePerk(Perk.BOUNCE);
         penetration = missile ? 0 : ship.effectivePerk(Perk.PIERCE);

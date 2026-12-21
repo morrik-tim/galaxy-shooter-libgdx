@@ -106,6 +106,10 @@ public class Enemy {
     }
 
     public void hitByShot(int damage, BossEncounter.Part part, Part round) {
+        hitByShot(damage, part, round, 0);
+    }
+
+    public void hitByShot(int damage, BossEncounter.Part part, Part round, int fireTier) {
         if (dead || part == BossEncounter.Part.MISS) return;
         boolean protectedHit = shielded();
         if (round == Part.AP && !protectedHit && armor > 0) armor--;
@@ -119,10 +123,11 @@ public class Enemy {
         if (round == Part.ENERGY && protectedHit && !overloaded()) overloadTicks = 3 * SECOND / resistance;
         if (health >= before) return;
         if (round == Part.CRYO) chillTicks = 3 * SECOND / resistance;
-        if (round == Part.INCENDIARY) {
+        if (round == Part.INCENDIARY || fireTier > 0) {
             if (!burning()) burnClock = SECOND;
             burnTicks = 4 * SECOND;
-            burnDamage = Math.max(1, damage / 4);
+            int percent = (round == Part.INCENDIARY ? 25 : 0) + 5 * fireTier;
+            burnDamage = Math.max(1, damage * percent / 100);
         }
     }
 

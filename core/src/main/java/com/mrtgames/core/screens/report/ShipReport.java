@@ -242,7 +242,7 @@ public final class ShipReport {
         line(g, String.format(Locale.ROOT, "THRUST    %.1f%%   >   %.1f%%",
                 100 * player.thrustFactor(), 100 * player.thrustFactor(candidate)), 410);
         APPLY.draw(g, "APPLY");
-        line(g, "SAVES AT NEXT CHECKPOINT", 509);
+        UiTheme.drawCenteredText(g, candidate.bonuses(), CENTER, 509, UiTheme.LABEL_FONT, UiTheme.GOLD);
         RETURN.draw(g, "CANCEL");
     }
 

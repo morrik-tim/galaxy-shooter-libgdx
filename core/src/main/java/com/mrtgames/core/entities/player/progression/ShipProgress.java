@@ -30,10 +30,10 @@ public final class ShipProgress {
     public static final int HIT = 25;
 
     public record Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history,
-                           List<Integer> perks, int kills, int bosses, int breachThroughWave, int scars, Loadout loadout, RunStats.Snapshot stats, int pending) {
+                           List<Integer> perks, int kills, int bosses, int breachThroughWave, int scars, Loadout loadout, RunStats.Snapshot stats, int pending, int elite) {
         public Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history,
                         List<Integer> perks, int kills, int bosses, int breachThroughWave, int scars) {
-            this(levels, xp, hp, single, history, perks, kills, bosses, breachThroughWave, scars, Loadout.STOCK, RunStats.EMPTY, 0);
+            this(levels, xp, hp, single, history, perks, kills, bosses, breachThroughWave, scars, Loadout.STOCK, RunStats.EMPTY, 0, 0);
         }
         public Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history, List<Integer> perks) {
             this(levels, xp, hp, single, history, perks, 0, 0, 0, 0);
@@ -45,7 +45,7 @@ public final class ShipProgress {
             this(levels, xp, hp, single, List.of());
         }
         public Snapshot {
-            if (pending < 0 || pending > 10000) throw new IllegalArgumentException("Число наград");
+            if (pending < 0 || pending > 10000 || elite < 0 || elite > pending) throw new IllegalArgumentException("Число наград");
             java.util.Objects.requireNonNull(loadout);
             java.util.Objects.requireNonNull(stats);
             if (breachThroughWave < 0 || scars < 0 || scars > MAX_SCARS) throw new IllegalArgumentException("Повреждение корпуса");
@@ -143,7 +143,8 @@ public final class ShipProgress {
         return hp - before;
     }
 
-    private int pending;
+    private int pending, elite;
+    public boolean eliteChoice() { return elite > 0; }
     public int pending() { return pending; }
     public boolean awaitingPart() {
         return pending > 0 && level < LEVELS_PER_MARK && Boolean.getBoolean("galaxy.experimental");
@@ -152,6 +153,7 @@ public final class ShipProgress {
         if (pending <= 0) throw new IllegalStateException("Нет награды");
         equip(choice);
         pending--;
+        if (elite > 0) elite--;
     }
     private final RunStats stats = new RunStats();
     public RunStats stats() { return stats; }
@@ -180,7 +182,7 @@ public final class ShipProgress {
         this.mode = mode;
         loadout = Loadout.STOCK;
         stats.restore(RunStats.EMPTY);
-        pending = 0;
+        pending = elite = 0;
         kills = bosses = scars = 0;
         sealBreach();
         Arrays.fill(perks, 0);
@@ -196,7 +198,7 @@ public final class ShipProgress {
 
     public Snapshot snapshot() {
         return new Snapshot(Arrays.stream(levels).boxed().toList(), xp, hp, single, evolution.history(),
-                Arrays.stream(perks).boxed().toList(), kills, bosses, breachThroughWave, scars, loadout, stats.snapshot(), pending);
+                Arrays.stream(perks).boxed().toList(), kills, bosses, breachThroughWave, scars, loadout, stats.snapshot(), pending, elite);
     }
 
     public void restore(GameMode mode, Snapshot saved) {
@@ -217,6 +219,7 @@ public final class ShipProgress {
         loadout = saved.loadout();
         stats.restore(saved.stats());
         pending = saved.pending();
+        elite = saved.elite();
     }
 
     // Старые бонусные жизни сохраняем, поднимая вместимость корпуса при необходимости.
@@ -267,6 +270,10 @@ public final class ShipProgress {
 
     public void onKill(boolean boss) {
         if (kills < Integer.MAX_VALUE) kills++;
+        if (boss && Boolean.getBoolean("galaxy.experimental") && pending < 10000) {
+            pending++;
+            elite++;
+        }
         if (boss && bosses < Integer.MAX_VALUE) bosses++;
         heal(evolution.count(Evolution.Hull.REAPER));
     }
@@ -281,7 +288,7 @@ public final class ShipProgress {
         hp = Math.max(0, hp - HIT);
         scars = Math.min(MAX_SCARS, scars + 1);
     }
-    public void repair() { heal(HIT); }
+    public void repair() { heal(HIT + 4 * loadout.tier(Loadout.SetName.BASTION)); }
     private void heal(int amount) {
         if (hp <= 0 || amount <= 0) return;
         int restored = Math.min(maxHp() - hp, amount);
@@ -316,7 +323,7 @@ public final class ShipProgress {
             var chosen = available.get(random.nextInt(available.size()));
             notices.add(new Upgrade(chosen, ++levels[chosen.ordinal()], evolution.mark() > 1));
             level++;
-            if (level() % 5 == 0 && Boolean.getBoolean("galaxy.experimental")) pending++;
+            if (pending < 10000 && level() % 5 == 0 && Boolean.getBoolean("galaxy.experimental")) pending++;
         }
         xp = (int) Math.min(Integer.MAX_VALUE, total);
     }

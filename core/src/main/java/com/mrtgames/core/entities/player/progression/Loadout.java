@@ -9,16 +9,16 @@ import java.util.StringJoiner;
 public final class Loadout {
     public enum Slot { NOSE, COCKPIT, LEFT_WING, HULL, RIGHT_WING, LEFT_SIDE, RIGHT_SIDE, STERN }
     public enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY }
-    public enum SetName { NONE, BASTION, ARSENAL, DEADEYE, VELOCITY, INFERNO, PLASMA, CRYO, DEMOLITION }
+    public enum SetName { NONE, BASTION, ARSENAL, DEADEYE, INFERNO }
 
     public enum Part {
         STOCK(null, "STANDARD", Rarity.COMMON, SetName.NONE, 0, 0, 0),
         CANNON(Slot.NOSE, "HEAVY CANNON", Rarity.UNCOMMON, SetName.DEADEYE, 20, 15, 0),
         AP(Slot.NOSE, "ARMOR PIERCING", Rarity.UNCOMMON, SetName.DEADEYE, 8, -5, 0),
         INCENDIARY(Slot.NOSE, "INCENDIARY", Rarity.UNCOMMON, SetName.INFERNO, 6, -15, 0),
-        ENERGY(Slot.NOSE, "ENERGY", Rarity.UNCOMMON, SetName.PLASMA, 5, -10, 0),
-        CRYO(Slot.NOSE, "CRYO", Rarity.UNCOMMON, SetName.CRYO, 8, -10, 0),
-        EXPLOSIVE(Slot.NOSE, "EXPLOSIVE", Rarity.UNCOMMON, SetName.DEMOLITION, 14, -20, 0),
+        ENERGY(Slot.NOSE, "ENERGY", Rarity.UNCOMMON, SetName.ARSENAL, 5, -10, 0),
+        CRYO(Slot.NOSE, "CRYO", Rarity.UNCOMMON, SetName.BASTION, 8, -10, 0),
+        EXPLOSIVE(Slot.NOSE, "EXPLOSIVE", Rarity.UNCOMMON, SetName.ARSENAL, 14, -20, 0),
         INFERNO_COCKPIT(Slot.COCKPIT, "THERMAL VISION", Rarity.COMMON, SetName.INFERNO, 2, 2, 0),
         INFERNO_HULL(Slot.HULL, "THERMAL CORE", Rarity.UNCOMMON, SetName.INFERNO, 2, 3, 0),
         INFERNO_LEFT_WING(Slot.LEFT_WING, "THERMAL L FIN", Rarity.RARE, SetName.INFERNO, 2, 0, 5),
@@ -47,7 +47,7 @@ public final class Loadout {
         ARSENAL_LEFT_SIDE(Slot.LEFT_SIDE, "ORDNANCE L POD", Rarity.RARE, SetName.ARSENAL, 5, 4, 0),
         ARSENAL_RIGHT_SIDE(Slot.RIGHT_SIDE, "ORDNANCE R POD", Rarity.EPIC, SetName.ARSENAL, 5, 5, 0),
         ARSENAL_STERN(Slot.STERN, "ORDNANCE DRIVE", Rarity.LEGENDARY, SetName.ARSENAL, 5, 0, 7),
-        TURBINE(Slot.STERN, "BOOSTER", Rarity.UNCOMMON, SetName.VELOCITY, 10, 0, 15);
+        TURBINE(Slot.STERN, "BOOSTER", Rarity.UNCOMMON, SetName.ARSENAL, 10, 0, 15);
 
         public final Slot slot;
         public final String label;
@@ -78,6 +78,18 @@ public final class Loadout {
     private final Map<Slot, Module> parts;
     private final int[] counts = new int[SetName.values().length];
     public int count(SetName set) { return counts[set.ordinal()]; }
+    /** От двух до пяти разных мест дают четыре ступени эффекта. */
+    public int tier(SetName set) { return Math.max(0, Math.min(5, count(set)) - 1); }
+    public int missileFactor() { return 4 + tier(SetName.ARSENAL); }
+    public int fireTier() { return tier(SetName.INFERNO); }
+    public String bonuses() {
+        var summary = new StringJoiner("   ");
+        if (fireTier() > 0) summary.add("BURN +" + fireTier()*5 + "%");
+        if (missileFactor() > 4) summary.add("MSL x" + missileFactor());
+        if (tier(SetName.BASTION) > 0) summary.add("FIX +" + 4*tier(SetName.BASTION));
+        if (tier(SetName.DEADEYE) > 0) summary.add("DMG +" + 5*tier(SetName.DEADEYE) + "%");
+        return summary.length() == 0 ? "SET BONUS AT 2 PARTS" : summary.toString();
+    }
     private final int mass;
     private final double damage, thrust;
 
@@ -91,7 +103,7 @@ public final class Loadout {
             drive += module.part.thrust;
         }
         mass = kg;
-        damage = 1 + power / 100.0;
+        damage = 1 + (power + 5 * tier(SetName.DEADEYE)) / 100.0;
         thrust = 1 + drive / 100.0;
     }
 

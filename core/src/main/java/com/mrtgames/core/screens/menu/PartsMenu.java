@@ -19,11 +19,14 @@ public final class PartsMenu {
     private final List<Part> options;
     private final Loadout[] designs = new Loadout[3];
     private int selected;
+    private final boolean elite;
 
     public PartsMenu(long seed, ShipProgress ship) {
+        elite = ship.eliteChoice();
         var pool = new ArrayList<Part>();
         var random = new Random(seed ^ (ship.level() * 0x9E3779B97F4A7C15L) ^ ship.pending());
         for (Part part : Part.values()) {
+            if (elite && part.rarity.ordinal() < Loadout.Rarity.RARE.ordinal()) continue;
             if (part != Part.STOCK && ship.loadout().at(part.slot).part() != part) pool.add(part);
         }
         options = new ArrayList<>();
@@ -55,13 +58,13 @@ public final class PartsMenu {
     public void draw(UiCanvas g) {
         var player = GamePanel.player;
         UiTheme.drawPanel(g, 200, 300, 372, 560);
-        UiTheme.drawTitle(g, "CHOOSE PART", 200, 72, UiTheme.CYAN);
+        UiTheme.drawTitle(g, elite ? "BOSS REWARD" : "CHOOSE PART", 200, 72, UiTheme.CYAN);
         for (int i = 0; i < 3; i++) {
             var part = options.get(i);
             var next = designs[i];
             int y = 150 + 125*i;
             UiTheme.drawButton(g, (i+1) + "   " + part.label, 200, y-31, 316, 34, i==selected, i==selected);
-            UiTheme.drawCenteredText(g, part.rarity + "   /   " + part.set + "   " + next.count(part.set) + "/5",
+            UiTheme.drawCenteredText(g, part.rarity + "   /   " + part.set + "   " + next.count(part.set) + " PCS",
                     200, y+5, UiTheme.LABEL_FONT, COLORS[part.rarity.ordinal()]);
             UiTheme.drawCenteredText(g, "REPLACES " + player.progress().loadout().at(part.slot).part().label
                     + "   /   " + part.slot, 200, y+25, UiTheme.LABEL_FONT, UiTheme.MUTED);
@@ -69,6 +72,7 @@ public final class PartsMenu {
                     player.damagePercent(next), player.payloadKg(next), 100*player.thrustFactor(next)),
                     200, y+46, UiTheme.LABEL_FONT, UiTheme.TEXT);
         }
+        UiTheme.drawCenteredText(g, choice().bonuses(), 200, 482, UiTheme.LABEL_FONT, UiTheme.GOLD);
         UiTheme.drawButton(g, "INSTALL", 200, 525, 285, 42, false, true);
     }
 }

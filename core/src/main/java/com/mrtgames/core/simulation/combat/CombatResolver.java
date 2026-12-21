@@ -81,12 +81,13 @@ public final class CombatResolver {
         if (shot.contacts() == 1) stats.add(Key.CONNECTED, 1);
         stats.add(Key.HITS, 1);
         int before = enemy.remainingHealth();
-        int damage = GamePanel.player.damagePercent() * (shot.missile ? 4 : 1);
+        int damage = GamePanel.player.damagePercent(shot.firingParts) * (shot.missile ? shot.firingParts.missileFactor() : 1);
         if (shot.beforeBounce() > 0) {
             int rank = GamePanel.player.progress().synergy(PIERCE, BOUNCE);
             damage += damage * rank * Math.min(shot.beforeBounce(), 3) / 10;
         }
-        if (shot.round == Part.STOCK) enemy.hitByShot(damage, part);
+        if (shot.firingParts.fireTier() > 0 && !shot.missile) enemy.hitByShot(damage, part, shot.round, shot.firingParts.fireTier());
+        else if (shot.round == Part.STOCK) enemy.hitByShot(damage, part);
         else enemy.hitByShot(damage, part, shot.round);
         GamePanel.a_hit.sound();
         if (!shot.missile) resolveCombos(shot, enemy, damage);

@@ -11,7 +11,7 @@ import static com.mrtgames.core.entities.player.progression.ShipProgress.SystemT
 public record PlayerDesign(Evolution.Hull hull, int marks, int power, int barrels, int thrust,
                            int agility, int structure, int armorLevel, int plates, Loadout loadout) {
     public static PlayerDesign preview(Player player, Loadout parts) {
-        return of(player.progress(), player.getArmor(), player.getPowerLevel(), parts);
+        return of(player.progress(), player.getArmor(), player.getPowerLevel(), parts.active());
     }
     static PlayerDesign of(ShipProgress ship, int plates, int powerLevel, Loadout parts) {
         return new PlayerDesign(ship.evolution().current(), Math.min(4,ship.evolution().mark()-1),

@@ -124,10 +124,16 @@ public class Enemy {
         if (health >= before) return;
         if (round == Part.CRYO) chillTicks = 3 * SECOND / resistance;
         if (round == Part.INCENDIARY || fireTier > 0) {
-            if (!burning()) burnClock = SECOND;
-            burnTicks = 4 * SECOND;
             int percent = (round == Part.INCENDIARY ? 25 : 0) + 5 * fireTier;
-            burnDamage = Math.max(1, damage * percent / 100);
+            ignite(Math.max(1, damage * percent / 100));
+        }
+    }
+
+    public void ignite(int tickDamage) {
+        if (!dead && !shielded()) {
+            if (!burning()) burnClock = SECOND;
+            burnDamage = burning() ? Math.max(burnDamage,tickDamage) : tickDamage;
+            burnTicks = 4 * SECOND;
         }
     }
 

@@ -90,6 +90,17 @@ public final class CombatResolver {
         else if (shot.round == Part.STOCK) enemy.hitByShot(damage, part);
         else enemy.hitByShot(damage, part, shot.round);
         GamePanel.a_hit.sound();
+        // Полный Inferno поджигает одного соседа. Тики пожара не вызывают новое распространение.
+        if (shot.firingParts.fireTier()==4 && !shot.missile && shot.contacts()==1 && before > enemy.remainingHealth()) {
+            for (var other : GamePanel.enemies) {
+                if (other == enemy || other.isDead() || other.burning()) continue;
+                double dx = other.getX()-enemy.getX(), dy = other.getY()-enemy.getY();
+                if (dx*dx + dy*dy <= 75*75) {
+                    other.ignite(Math.max(1,damage/10));
+                    if (other.burning()) break;
+                }
+            }
+        }
         if (!shot.missile || shot.round == Part.EXPLOSIVE) resolveCombos(shot, enemy, damage);
         int dealt = before - enemy.remainingHealth();
         stats.add(shot.missile ? Key.MISSILE : Key.GUN, dealt);

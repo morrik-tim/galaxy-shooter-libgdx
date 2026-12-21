@@ -27,8 +27,8 @@ final class PlayerModules {
         for (int side : new int[]{-1, 1}) {
             Slot wing = side < 0 ? Slot.LEFT_WING : Slot.RIGHT_WING;
             Slot pod = side < 0 ? Slot.LEFT_SIDE : Slot.RIGHT_SIDE;
-            if (model.loadout().installed(wing)) mount(g,GUN,9*side,-4,3.3,9,0,tint(model,wing));
-            if (model.loadout().installed(pod)) mount(g,PLATE,12*side,3,4,9,0,tint(model,pod));
+            if (model.marks() >= 1 && model.loadout().installed(wing)) mount(g,GUN,9*side,-4,3.3,9,0,tint(model,wing));
+            if (model.marks() >= 2 && model.loadout().installed(pod)) mount(g,PLATE,12*side,3,4,9,0,tint(model,pod));
         }
         if (hull == null) {
             com.mrtgames.core.rendering.sprites.ShipAssembly.glass(g,0,-3.3,6.3,7.1);

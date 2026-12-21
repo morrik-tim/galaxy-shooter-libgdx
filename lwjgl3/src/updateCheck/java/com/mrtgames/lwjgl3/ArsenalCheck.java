@@ -85,18 +85,28 @@ final class ArsenalCheck {
         var gear = Loadout.STOCK.with(Slot.LEFT_WING, INFERNO_LEFT_WING)
                 .with(Slot.RIGHT_WING, BASTION_RIGHT_WING).with(Slot.LEFT_SIDE, INFERNO_LEFT_SIDE);
         pilot.progress().equip(gear);
-        check(pilot.volleySize()==3 && gear.fireTier()==1);
+        check(pilot.volleySize()==1 && gear.fireTier()==1);
+        for (int mark=2; mark<=3; mark++) {
+            var progress = pilot.progress();
+            progress.earn(progress.xpToEvolution(), 42);
+            progress.evolve(progress.evolution().choices(42).get(0),42);
+            check(pilot.volleySize()==7);
+        }
         double weight = pilot.payloadKg();
         pilot.gainArmor(1);
         while (pilot.getArmor()>0) {
             pilot.takeImpact(one.spec(),1,pilot.getX()-10,pilot.getY()-5);
-            check(pilot.progress().offline()==null);
+            check(!pilot.progress().loadout().needsRepair());
         }
         pilot.takeImpact(one.spec(),1,pilot.getX()-10,pilot.getY()-5);
-        check(pilot.progress().offline()==Slot.LEFT_WING && pilot.volleySize()==2);
+        check(pilot.progress().loadout().at(Slot.LEFT_WING).broken() && pilot.volleySize()==6);
         check(pilot.progress().active().fireTier()==0 && pilot.payloadKg()==weight);
+        pilot.clearFault();
+        var saved = pilot.progress().snapshot();
+        pilot.progress().restore(com.mrtgames.core.main.GameMode.NORMAL,saved);
+        check(pilot.volleySize()==6);
         pilot.gainLife();
-        check(pilot.volleySize()==3 && pilot.progress().active().equals(gear));
+        check(pilot.volleySize()==7 && pilot.progress().active().equals(gear));
         pilot.launchMissile();
         check(bullets.get(bullets.size()-1).round==INCENDIARY && pilot.missiles==0);
         bullets.remove(bullets.size()-1);

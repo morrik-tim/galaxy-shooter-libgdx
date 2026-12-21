@@ -33,7 +33,7 @@ public class Player {
     public ShipProgress progress() { return progress; }
 
     private int wingGuns() {
-        if (progress.single()) return 0;
+        if (progress.single() || progress.evolution().mark() < 2) return 0;
         return (progress.active().installed(Slot.LEFT_WING) ? 1 : 0)
                 + (progress.active().installed(Slot.RIGHT_WING) ? 1 : 0);
     }
@@ -120,8 +120,8 @@ public class Player {
         progress.stats().add(Key.FIRED, 1);
         flight.fired(1);
         // Обе установки используют общий боезапас. На одно нажатие уходит одна ракета.
-        boolean left = progress.active().installed(Slot.LEFT_SIDE);
-        boolean right = progress.active().installed(Slot.RIGHT_SIDE);
+        boolean left = progress.evolution().mark() >= 3 && progress.active().installed(Slot.LEFT_SIDE);
+        boolean right = progress.evolution().mark() >= 3 && progress.active().installed(Slot.RIGHT_SIDE);
         Slot pod = left && (!right || (missiles & 1) == 0) ? Slot.LEFT_SIDE : right ? Slot.RIGHT_SIDE : null;
         double side = pod == null ? 0 : (pod == Slot.LEFT_SIDE ? -12 : 12) * scale();
         double angle = Math.toRadians(flight.headingDegrees);
@@ -205,16 +205,17 @@ public class Player {
         }
     }
 
-    public boolean needsSystemRepair() { return fault != null || progress.offline() != null || progress.breachThroughWave() > 0; }
+    public boolean needsSystemRepair() { return fault != null || progress.loadout().needsRepair() || progress.breachThroughWave() > 0; }
 
     public ShipFault fault() { return fault; }
     public int faultTicks() { return faultTicks; }
 
     /** Угол контакта переводится в локальные координаты корабля. */
     public void takeImpact(ShipSpec enemy, int wave, double x, double y) {
-        boolean exposed = armor == 0 && fault == null && progress.offline() == null;
-        takeImpact(enemy, wave);
-        if (!exposed || isDead() || progress.loadout() == Loadout.STOCK) return;
+        if (armor > 0 || progress.active() == Loadout.STOCK) {
+            takeImpact(enemy, wave);
+            return;
+        }
         double angle = Math.atan2(y-flight.y, x-flight.x) - Math.toRadians(flight.headingDegrees);
         double lateral = Math.cos(angle), forward = -Math.sin(angle);
         Slot slot;
@@ -222,14 +223,15 @@ public class Player {
         else if (Math.abs(lateral) < .65) slot = forward > 0 ? Slot.COCKPIT : Slot.HULL;
         else if (forward > 0) slot = lateral < 0 ? Slot.LEFT_WING : Slot.RIGHT_WING;
         else slot = lateral < 0 ? Slot.LEFT_SIDE : Slot.RIGHT_SIDE;
-        if (progress.loadout().installed(slot)) {
-            progress.disable(slot);
-            if (faultTicks == 0) faultTicks = ShipFault.GUN_JAM.duration;
-        }
+        // Локальное повреждение заменяет случайный сбой того же столкновения.
+        if (progress.active().installed(slot)) {
+            progress.damageModule(slot);
+            takeDamage();
+            if (isDead()) progress.stats().destroyedBy(enemy.role().name());
+        } else takeImpact(enemy, wave);
     }
 
     public void clearFault() {
-        progress.disable(null);
         fault = null;
         faultTicks = 0;
     }
@@ -429,7 +431,7 @@ public class Player {
             double spreadY = Math.sin(headingRadians);
             double forwardX = Math.sin(headingRadians);
             double forwardY = -Math.cos(headingRadians);
-            int central = Math.min(projectileCount, Math.max(1, projectileCount - wingGuns()));
+            int central = Math.min(projectileCount, Math.min(5, 1 + progress.upgrades(VOLLEY)));
             for (int projectile = 0; projectile < projectileCount; projectile++) {
                 boolean wing = projectile >= central;
                 int side = projectile == central && progress.active().installed(Slot.LEFT_WING) ? -1 : 1;

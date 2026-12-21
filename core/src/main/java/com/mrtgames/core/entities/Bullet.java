@@ -52,7 +52,8 @@ public class Bullet {
     public Bullet(double angle, int x, int y, ShipProgress ship, boolean missile, Loadout.Slot mount) {
         this.missile = missile;
         firingParts = ship.active();
-        round = mount == null ? Loadout.Part.STOCK : firingParts.ammo(mount);
+        round = mount == null || (mount != Loadout.Slot.NOSE && ship.evolution().mark() < 3)
+                ? Loadout.Part.STOCK : firingParts.ammo(mount);
         bounces = missile ? 0 : ship.effectivePerk(Perk.BOUNCE);
         penetration = missile ? 0 : ship.effectivePerk(Perk.PIERCE);
         this.x = x;

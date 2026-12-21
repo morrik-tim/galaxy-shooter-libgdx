@@ -99,15 +99,26 @@ public final class ProgressSaveCheck {
             String flag = System.getProperty("galaxy.experimental");
             try {
                 System.setProperty("galaxy.experimental","true");
+                var mixed = Loadout.STOCK.with(Slot.NOSE, Part.INCENDIARY)
+                        .with(Slot.LEFT_WING,Part.INFERNO_LEFT_WING).with(Slot.HULL,Part.INFERNO_HULL)
+                        .with(Slot.RIGHT_WING,Part.INFERNO_RIGHT_WING).with(Slot.STERN,Part.INFERNO_STERN)
+                        .with(Slot.LEFT_SIDE,Part.ARSENAL_LEFT_SIDE).with(Slot.RIGHT_SIDE,Part.ARSENAL_RIGHT_SIDE);
+                upgraded.equip(mixed);
+                upgraded.damageModule(Slot.LEFT_WING);
                 upgraded.onKill(true);
                 var queued = new Checkpoint(21, 80, 2, 3, 1, 5, GameMode.HARDCORE, 1250, 2, true,
                         loaded.runSeed(), upgraded.snapshot(), loaded.fleet(), 3);
                 new ProgressSave(file).save(queued);
                 check(upgraded.eliteChoice() && queued.equals(new ProgressSave(file).checkpoint()), "Награда босса");
+                upgraded.restore(GameMode.HARDCORE, new ProgressSave(file).checkpoint().ship());
+                check(upgraded.active().fireTier()==3 && upgraded.active().missileFactor()==5, "Отключение крыла");
+                upgraded.repair();
+                upgraded.repair();
+                check(upgraded.active().equals(mixed) && upgraded.active().fireTier()==4, "Ремонт комплекта");
                 var menu = new com.mrtgames.core.screens.menu.PartsMenu(loaded.runSeed(), upgraded);
                 for (int i=0; i<3; i++) {
                     menu.select(i);
-                    for (Slot slot : Slot.values()) if (!parts.at(slot).equals(menu.choice().at(slot)))
+                    for (Slot slot : Slot.values()) if (!mixed.at(slot).equals(menu.choice().at(slot)))
                         check(menu.choice().at(slot).part().rarity.ordinal() >= Loadout.Rarity.RARE.ordinal(), "Редкость босса");
                 }
             } finally {

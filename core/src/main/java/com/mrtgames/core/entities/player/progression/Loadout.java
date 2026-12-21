@@ -66,7 +66,8 @@ public final class Loadout {
         }
     }
 
-    public record Module(Part part, int rank) {
+    public record Module(Part part, int rank, boolean broken) {
+        public Module(Part part, int rank) { this(part,rank,false); }
         public Module {
             Objects.requireNonNull(part);
             if (rank != 1) throw new IllegalArgumentException("Для прототипа доступен только первый ранг");
@@ -91,17 +92,26 @@ public final class Loadout {
         return summary.length() == 0 ? "SET BONUS AT 2 PARTS" : summary.toString();
     }
     private final int mass;
+    private final Loadout active;
+    public Loadout active() { return active; }
+    public boolean needsRepair() { return active != this; }
     private final double damage, thrust;
 
     private Loadout(Map<Slot, Module> parts) {
         this.parts = Map.copyOf(parts);
         int kg = 0, power = 0, drive = 0;
         for (Module module : parts.values()) {
-            counts[module.part.set.ordinal()]++;
             kg += module.part.kg;
+            if (module.broken) continue;
+            counts[module.part.set.ordinal()]++;
             power += module.part.damage;
             drive += module.part.thrust;
         }
+        if (parts.values().stream().anyMatch(Module::broken)) {
+            var working = new EnumMap<Slot, Module>(Slot.class);
+            parts.forEach((slot,module) -> { if (!module.broken) working.put(slot,module); });
+            active = working.isEmpty() ? STOCK : new Loadout(working);
+        } else active = this;
         mass = kg;
         damage = 1 + (power + 5 * tier(SetName.DEADEYE)) / 100.0;
         thrust = 1 + drive / 100.0;
@@ -124,6 +134,21 @@ public final class Loadout {
     public double damageFactor() { return damage; }
     public double thrustFactor() { return thrust; }
 
+    /** Одна единица прочности на модуль. Сломанная деталь сохраняет массу и место. */
+    public Loadout damage(Slot slot) {
+        if (!active.installed(slot)) return this;
+        var copy = new EnumMap<Slot, Module>(Slot.class);
+        copy.putAll(parts);
+        copy.put(slot,new Module(at(slot).part,at(slot).rank,true));
+        return new Loadout(copy);
+    }
+    public Loadout repaired() {
+        if (!needsRepair()) return this;
+        var copy = new EnumMap<Slot, Module>(Slot.class);
+        parts.forEach((slot,m) -> copy.put(slot,new Module(m.part,m.rank)));
+        return new Loadout(copy);
+    }
+
     public Loadout with(Slot slot, Part part) {
         if (at(slot).part == part) return this;
         var copy = new EnumMap<Slot, Module>(Slot.class);
@@ -141,7 +166,7 @@ public final class Loadout {
         var result = new StringJoiner(",");
         for (Slot slot : Slot.values()) {
             Module module = parts.get(slot);
-            if (module != null) result.add(slot.name() + ":" + module.part.name() + ":" + module.rank);
+            if (module != null) result.add(slot.name() + ":" + module.part.name() + ":" + module.rank + (module.broken ? ":OFF" : ""));
         }
         return result.toString();
     }
@@ -150,11 +175,12 @@ public final class Loadout {
         Loadout result = STOCK;
         for (String token : value.split(",", -1)) {
             String[] fields = token.split(":", -1);
-            if (fields.length != 3 || !fields[2].equals("1")) throw new IllegalArgumentException("Формат модуля");
+            if ((fields.length != 3 && !(fields.length == 4 && fields[3].equals("OFF"))) || !fields[2].equals("1")) throw new IllegalArgumentException("Формат модуля");
             Slot slot = Slot.valueOf(fields[0]);
             Part part = Part.valueOf(fields[1]);
             if (part == Part.STOCK || result.parts.containsKey(slot)) throw new IllegalArgumentException("Слот");
             result = result.with(slot, part);
+            if (fields.length == 4) result = result.damage(slot);
         }
         return result;
     }

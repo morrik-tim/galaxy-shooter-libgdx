@@ -66,6 +66,18 @@ final class ArsenalCheck {
         ship.stats().add(Key.FIRED, 1);
         new CombatResolver().resolve(RivalFleet.EMPTY, 1, 42);
         check(ship.stats().get(Key.BLAST) == 40 && ship.stats().get(Key.GUN) == 80);
+        for (var perk : com.mrtgames.core.entities.player.progression.Perk.ALL) {
+            ship.upgrade(perk);
+            ship.upgrade(perk);
+        }
+        var perks = com.mrtgames.core.entities.player.progression.Perk.ALL;
+        for (int i=0; i<4; i++) for (int j=i+1; j<4; j++) {
+            check(ship.synergy(perks.get(i), perks.get(j)) == 1);
+            for (int k=j+1; k<4; k++) check(ship.synergy(perks.get(i), perks.get(j), perks.get(k)) == 1);
+        }
+        var b = new Bullet(180, 0, 100, ship);
+        check(b.registerHit(one) && !b.update() && b.beforeBounce() == 1 && b.reflected());
+        check(b.spendWave() && !b.spendWave() && b.spendScrap() && !b.spendScrap());
         check(ship.stats().accuracy() == 100 && ship.stats().get(Key.HITS) == 1);
     }
 }

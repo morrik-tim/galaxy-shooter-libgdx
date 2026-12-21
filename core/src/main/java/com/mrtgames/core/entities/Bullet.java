@@ -18,7 +18,21 @@ public class Bullet {
     private Enemy firstHit;
     private Enemy[] otherHits;
     private int hits;
-    private int contacts;
+    private int contacts, contactsAtBounce, kills;
+    private boolean reflected, waveSpent, scrapSpent;
+    public boolean reflected() { return reflected; }
+    public int beforeBounce() { return contactsAtBounce; }
+    public int recordKill() { return ++kills; }
+    public boolean spendWave() {
+        if (waveSpent) return false;
+        waveSpent = true;
+        return true;
+    }
+    public boolean spendScrap() {
+        if (scrapSpent) return false;
+        scrapSpent = true;
+        return true;
+    }
     public int contacts() { return contacts; }
     private boolean consumed;
     public final boolean missile;
@@ -111,6 +125,8 @@ public class Bullet {
         }
         // В углу отражаем обе координаты, сохраняя остаток шага и списывая один отскок.
         bounces--;
+        reflected = true;
+        contactsAtBounce = contacts;
         if (wallX) {
             x = x < 0 ? -x : 2 * GamePanel.fieldWidth() - x;
             dx = -dx;

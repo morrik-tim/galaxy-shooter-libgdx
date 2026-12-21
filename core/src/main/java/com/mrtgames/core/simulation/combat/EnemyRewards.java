@@ -67,8 +67,18 @@ final class EnemyRewards {
         // Волна задевает только что отделившиеся фрагменты. Их гибель обработает следующий такт.
         int shock = ship.effectivePerk(Perk.SHOCK);
         if (shock > 0 && firstFragment < GamePanel.enemies.size()) {
+            boolean dropped = false;
             for (int i = firstFragment; i < GamePanel.enemies.size(); i++) {
-                GamePanel.enemies.get(i).hit(100 * shock);
+                Enemy fragment = GamePanel.enemies.get(i);
+                int before = fragment.remainingHealth();
+                fragment.hit(100 * shock);
+                ship.stats().add(com.mrtgames.core.entities.player.progression.RunStats.Key.BLAST,
+                        before - fragment.remainingHealth());
+                if (fragment.isDead() && ship.hp() < ship.maxHp() && random.nextInt(100) < 10 * ship.synergy(Perk.SHOCK, Perk.SALVAGE)
+                        && !dropped) {
+                    GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_SCRAP, x - offset, y));
+                    dropped = true;
+                }
             }
             GamePanel.explosions.add(new Explosion(x, y, 2, enemy.getR() + 45));
         }

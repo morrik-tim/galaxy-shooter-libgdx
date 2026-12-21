@@ -6,6 +6,7 @@ import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.player.progression.RunStats.Key;
 import com.mrtgames.core.entities.player.progression.Loadout.Part;
 import com.mrtgames.core.effects.Explosion;
+import static com.mrtgames.core.entities.player.progression.Perk.*;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.entities.enemy.BossEncounter;
 import com.mrtgames.core.entities.enemy.Enemy;
@@ -81,10 +82,14 @@ public final class CombatResolver {
         stats.add(Key.HITS, 1);
         int before = enemy.remainingHealth();
         int damage = GamePanel.player.damagePercent() * (shot.missile ? 4 : 1);
+        if (shot.beforeBounce() > 0) {
+            int rank = GamePanel.player.progress().synergy(PIERCE, BOUNCE);
+            damage += damage * rank * Math.min(shot.beforeBounce(), 3) / 10;
+        }
         if (shot.round == Part.STOCK) enemy.hitByShot(damage, part);
         else enemy.hitByShot(damage, part, shot.round);
         GamePanel.a_hit.sound();
-        if (shot.round == Part.EXPLOSIVE && shot.contacts() == 1) blast(enemy, damage / 2);
+        if (!shot.missile) resolveCombos(shot, enemy, damage);
         int dealt = before - enemy.remainingHealth();
         stats.add(shot.missile ? Key.MISSILE : Key.GUN, dealt);
         if (part == BossEncounter.Part.ENGINE) stats.add(Key.ENGINE, dealt);
@@ -92,8 +97,40 @@ public final class CombatResolver {
         return shot.isConsumed();
     }
 
+    /** На один снаряд разрешена одна вторичная волна и одна дополнительная деталь.
+     * При пересечении рецептов берём сильнейший бонус, без сложения одинаковых наград. */
+    private static void resolveCombos(Bullet shot, Enemy enemy, int damage) {
+        var ship = GamePanel.player.progress();
+        int wave = shot.round == Part.EXPLOSIVE && shot.contacts() == 1 ? 50 : 0;
+        int repair = 0;
+        if (enemy.isDead()) {
+            int kills = shot.recordKill();
+            if (shot.contacts() > 1) wave = Math.max(wave, 20 * ship.synergy(PIERCE, SHOCK));
+            if (kills > 1) repair = 15 * ship.synergy(PIERCE, SALVAGE);
+            if (shot.reflected()) {
+                wave = Math.max(wave, 20 * ship.synergy(BOUNCE, SHOCK));
+                repair = Math.max(repair, 15 * ship.synergy(BOUNCE, SALVAGE));
+                if (shot.contacts() > 1) {
+                    wave = Math.max(wave, 35 * ship.synergy(PIERCE, BOUNCE, SHOCK));
+                    repair = Math.max(repair, 30 * ship.synergy(PIERCE, BOUNCE, SALVAGE));
+                }
+                if (wave > 0) repair = Math.max(repair, 25 * ship.synergy(BOUNCE, SHOCK, SALVAGE));
+            }
+        }
+        if (wave > 0 && shot.spendWave()) {
+            int victims = blast(enemy, Math.max(1, damage * wave / 100));
+            if (victims > 0) repair = Math.max(repair, 20 * ship.synergy(SHOCK, SALVAGE));
+            if (victims >= 2 && ship.synergy(PIERCE, SHOCK, SALVAGE) > 0) repair = 100;
+        }
+        if (repair > 0 && ship.hp() < ship.maxHp() && shot.spendScrap()
+                && java.util.concurrent.ThreadLocalRandom.current().nextInt(100) < repair) {
+            GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_SCRAP, enemy.getX(), enemy.getY()));
+        }
+    }
+
     /** Взрыв не порождает новые снаряды. Вторичные цели не меняют список до выдачи наград. */
-    private static void blast(Enemy center, int damage) {
+    private static int blast(Enemy center, int damage) {
+        int victims = 0;
         double x = center.getX(), y = center.getY();
         GamePanel.explosions.add(new Explosion(x, y, 2, 55));
         for (var target : GamePanel.enemies) {
@@ -102,8 +139,10 @@ public final class CombatResolver {
             if (dx * dx + dy * dy > reach * reach) continue;
             int before = target.remainingHealth();
             target.hit(damage);
+            if (target.isDead()) victims++;
             GamePanel.player.progress().stats().add(Key.BLAST, before - target.remainingHealth());
         }
+        return victims;
     }
 
     private RivalFleet resolveDefeats(RivalFleet fleet, int waveNumber, long runSeed) {

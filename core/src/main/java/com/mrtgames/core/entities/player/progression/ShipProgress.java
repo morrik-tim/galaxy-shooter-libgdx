@@ -88,6 +88,21 @@ public final class ShipProgress {
 
     public int perk(Perk perk) { return perks[perk.ordinal()]; }
 
+    /** Условия проверяются по собранным рангам без прибавки за корпус. */
+    public int synergy(Perk a, Perk b) {
+        int base = Math.min(perk(a), perk(b));
+        if (base < 2) return 0;
+        if (base == 2) return 1;
+        return evolution.supports(a) || evolution.supports(b) ? 3 : 2;
+    }
+
+    public int synergy(Perk a, Perk b, Perk c) {
+        int base = Math.min(Math.min(perk(a), perk(b)), perk(c));
+        if (base < 2) return 0;
+        if (base == 2) return 1;
+        return evolution.supports(a) || evolution.supports(b) || evolution.supports(c) ? 3 : 2;
+    }
+
     public int effectivePerk(Perk perk) {
         int rank = perk(perk);
         return rank > 0 && evolution.supports(perk) ? rank + 1 : rank;

@@ -177,6 +177,25 @@ public final class InterfaceCheck {
         leftMouse=true;
         if (!shipReport.openIfClicked(494)) throw new AssertionError("Report button");
         capture("report");
+        String flag = System.setProperty("galaxy.experimental", "true");
+        try {
+            var original = player.progress().loadout();
+            mouseY = 485;
+            shipReport.update();
+            mouseY = 250;
+            shipReport.update();
+            mouseY = 300;
+            shipReport.update();
+            capture("parts");
+            if (!original.equals(player.progress().loadout())) throw new AssertionError("Preview changed ship");
+            mouseY = 470;
+            shipReport.update();
+            if (player.progress().loadout().massKg() != 30) throw new AssertionError("Parts not applied");
+            player.progress().equip(original);
+        } finally {
+            if (flag == null) System.clearProperty("galaxy.experimental");
+            else System.setProperty("galaxy.experimental", flag);
+        }
         mouseY=540;
         shipReport.update();
         capture("guide");

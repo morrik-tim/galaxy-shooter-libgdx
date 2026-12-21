@@ -3,17 +3,21 @@ package com.mrtgames.core.entities.player;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GameMode;
+import com.mrtgames.core.entities.player.progression.Loadout;
 
 import static com.mrtgames.core.entities.player.progression.ShipProgress.SystemType.*;
 
 /** Ключ внешнего вида. В него не входят время, координаты, очки или полный список поколений. */
 public record PlayerDesign(Evolution.Hull hull, int marks, int power, int barrels, int thrust,
-                           int agility, int structure, int armorLevel, int plates) {
-    static PlayerDesign of(ShipProgress ship, int plates, int powerLevel) {
+                           int agility, int structure, int armorLevel, int plates, Loadout loadout) {
+    public static PlayerDesign preview(Player player, Loadout parts) {
+        return of(player.progress(), player.getArmor(), player.getPowerLevel(), parts);
+    }
+    static PlayerDesign of(ShipProgress ship, int plates, int powerLevel, Loadout parts) {
         return new PlayerDesign(ship.evolution().current(), Math.min(4,ship.evolution().mark()-1),
                 ship.rank(POWER)-1 + powerLevel, Math.min(5,1+ship.upgrades(VOLLEY)),
                 ship.rank(THRUST)-1, ship.rank(HANDLING)-1, ship.rank(HULL)-1,
-                ship.rank(ARMOR)-1, segments(plates,ship.maxArmor()));
+                ship.rank(ARMOR)-1, segments(plates,ship.maxArmor()), parts);
     }
 
     /** На поздних поколениях одна пара накладок обозначает долю запаса. Точное число есть в HUD. */
@@ -29,11 +33,11 @@ public record PlayerDesign(Evolution.Hull hull, int marks, int power, int barrel
             // Отдельный просмотр моделей вне забега.
             int capacity = current.previewArmor(current.evolution().with(hull));
             return new PlayerDesign(hull,Math.min(4,current.evolution().mark()),player.getPowerLevel(),
-                    5,0,0,0,0,segments(player.getArmor(),capacity));
+                    5,0,0,0,0,segments(player.getArmor(),capacity), current.loadout());
         }
         var copy = new ShipProgress();
         copy.restore(mode,current.snapshot());
         copy.evolve(hull,seed);
-        return of(copy,Math.min(player.getArmor(),copy.maxArmor()),player.getPowerLevel());
+        return of(copy,Math.min(player.getArmor(),copy.maxArmor()),player.getPowerLevel(),copy.loadout());
     }
 }

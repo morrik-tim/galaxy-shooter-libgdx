@@ -15,6 +15,9 @@ import com.mrtgames.core.main.GameMode;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.main.PauseCheck;
 import com.mrtgames.core.save.ProgressSave.Checkpoint;
+import com.mrtgames.core.entities.player.progression.Loadout;
+import com.mrtgames.core.entities.player.progression.Loadout.Part;
+import com.mrtgames.core.entities.player.progression.Loadout.Slot;
 import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.spawning.ShipSpec.*;
@@ -82,6 +85,20 @@ public final class ProgressSaveCheck {
             new ProgressSave(file).save(stocked);
             var loaded = new ProgressSave(file).checkpoint();
             check(stocked.equals(loaded), "Сохранение запаса выше 750");
+            check(Files.readAllLines(file).get(1).startsWith("14|") && loaded.ship().loadout().equals(Loadout.STOCK),
+                    "Загрузка штатного профиля версии 2.2.1");
+            var parts = Loadout.STOCK.with(Slot.NOSE, Part.CANNON).with(Slot.STERN, Part.TURBINE);
+            var upgraded = new ShipProgress();
+            upgraded.restore(loaded.gameMode(), loaded.ship());
+            upgraded.equip(parts);
+            var custom = new Checkpoint(21, 80, 2, 3, 1, 5, GameMode.HARDCORE, 1250, 2, true,
+                    loaded.runSeed(), upgraded.snapshot(), loaded.fleet(), 3);
+            new ProgressSave(file).save(custom);
+            check(Files.readAllLines(file).get(1).startsWith("15|") && custom.equals(new ProgressSave(file).checkpoint()),
+                    "Сохранение модулей и ракет");
+            upgraded.reset(GameMode.NORMAL);
+            check(upgraded.loadout().equals(Loadout.STOCK), "Новый забег без старых модулей");
+            new ProgressSave(file).save(stocked);
             var restored = new Player();
             restored.restoreFromCheckpoint(loaded.ship(), 80, 3, 1, 5, loaded.gameMode(), loaded.ammo(), 2);
             check(restored.collectAmmo() == 40 && restored.getAmmo() == 1290, "Пополнение после загрузки");
@@ -195,7 +212,7 @@ public final class ProgressSaveCheck {
 
     private static void checkProfileProtection(Path file, Checkpoint wave) throws IOException {
         String original = Files.readString(file);
-        for (String future : new String[]{"5|12345", "4|12345\n15|future"}) {
+        for (String future : new String[]{"5|12345", "4|12345\n16|future"}) {
             Files.writeString(file, future);
             var profile = new ProgressSave(file);
             check(!profile.ready(), "Новая версия должна блокировать запуск");

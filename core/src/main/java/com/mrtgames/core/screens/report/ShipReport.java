@@ -8,6 +8,10 @@ import com.mrtgames.core.ui.MenuButton;
 import com.mrtgames.core.ui.UiTheme;
 
 import java.util.Locale;
+import com.mrtgames.core.entities.player.PlayerArt;
+import com.mrtgames.core.entities.player.PlayerDesign;
+import com.mrtgames.core.entities.player.progression.Loadout;
+import com.mrtgames.core.entities.player.progression.Loadout.*;
 
 /** Одна и та же сводка доступна во время паузы и после поражения. */
 public final class ShipReport {
@@ -15,7 +19,7 @@ public final class ShipReport {
     private static final int PAGE_SIZE = 3;
     private GamePanel.STATES source;
     private int page;
-    private enum Page { REPORT, DOSSIER, GUIDE }
+    private enum Page { MODULES, REPORT, DOSSIER, GUIDE }
     private Page section = Page.REPORT;
     private final EnemyGuide guide = new EnemyGuide();
     private int officer;
@@ -46,6 +50,20 @@ public final class ShipReport {
 
     static final MenuButton PREV = new MenuButton(118, 485, 96, 32);
     static final MenuButton NEXT = new MenuButton(282, 485, 96, 32);
+    private static final MenuButton MODULES = new MenuButton(CENTER, 485, 84, 32);
+    private static final MenuButton NOSE = new MenuButton(CENTER, 250, 280, 38);
+    private static final MenuButton STERN = new MenuButton(CENTER, 300, 280, 38);
+    private static final MenuButton APPLY = new MenuButton(CENTER, 470, 240, 38);
+    private Loadout candidate;
+
+    private boolean workshop() {
+        return source == GamePanel.STATES.MENU && Boolean.getBoolean("galaxy.experimental");
+    }
+
+    private void toggle(Part part) {
+        candidate = candidate.with(part.slot, candidate.at(part.slot).part() == part ? Part.STOCK : part);
+    }
+
     private static final MenuButton RIVALS = new MenuButton(87, 540, 100, 32);
     private static final MenuButton GUIDE = new MenuButton(CENTER, 540, 116, 32);
     private static final MenuButton BACK = new MenuButton(313, 540, 100, 32);
@@ -54,6 +72,15 @@ public final class ShipReport {
     public void update() {
         if (!GamePanel.leftMouse) return;
         switch (section) {
+            case MODULES -> {
+                if (RETURN.clicked()) close();
+                else if (NOSE.clicked()) toggle(Part.CANNON);
+                else if (STERN.clicked()) toggle(Part.TURBINE);
+                else if (APPLY.clicked() && workshop()) {
+                    GamePanel.player.progress().equip(candidate);
+                    close();
+                }
+            }
             case GUIDE -> {
                 if (RETURN.clicked()) close();
                 else guide.update();
@@ -64,7 +91,10 @@ public final class ShipReport {
                 else if (NEXT.clicked() && officer + 1 < GamePanel.rivalFleet().entries().size()) officer++;
             }
             case REPORT -> {
-                if (PREV.clicked() && page > 0) page--;
+                if (MODULES.clicked() && workshop()) {
+                    candidate = GamePanel.player.progress().loadout();
+                    section = Page.MODULES;
+                } else if (PREV.clicked() && page > 0) page--;
                 else if (NEXT.clicked() && (page + 1) * PAGE_SIZE < GamePanel.player.progress().evolution().history().size()) page++;
                 else if (RIVALS.clicked()) section = Page.DOSSIER;
                 else if (GUIDE.clicked()) section = Page.GUIDE;
@@ -74,6 +104,7 @@ public final class ShipReport {
     }
 
     public void draw(UiCanvas g) {
+        if (section == Page.MODULES) { drawModules(g); return; }
         if (section == Page.DOSSIER) { drawDossier(g); return; }
         if (section == Page.GUIDE) {
             guide.draw(g);
@@ -111,6 +142,7 @@ public final class ShipReport {
         }
         if (page > 0) PREV.draw(g, "PREV");
         if (start + PAGE_SIZE < history.size()) NEXT.draw(g, "NEXT");
+        if (workshop()) MODULES.draw(g, "PARTS");
         RIVALS.draw(g, "RIVALS");
         GUIDE.draw(g, "FIELD GUIDE");
         BACK.draw(g, "BACK");
@@ -148,6 +180,30 @@ public final class ShipReport {
             if (officer+1 < fleet.entries().size()) NEXT.draw(g, "NEXT");
         }
         RETURN.draw(g, "BACK");
+    }
+
+    private record Preview(PlayerDesign design) {}
+
+    private void drawModules(UiCanvas g) {
+        var player = GamePanel.player;
+        var design = PlayerDesign.preview(player, candidate);
+        UiTheme.drawPanel(g, CENTER, 300, 360, 554);
+        UiTheme.drawTitle(g, "SHIP PARTS", CENTER, 76, UiTheme.CYAN);
+        g.preview(new Preview(design), CENTER, 146, 112, brush -> {
+            brush.translate(56, 56);
+            brush.scale(3.5, 3.5);
+            PlayerArt.drawPreview(brush, design);
+        });
+        line(g, "CLICK A PART TO SWAP", 214);
+        NOSE.draw(g, "NOSE   /   " + candidate.at(Slot.NOSE).part().label);
+        STERN.draw(g, "STERN   /   " + candidate.at(Slot.STERN).part().label);
+        line(g, "DAMAGE    " + player.damagePercent() + "%   >   " + player.damagePercent(candidate) + "%", 354);
+        line(g, String.format(Locale.ROOT, "LOAD    %.1f   >   %.1f KG", player.payloadKg(), player.payloadKg(candidate)), 382);
+        line(g, String.format(Locale.ROOT, "THRUST    %.1f%%   >   %.1f%%",
+                100 * player.thrustFactor(), 100 * player.thrustFactor(candidate)), 410);
+        APPLY.draw(g, "APPLY");
+        line(g, "SAVES AT NEXT CHECKPOINT", 509);
+        RETURN.draw(g, "CANCEL");
     }
 
     private void line(UiCanvas g, String text, int y) {

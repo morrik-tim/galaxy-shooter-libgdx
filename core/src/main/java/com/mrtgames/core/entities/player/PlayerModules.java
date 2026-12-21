@@ -2,6 +2,7 @@ package com.mrtgames.core.entities.player;
 
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.ui.UiTheme;
+import com.mrtgames.core.entities.player.progression.Loadout.*;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -79,10 +80,15 @@ final class PlayerModules {
 
     private static void weapons(Graphics2D g, PlayerDesign model, Color accent) {
         // Пилоны и стволы за корпусом. Шаг совпадает с точками появления снарядов.
+        boolean heavy = model.loadout().at(Slot.NOSE).part() == Part.CANNON;
         for (int i=0; i<model.barrels(); i++) {
             double x=(i-(model.barrels()-1)*.5)*Player.BARREL_SPACING;
             double length=5+model.power()*.18;
             double nose=-11.4-Math.min(2,model.power()*.18)+.36*Math.abs(x);
+            if (heavy) {
+                nose = Math.max(-15, nose - 2.4);
+                length += 2.4;
+            }
             if (Math.abs(x)>=2) {
                 double inward = Math.copySign(2.4,x);
                 double edge = Math.copySign(1.1,x);
@@ -97,7 +103,7 @@ final class PlayerModules {
                 g.fill(strut);
                 mount(g,PLATE,x-inward*.35,-1.3,3.8,8.5,Math.copySign(14,x),accent);
             }
-            mount(g,GUN,x,nose+length/2,2.1+model.power()*.10,length,0,accent);
+            mount(g,GUN,x,nose+length/2,(heavy ? 3.2 : 2.1)+model.power()*.10,length,0,accent);
         }
     }
 
@@ -118,6 +124,9 @@ final class PlayerModules {
                         2.45,2.4+.22*model.armorLevel(),side*9,accent);
             }
             if (model.armorLevel()>0) mount(g,PLATE,side*6.4,8.95,6.6,1+.32*model.armorLevel(),0,accent);
+        }
+        if (model.loadout().at(Slot.STERN).part() == Part.TURBINE) {
+            for (int side : new int[]{-1, 1}) mount(g,ENGINE,side*3.4,10.8,3.8,6,0,accent);
         }
         mount(g,ENGINE,0,9.3,4.6+.7*model.thrust(),3.4+.35*model.thrust(),0,accent);
     }

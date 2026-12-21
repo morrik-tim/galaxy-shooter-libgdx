@@ -138,13 +138,13 @@ public final class PlayerArt {
 
     static BufferedImage sprite(Player player, boolean hit, int stage) {
         var ship = player.progress();
-        if (lastEvolution != ship.evolution() || lastLevel != ship.level()
+        if (design == null || design.loadout() != ship.loadout() || lastEvolution != ship.evolution() || lastLevel != ship.level()
                 || lastArmor != player.getArmor() || lastPower != player.getPowerLevel()) {
             lastEvolution = ship.evolution();
             lastLevel = ship.level();
             lastArmor = player.getArmor();
             lastPower = player.getPowerLevel();
-            design = PlayerDesign.of(ship,lastArmor,lastPower);
+            design = PlayerDesign.of(ship,lastArmor,lastPower,ship.loadout());
             current = MODELS.computeIfAbsent(design, k -> new BufferedImage[2]);
             if (MODELS.size()>32) MODELS.remove(MODELS.keySet().iterator().next());
         }

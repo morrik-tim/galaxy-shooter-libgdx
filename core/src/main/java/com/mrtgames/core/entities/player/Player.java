@@ -1,6 +1,7 @@
 package com.mrtgames.core.entities.player;
 
 import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
@@ -36,9 +37,11 @@ public class Player {
     }
 
     // Подбираемые усилители добавляют урон и скорострельность независимо от размера залпа.
-    public int damagePercent() {
+    public int damagePercent() { return damagePercent(progress.loadout()); }
+
+    public int damagePercent(Loadout parts) {
         return (int) Math.round((100 + 15 * progress.upgrades(POWER) + 10 * powerLevel)
-                * progress.evolution().damage());
+                * progress.evolution().damage() * parts.damageFactor());
     }
 
     public void evolve(Evolution.Hull hull, long seed) {
@@ -83,15 +86,19 @@ public class Player {
     public int missiles = STARTING_MISSILES;
 
     /** Бесконечная стрельба не требует запаса патронов на борту. */
-    public double payloadKg() {
-        return missiles * MISSILE_KG + (gameMode.hasLimitedAmmo() ? ammo * ROUND_KG : 0);
+    public double payloadKg() { return payloadKg(progress.loadout()); }
+
+    public double payloadKg(Loadout parts) {
+        return parts.massKg() + missiles * MISSILE_KG + (gameMode.hasLimitedAmmo() ? ammo * ROUND_KG : 0);
     }
 
     /** Стартовая загрузка нейтральна. С ростом массы штраф плавно приближается к 30%. */
-    public double thrustFactor() {
+    public double thrustFactor() { return thrustFactor(progress.loadout()); }
+
+    public double thrustFactor(Loadout parts) {
         double startingKg = STARTING_MISSILES * MISSILE_KG + Math.max(0, gameMode.getStartingAmmo()) * ROUND_KG;
-        double excessKg = payloadKg() - startingKg;
-        return 1 - .30 * excessKg / (120 + Math.abs(excessKg));
+        double excessKg = payloadKg(parts) - startingKg;
+        return parts.thrustFactor() * (1 - .30 * excessKg / (120 + Math.abs(excessKg)));
     }
 
     public void launchMissile() {

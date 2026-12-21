@@ -16,7 +16,7 @@ import com.mrtgames.core.rendering.sprites.ShipAtlas;
 /** Читаем результат работы GLSL с видеокарты, включая горячую смену качества. */
 final class MaterialCheck {
     static void run(ShipAtlas atlas, SpriteBatch batch) {
-        var design=new PlayerDesign(Evolution.Hull.OVERDRIVE,2,4,5,4,3,2,2,3);
+        var design=new PlayerDesign(Evolution.Hull.OVERDRIVE,2,4,5,4,3,2,2,3,com.mrtgames.core.entities.player.progression.Loadout.STOCK);
         var skin=ShipAssembly.bake(128,32,g->PlayerArt.drawPreview(g,design));
         var damaged=HullDamage.sprite(skin,3);
         var original=batch.getShader();

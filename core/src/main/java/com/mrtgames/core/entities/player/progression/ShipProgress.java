@@ -30,7 +30,11 @@ public final class ShipProgress {
     public static final int HIT = 25;
 
     public record Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history,
-                           List<Integer> perks, int kills, int bosses, int breachThroughWave, int scars) {
+                           List<Integer> perks, int kills, int bosses, int breachThroughWave, int scars, Loadout loadout) {
+        public Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history,
+                        List<Integer> perks, int kills, int bosses, int breachThroughWave, int scars) {
+            this(levels, xp, hp, single, history, perks, kills, bosses, breachThroughWave, scars, Loadout.STOCK);
+        }
         public Snapshot(List<Integer> levels, int xp, int hp, boolean single, List<Evolution.Hull> history, List<Integer> perks) {
             this(levels, xp, hp, single, history, perks, 0, 0, 0, 0);
         }
@@ -41,6 +45,7 @@ public final class ShipProgress {
             this(levels, xp, hp, single, List.of());
         }
         public Snapshot {
+            java.util.Objects.requireNonNull(loadout);
             if (breachThroughWave < 0 || scars < 0 || scars > MAX_SCARS) throw new IllegalArgumentException("Повреждение корпуса");
             if (bosses < 0 || kills < bosses) throw new IllegalArgumentException("Некорректная статистика побед");
             history = List.copyOf(history);
@@ -121,6 +126,10 @@ public final class ShipProgress {
         return hp - before;
     }
 
+    private Loadout loadout = Loadout.STOCK;
+    public Loadout loadout() { return loadout; }
+    public void equip(Loadout value) { loadout = java.util.Objects.requireNonNull(value); }
+
     private Evolution evolution;
     private int ticks;
     private int level;
@@ -137,6 +146,7 @@ public final class ShipProgress {
 
     public void reset(GameMode mode) {
         this.mode = mode;
+        loadout = Loadout.STOCK;
         kills = bosses = scars = 0;
         sealBreach();
         Arrays.fill(perks, 0);
@@ -152,7 +162,7 @@ public final class ShipProgress {
 
     public Snapshot snapshot() {
         return new Snapshot(Arrays.stream(levels).boxed().toList(), xp, hp, single, evolution.history(),
-                Arrays.stream(perks).boxed().toList(), kills, bosses, breachThroughWave, scars);
+                Arrays.stream(perks).boxed().toList(), kills, bosses, breachThroughWave, scars, loadout);
     }
 
     public void restore(GameMode mode, Snapshot saved) {
@@ -170,6 +180,7 @@ public final class ShipProgress {
         bosses = saved.bosses();
         breachThroughWave = saved.breachThroughWave();
         scars = saved.scars();
+        loadout = saved.loadout();
     }
 
     // Старые бонусные жизни сохраняем, поднимая вместимость корпуса при необходимости.

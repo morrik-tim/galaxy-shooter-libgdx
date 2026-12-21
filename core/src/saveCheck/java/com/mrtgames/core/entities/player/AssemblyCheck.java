@@ -1,6 +1,9 @@
 package com.mrtgames.core.entities.player;
 
 import com.mrtgames.core.entities.enemy.EnemySprites;
+import com.mrtgames.core.entities.player.progression.Loadout;
+import com.mrtgames.core.entities.player.progression.Loadout.Part;
+import com.mrtgames.core.entities.player.progression.Loadout.Slot;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GameMode;
@@ -30,6 +33,30 @@ public final class AssemblyCheck {
         check(initial == PlayerArt.sprite(player,false,0),"Повторная сборка");
         check(hash(initial)!=hash(PlayerArt.sprite(player,true,0)),"Индикация попадания");
         check(hash(initial)!=hash(PlayerArt.sprite(player,false,4)),"Повреждения");
+        double load = player.payloadKg(), thrust = player.thrustFactor();
+        int damage = player.damagePercent();
+        check(Slot.values().length == 8, "Восемь частей");
+        for (var slot : Slot.values()) check(ship.loadout().at(slot).part() == Part.STOCK, "Базовая часть");
+        var nose = ship.loadout().with(Slot.NOSE, Part.CANNON);
+        var both = nose.with(Slot.STERN, Part.TURBINE);
+        check(player.damagePercent(nose) > damage && player.damagePercent() == damage, "Предпросмотр без установки");
+        ship.equip(nose);
+        int armed = hash(PlayerArt.sprite(player,false,0));
+        check(player.payloadKg() == load + 20 && player.thrustFactor() < thrust && armed != hash(initial), "Тяжёлое орудие");
+        ship.equip(both);
+        check(player.payloadKg() == load + 30 && player.thrustFactor() > thrust &&
+                armed != hash(PlayerArt.sprite(player,false,0)), "Ускоритель");
+        for (int i = 0; i < 100; i++) {
+            ship.equip(nose);
+            ship.equip(both);
+        }
+        ship.equip(both.with(Slot.NOSE, Part.STOCK).with(Slot.STERN, Part.STOCK));
+        check(player.payloadKg() == load && player.thrustFactor() == thrust && player.damagePercent() == damage
+                && initial == PlayerArt.sprite(player,false,0), "Обратимость замены");
+        for (String invalid : List.of("NOSE:TURBINE:1", "NOSE:CANNON:2", "NOSE:CANNON:1,NOSE:CANNON:1")) {
+            try { Loadout.decode(invalid); throw new AssertionError(invalid); }
+            catch (IllegalArgumentException expected) { }
+        }
         for (var system : ShipProgress.SYSTEMS) {
             var levels = new Integer[]{1,1,1,1,1,1};
             levels[system.ordinal()]++;
@@ -48,7 +75,7 @@ public final class AssemblyCheck {
         var preview = PlayerDesign.preview(player,GameMode.NORMAL,choice,42);
         check(before.equals(ship.snapshot()),"Предпросмотр изменил забег");
         player.evolve(choice,42);
-        check(preview.equals(PlayerDesign.of(ship,player.getArmor(),player.getPowerLevel())),"Модель после выбора");
+        check(preview.equals(PlayerDesign.preview(player,ship.loadout())),"Модель после выбора");
 
         var sheet = new BufferedImage(768,640,BufferedImage.TYPE_INT_RGB);
         var g=sheet.createGraphics();

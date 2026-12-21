@@ -2,6 +2,7 @@ package com.mrtgames.core.save;
 
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
+import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.main.GameDataDirectory;
 import com.mrtgames.core.main.GameMode;
 import com.mrtgames.core.spawning.rivals.Rival;
@@ -17,7 +18,7 @@ import java.util.function.LongSupplier;
 
 /** Единый профиль игрока. Рекорд обновляется независимо от снимка на старте волны. */
 public final class ProgressSave {
-    private static final int CHECKPOINT_VERSION = 14;
+    private static final int CHECKPOINT_VERSION = 15;
     private static final String PROFILE_HEADER = "4|";
     private final Path file;
     private int bestScore;
@@ -215,7 +216,8 @@ public final class ProgressSave {
                     || (formatVersion == 11 && values.length == 33)
                     || (formatVersion == 12 && values.length == 35)
                     || (formatVersion == 13 && values.length == 36)
-                    || (formatVersion == CHECKPOINT_VERSION && values.length == 37)) {
+                    || (formatVersion == 14 && values.length == 37)
+                    || (formatVersion == CHECKPOINT_VERSION && values.length == 38)) {
                 boolean legacyMouse = formatVersion == 2 && "MOUSE_TEST".equals(values[7]);
                 GameMode mode = legacyMouse ? GameMode.NORMAL : GameMode.valueOf(values[7]);
                 int lives = Integer.parseInt(values[3]);
@@ -233,7 +235,8 @@ public final class ProgressSave {
                             formatVersion >= 11 ? Integer.parseInt(values[31]) : 0,
                             formatVersion >= 11 ? Integer.parseInt(values[32]) : 0,
                             formatVersion >= 12 ? Integer.parseInt(values[33]) : 0,
-                            formatVersion >= 12 ? Integer.parseInt(values[34]) : 0);
+                            formatVersion >= 12 ? Integer.parseInt(values[34]) : 0,
+                            formatVersion >= 15 ? Loadout.decode(values[37]) : Loadout.STOCK);
                 }
                 checkpoint = new Checkpoint(
                         Integer.parseInt(values[1]), Integer.parseInt(values[2]), lives,
@@ -265,7 +268,9 @@ public final class ProgressSave {
 
     private static String encode(Checkpoint checkpoint) {
         Rival rival = checkpoint.rival();
-        return CHECKPOINT_VERSION + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
+        // Штатная сборка по-прежнему читается версией 2.2.1.
+        String equipment = checkpoint.ship().loadout().encode();
+        return (equipment.isEmpty() ? 14 : CHECKPOINT_VERSION) + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
                 + "|" + checkpoint.lives() + "|" + checkpoint.powerLevel() + "|" + checkpoint.power()
                 + "|" + checkpoint.speed() + "|" + checkpoint.gameMode().name() + "|" + checkpoint.ammo()
                 + "|" + checkpoint.armor() + "|" + (checkpoint.mouseAim() ? "MOUSE" : "KEYBOARD")
@@ -279,7 +284,8 @@ public final class ProgressSave {
                 + "|" + checkpoint.ship().perks().stream().map(String::valueOf)
                         .collect(java.util.stream.Collectors.joining("|"))
                 + "|" + checkpoint.ship().kills() + "|" + checkpoint.ship().bosses()
-                + "|" + checkpoint.ship().breachThroughWave() + "|" + checkpoint.ship().scars() + "|" + checkpoint.fleet().encode() + "|" + checkpoint.missiles();
+                + "|" + checkpoint.ship().breachThroughWave() + "|" + checkpoint.ship().scars() + "|" + checkpoint.fleet().encode() + "|" + checkpoint.missiles()
+                + (equipment.isEmpty() ? "" : "|" + equipment);
     }
 
     /** Смена волны и поражение не ждут таймера рекорда. Уважаем задержку после ошибки диска. */

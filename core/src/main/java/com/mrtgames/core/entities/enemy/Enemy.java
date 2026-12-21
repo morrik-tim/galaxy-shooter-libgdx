@@ -3,6 +3,8 @@ package com.mrtgames.core.entities.enemy;
 import com.mrtgames.core.rendering.sprites.CombatFx;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.entities.player.progression.ShipFault;
+import com.mrtgames.core.entities.player.progression.RunStats;
+import com.mrtgames.core.entities.player.progression.Loadout.Part;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.effects.HullDamage;
 import com.mrtgames.core.effects.Explosion;
@@ -35,18 +37,25 @@ public class Enemy {
     private final BossEncounter boss;
     public BossEncounter boss() { return boss; }
     private final int maxHealth;
+    private int burnTicks, burnClock, burnDamage, chillTicks, overloadTicks;
+    private static final int SECOND = CombatClock.TICKS_PER_SECOND;
+    private static final Color FLAME = new Color(0xff7936);
+    public boolean burning() { return burnTicks > 0; }
+    public boolean chilled() { return chillTicks > 0; }
+    public boolean overloaded() { return overloadTicks > 0; }
+    private boolean shielded() { return !overloaded() && (shields > 0 || protection > 0); }
     private int shields;
     private double impactAngle;
     private long shieldHit=-1;
 
     public void contactPoint(double px,double py) {
-        if (shields>0 || protection>0) impactAngle=Math.toDegrees(Math.atan2(py-y,px-x));
+        if (shielded()) impactAngle=Math.toDegrees(Math.atan2(py-y,px-x));
     }
 
     private void drawShield(ShipAtlas atlas) {
         if (atlas==null) return;
         float pulse=shieldHit<0 ? 0 : Math.max(0,1-(CombatClock.nanos()-shieldHit)/320_000_000f);
-        boolean active=shields>0 || protection>0;
+        boolean active=shielded();
         if (active || pulse>0) atlas.shield(x,y,r+1,impactAngle,pulse,active);
     }
     private int armor;
@@ -93,10 +102,43 @@ public class Enemy {
         if (tactic == RivalFleet.Trait.PLATED) armor += 3;
     }
     public void hitByShot(int damage, BossEncounter.Part part) {
+        hitByShot(damage, part, Part.STOCK);
+    }
+
+    public void hitByShot(int damage, BossEncounter.Part part, Part round) {
+        if (dead || part == BossEncounter.Part.MISS) return;
+        boolean protectedHit = shielded();
+        if (round == Part.AP && !protectedHit && armor > 0) armor--;
+        int before = health;
         bulletHits++;
         // Усиление действует на пули и ракеты, но не на таран и ударную волну.
         int multiplier = tripleDamage ? 3 : doubDamage ? 2 : 1;
         hit(damage * multiplier, part);
+        if (dead) return;
+        int resistance = boss != null || has(Mod.RESIST) ? 2 : 1;
+        if (round == Part.ENERGY && protectedHit && !overloaded()) overloadTicks = 3 * SECOND / resistance;
+        if (health >= before) return;
+        if (round == Part.CRYO) chillTicks = 3 * SECOND / resistance;
+        if (round == Part.INCENDIARY) {
+            if (!burning()) burnClock = SECOND;
+            burnTicks = 4 * SECOND;
+            burnDamage = Math.max(1, damage / 4);
+        }
+    }
+
+    /** Повторный поджог обновляет длительность, но сохраняет момент следующего тика. */
+    private void tickStatus() {
+        if (burnTicks > 0) {
+            burnTicks--;
+            if (--burnClock == 0) {
+                burnClock = SECOND;
+                int loss = Math.min(health, burnDamage);
+                health -= loss;
+                dead = health <= 0;
+                GamePanel.player.progress().stats().add(RunStats.Key.FIRE, loss);
+            }
+        }
+        if (overloadTicks > 0) overloadTicks--;
     }
     public RivalFleet.Meeting escapeRecord(int wave) {
         var outcome = bulletHits >= 2 ? RivalFleet.Outcome.GUNFIRE : RivalFleet.Outcome.RAM;
@@ -239,9 +281,9 @@ public class Enemy {
 
     public void hit(int damagePercent, BossEncounter.Part part) {
         if (dead || part == BossEncounter.Part.MISS) return;
-        if (shields>0 || protection>0) shieldHit=CombatClock.nanos();
-        if (shields > 0) shields--;
-        else if (protection > 0) protection = 0;
+        if (shielded()) shieldHit=CombatClock.nanos();
+        if (!overloaded() && shields > 0) shields--;
+        else if (!overloaded() && protection > 0) protection = 0;
         else if (armor > 0) armor--;
         else {
             health -= damagePercent;
@@ -343,9 +385,12 @@ public class Enemy {
 
     public void update() {
         if (dead) return;
+        tickStatus();
+        if (dead) return;
         if (ready) abilities();
         int px = GamePanel.player.getX(), py = GamePanel.player.getY();
         double movement = slow ? (has(Mod.RESIST) ? 0.7 : 0.3) : 1;
+        if (chillTicks > 0) { movement *= .75; chillTicks--; }
         if (has(Mod.HASTE) || boosted > 0) movement *= 1.15;
         if (spec.role() == Role.BERSERKER) movement *= 1 + 0.65 * (1 - health / (100.0 * maxHealth));
         if (ready && boss != null) {
@@ -452,6 +497,9 @@ public class Enemy {
     }
 
     private void drawEffects(CombatFx fx, double heading, int stage) {
+        if (burning()) fx.at(x,y,1,0,1).arc(r+3, ticks*.09, 3.8, 2, FLAME);
+        if (chilled()) fx.at(x,y,1,0,1).ring(r+2,1.5,UiTheme.CYAN,.8);
+        if (overloaded()) fx.at(x,y,1,0,1).arc(r+4,-ticks*.12,2.1,2,UiTheme.GOLD);
         if (warpDelay>0) fx.at(warpX,warpY,1,0,1).ring(r,1,UiTheme.CYAN,1);
         if (ready && ticks%180<25 && (spec.role()==Role.SUPPORT || spec.role()==Role.GUARDIAN || has(Mod.AURA))) {
             Color tint=spec.role()==Role.SUPPORT ? Color.GREEN : has(Mod.AURA) ? UiTheme.GOLD : UiTheme.CYAN;
@@ -486,7 +534,7 @@ public class Enemy {
     public void draw(Graphics2D g, ShipAtlas ships) {
         if (boss != null) {
             BossArt.draw(g, ships, spec.boss(), boss, x, y, r, health / (maxHealth * 100.0), hit,
-                    shields > 0 || protection > 0, rivalLevel);
+                    shielded(), rivalLevel);
             drawShield(ships);
             if (dossier != null && ships != null) {
                 repairs(ships.effects().at(x,y,1,0,1));
@@ -532,7 +580,7 @@ public class Enemy {
         drawRepairs(g);
         g.setComposite(composite);
         g.setStroke(MARKER);
-        if (shields > 0 || protection > 0) {
+        if (shielded()) {
             g.setColor(UiTheme.CYAN);
             g.drawOval(-r-1, -r-1, 2*r+2, 2*r+2);
         }

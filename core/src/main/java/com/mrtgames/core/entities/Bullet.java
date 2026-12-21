@@ -1,6 +1,7 @@
 package com.mrtgames.core.entities;
 
 import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
@@ -21,6 +22,8 @@ public class Bullet {
     public int contacts() { return contacts; }
     private boolean consumed;
     public final boolean missile;
+    // Смена орудия не меняет снаряды, уже находящиеся в полёте.
+    public final Loadout.Part round;
 
     /** Создаёт снаряд в точке выстрела; угол задаётся в градусах. */
     public Bullet(double angle, int x, int y, ShipProgress ship) {
@@ -29,6 +32,7 @@ public class Bullet {
 
     public Bullet(double angle, int x, int y, ShipProgress ship, boolean missile) {
         this.missile = missile;
+        round = missile ? Loadout.Part.STOCK : ship.loadout().at(Loadout.Slot.NOSE).part();
         bounces = missile ? 0 : ship.effectivePerk(Perk.BOUNCE);
         penetration = missile ? 0 : ship.effectivePerk(Perk.PIERCE);
         this.x = x;

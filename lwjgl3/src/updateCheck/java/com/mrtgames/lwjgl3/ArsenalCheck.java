@@ -1,0 +1,71 @@
+package com.mrtgames.lwjgl3;
+
+import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.entities.player.progression.Loadout;
+import com.mrtgames.core.entities.player.progression.RunStats.Key;
+import com.mrtgames.core.simulation.combat.CombatResolver;
+import com.mrtgames.core.spawning.ShipSpec;
+import com.mrtgames.core.spawning.rivals.RivalFleet;
+import java.util.Set;
+
+import static com.mrtgames.core.entities.enemy.BossEncounter.Part.CORE;
+import static com.mrtgames.core.entities.player.progression.Loadout.Part.*;
+import static com.mrtgames.core.main.GamePanel.*;
+
+final class ArsenalCheck {
+    private static Enemy target(ShipSpec.Mod... mods) {
+        return new Enemy(new ShipSpec(ShipSpec.Role.TANK, 3, ShipSpec.Rarity.values()[mods.length],
+                Set.of(mods), ShipSpec.Boss.NONE, 0, 42), 1);
+    }
+    private static void check(boolean ok) {
+        if (!ok) throw new AssertionError("Проверка вооружения");
+    }
+    private static void advance(Enemy target, int frames) {
+        for (int i = 0; i < frames; i++) target.update();
+    }
+    static void run() {
+        var fire = target();
+        int hp = fire.remainingHealth();
+        fire.hitByShot(100, CORE, INCENDIARY);
+        advance(fire, 59);
+        fire.hitByShot(100, CORE, INCENDIARY);
+        advance(fire, 1);
+        check(fire.remainingHealth() == hp - 225);
+        advance(fire, 239);
+        check(!fire.burning() && fire.remainingHealth() == hp - 300);
+        check(player.progress().stats().get(Key.FIRE) == 100);
+        var ice = target(ShipSpec.Mod.RESIST);
+        ice.hitByShot(100, CORE, CRYO);
+        advance(ice, 89);
+        check(ice.chilled());
+        advance(ice, 1);
+        check(!ice.chilled());
+        var shield = target(ShipSpec.Mod.SHIELD);
+        hp = shield.remainingHealth();
+        shield.hitByShot(100, CORE, ENERGY);
+        check(shield.overloaded() && shield.remainingHealth() == hp);
+        shield.hit(100);
+        check(shield.remainingHealth() == hp - 100);
+        advance(shield, 180);
+        check(!shield.overloaded());
+        shield.hit(100);
+        check(shield.remainingHealth() == hp - 100);
+        var plate = target(ShipSpec.Mod.ARMOR);
+        plate.hitByShot(100, CORE, AP);
+        plate.hit(100);
+        check(plate.remainingHealth() == hp - 100);
+        var ship = player.progress();
+        ship.equip(Loadout.STOCK.with(Loadout.Slot.NOSE, EXPLOSIVE));
+        var one = target();
+        var two = target();
+        enemies.clear();
+        enemies.add(one);
+        enemies.add(two);
+        bullets.add(new Bullet(0, (int)one.getX(), (int)one.getY(), ship));
+        ship.stats().add(Key.FIRED, 1);
+        new CombatResolver().resolve(RivalFleet.EMPTY, 1, 42);
+        check(ship.stats().get(Key.BLAST) == 40 && ship.stats().get(Key.GUN) == 80);
+        check(ship.stats().accuracy() == 100 && ship.stats().get(Key.HITS) == 1);
+    }
+}

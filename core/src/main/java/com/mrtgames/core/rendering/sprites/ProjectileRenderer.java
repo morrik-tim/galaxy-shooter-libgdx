@@ -17,7 +17,7 @@ import java.util.List;
 /** Одна текстура для всех снарядов. Каждый след и головка отправляются в один SpriteBatch. */
 public final class ProjectileRenderer implements Disposable {
     private static final int CELL = 64;
-    private static final int[] COLORS = {0xffcd67, 0x62faff, 0xffad55, 0xff718e};
+    private static final int[] COLORS = {0xffcd67, 0x62faff, 0xffad55, 0xff718e, 0xe7eeff, 0xff532d, 0xe896ff, 0x6daaff, 0xffbe38};
     private final Texture atlas;
     private final TextureRegion[] tips = new TextureRegion[COLORS.length];
     private final TextureRegion trail;
@@ -85,7 +85,14 @@ public final class ProjectileRenderer implements Disposable {
             float length = size * (float) Math.sqrt(dx * dx + dy * dy);
             float angle = (float) Math.toDegrees(Math.atan2(dy, dx));
             batch.draw(trail, x - length, y - trailHalf, length, trailHalf, length, 2 * trailHalf, 1, 1, angle);
-            int kind = shot.missile ? 3 : shot.piercing() ? 1 : shot.canBounce() ? 2 : 0;
+            int kind = shot.missile ? 3 : switch (shot.round) {
+                case AP -> 4;
+                case INCENDIARY -> 5;
+                case ENERGY -> 6;
+                case CRYO -> 7;
+                case EXPLOSIVE -> 8;
+                default -> shot.piercing() ? 1 : shot.canBounce() ? 2 : 0;
+            };
             batch.draw(tips[kind], x - half, y - half, 2 * half, 2 * half);
         }
     }

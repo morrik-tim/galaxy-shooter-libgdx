@@ -9,11 +9,16 @@ import java.util.StringJoiner;
 public final class Loadout {
     public enum Slot { NOSE, COCKPIT, LEFT_WING, HULL, RIGHT_WING, LEFT_SIDE, RIGHT_SIDE, STERN }
     public enum Rarity { COMMON, UNCOMMON }
-    public enum SetName { NONE, DEADEYE, VELOCITY }
+    public enum SetName { NONE, DEADEYE, VELOCITY, INFERNO, PLASMA, CRYO, DEMOLITION }
 
     public enum Part {
         STOCK(null, "STANDARD", Rarity.COMMON, SetName.NONE, 0, 0, 0),
         CANNON(Slot.NOSE, "HEAVY CANNON", Rarity.UNCOMMON, SetName.DEADEYE, 20, 15, 0),
+        AP(Slot.NOSE, "ARMOR PIERCING", Rarity.UNCOMMON, SetName.DEADEYE, 8, -5, 0),
+        INCENDIARY(Slot.NOSE, "INCENDIARY", Rarity.UNCOMMON, SetName.INFERNO, 6, -15, 0),
+        ENERGY(Slot.NOSE, "ENERGY", Rarity.UNCOMMON, SetName.PLASMA, 5, -10, 0),
+        CRYO(Slot.NOSE, "CRYO", Rarity.UNCOMMON, SetName.CRYO, 8, -10, 0),
+        EXPLOSIVE(Slot.NOSE, "EXPLOSIVE", Rarity.UNCOMMON, SetName.DEMOLITION, 14, -20, 0),
         TURBINE(Slot.STERN, "BOOSTER", Rarity.UNCOMMON, SetName.VELOCITY, 10, 0, 15);
 
         public final Slot slot;

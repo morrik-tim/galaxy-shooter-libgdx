@@ -64,6 +64,16 @@ public final class ShipReport {
         return source == GamePanel.STATES.MENU && Boolean.getBoolean("galaxy.experimental");
     }
 
+    private static final Part[] NOSES = {Part.STOCK, Part.CANNON, Part.AP, Part.INCENDIARY, Part.ENERGY, Part.CRYO, Part.EXPLOSIVE};
+    private void nextNose() {
+        for (int i = 0; i < NOSES.length; i++) {
+            if (candidate.at(Slot.NOSE).part() == NOSES[i]) {
+                candidate = candidate.with(Slot.NOSE, NOSES[(i + 1) % NOSES.length]);
+                return;
+            }
+        }
+    }
+
     private void toggle(Part part) {
         candidate = candidate.with(part.slot, candidate.at(part.slot).part() == part ? Part.STOCK : part);
     }
@@ -79,7 +89,7 @@ public final class ShipReport {
             case STATS -> { if (RETURN.clicked()) close(); }
             case MODULES -> {
                 if (RETURN.clicked()) close();
-                else if (NOSE.clicked()) toggle(Part.CANNON);
+                else if (NOSE.clicked()) nextNose();
                 else if (STERN.clicked()) toggle(Part.TURBINE);
                 else if (APPLY.clicked() && workshop()) {
                     GamePanel.player.progress().equip(candidate);

@@ -4,6 +4,8 @@ import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.player.progression.RunStats.Key;
+import com.mrtgames.core.entities.player.progression.Loadout.Part;
+import com.mrtgames.core.effects.Explosion;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.entities.enemy.BossEncounter;
 import com.mrtgames.core.entities.enemy.Enemy;
@@ -78,13 +80,30 @@ public final class CombatResolver {
         if (shot.contacts() == 1) stats.add(Key.CONNECTED, 1);
         stats.add(Key.HITS, 1);
         int before = enemy.remainingHealth();
-        enemy.hitByShot(GamePanel.player.damagePercent() * (shot.missile ? 4 : 1), part);
+        int damage = GamePanel.player.damagePercent() * (shot.missile ? 4 : 1);
+        if (shot.round == Part.STOCK) enemy.hitByShot(damage, part);
+        else enemy.hitByShot(damage, part, shot.round);
         GamePanel.a_hit.sound();
+        if (shot.round == Part.EXPLOSIVE && shot.contacts() == 1) blast(enemy, damage / 2);
         int dealt = before - enemy.remainingHealth();
         stats.add(shot.missile ? Key.MISSILE : Key.GUN, dealt);
         if (part == BossEncounter.Part.ENGINE) stats.add(Key.ENGINE, dealt);
         if (part == BossEncounter.Part.REACTOR) stats.add(Key.REACTOR, dealt);
         return shot.isConsumed();
+    }
+
+    /** Взрыв не порождает новые снаряды. Вторичные цели не меняют список до выдачи наград. */
+    private static void blast(Enemy center, int damage) {
+        double x = center.getX(), y = center.getY();
+        GamePanel.explosions.add(new Explosion(x, y, 2, 55));
+        for (var target : GamePanel.enemies) {
+            if (target == center || target.isDead()) continue;
+            double dx = target.getX() - x, dy = target.getY() - y, reach = 55 + target.getR();
+            if (dx * dx + dy * dy > reach * reach) continue;
+            int before = target.remainingHealth();
+            target.hit(damage);
+            GamePanel.player.progress().stats().add(Key.BLAST, before - target.remainingHealth());
+        }
     }
 
     private RivalFleet resolveDefeats(RivalFleet fleet, int waveNumber, long runSeed) {

@@ -68,7 +68,48 @@ public final class UpdateCheck {
         }
     }
 
+    private static void retryChecks() throws Exception {
+        var attempts=new ArrayList<Integer>();
+        int result=UpdateRetry.run(3,()->{
+            if (attempts.isEmpty()) UpdateRetry.validate(true,503);
+            if (attempts.size()==1) throw new java.io.EOFException();
+            return 42;
+        },attempts::add);
+        if (result!=42 || !attempts.equals(java.util.List.of(2,3))) throw new AssertionError(attempts);
+        UpdateRetry.run(2, () -> {
+            if (attempts.size() == 2) throw new javax.net.ssl.SSLHandshakeException("Remote host terminated the handshake");
+            return true;
+        }, attempts::add);
+        var invalid = new javax.net.ssl.SSLHandshakeException("certificate");
+        invalid.initCause(new java.security.cert.CertificateException());
+        try {
+            UpdateRetry.run(3, () -> { throw invalid; }, n -> { throw new AssertionError(); });
+            throw new AssertionError();
+        } catch (javax.net.ssl.SSLHandshakeException expected) {
+            if (expected != invalid) throw new AssertionError();
+        }
+        attempts.clear();
+        for (int code : new int[]{403,404,429}) {
+            try {
+                UpdateRetry.run(3,()->{UpdateRetry.validate(true,code); return 0;},n->{throw new AssertionError();});
+                throw new AssertionError();
+            } catch (IOException expected) { }
+        }
+        try {
+            UpdateRetry.run(2,()->{throw new HttpTimeoutException("timeout");},attempts::add);
+            throw new AssertionError();
+        } catch (HttpTimeoutException expected) {
+            if (!attempts.equals(java.util.List.of(2))) throw new AssertionError();
+        }
+        try {
+            UpdateRetry.run(3,()->{UpdateTransfer.installer(new ByteArrayInputStream(new byte[3]),
+                    OutputStream.nullOutputStream(),3,HASH,n->{}); return 1;},n->{throw new AssertionError();});
+            throw new AssertionError();
+        } catch (IOException expected) { }
+    }
+
     public static void main(String[] args) throws Exception {
+        retryChecks();
         transfer("abc", HASH, true);
         transfer("ab", HASH, false);
         transfer("abcd", HASH, false);

@@ -12,6 +12,9 @@ sourceSets.main.resources.srcDirs += rootProject.file('assets')
 // Окна установщика берут фон напрямую из assets. В игре космос рисуется процедурно.
 sourceSets.main.resources.exclude 'com/mrtGames/res/img/space-flythrough-background.gif'
 
+// Рабочий лист художника не используется рендерером бонусов.
+sourceSets.main.resources.exclude 'com/mrtGames/res/img/pickups.png'
+
 // Проверка миграции работает без запуска окна игры и без внешних тестовых библиотек.
 sourceSets {
     saveCheck {

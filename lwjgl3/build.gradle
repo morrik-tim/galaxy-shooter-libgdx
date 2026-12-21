@@ -71,6 +71,7 @@ tasks.register('profileGraphics', JavaExec) {
     dependsOn ':core:classes'
     classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
     mainClass = 'com.mrtgames.core.main.GraphicsProfile'
+    systemProperty 'galaxy.soakSeconds', providers.gradleProperty('soakSeconds').getOrElse('0')
     systemProperty 'galaxy.qualitySweep', providers.gradleProperty('qualitySweep').isPresent()
     workingDir layout.buildDirectory.dir('graphics-profile').get().asFile
     doFirst { workingDir.mkdirs() }

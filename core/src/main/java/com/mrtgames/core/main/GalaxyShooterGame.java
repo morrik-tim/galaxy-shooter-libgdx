@@ -35,6 +35,15 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private FitViewport menuViewport;
     private OrthographicCamera backdropCamera;
     private SpriteBatch batch;
+    private BugReport report;
+    private boolean captureRequested;
+
+    private void closeReport() {
+        report.dispose();
+        report = null;
+        GamePanel.leftMouse = false;
+        leftWasDown = Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT);
+    }
     private StarFlight starFlight;
     private ProjectileRenderer projectiles;
     private ShipAtlas ships;
@@ -148,9 +157,28 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             drawLaunch(Gdx.graphics.getDeltaTime());
             return;
         }
+        if (report != null) {
+            updatePointer();
+            if (!report.update()) {
+                closeReport();
+                return;
+            }
+            ScreenUtils.clear(.004f, .006f, .016f, 1);
+            renderSpaceBackdrop(Gdx.graphics.getDeltaTime());
+            beginMenu();
+            report.draw(batch, ui);
+            batch.end();
+            return;
+        }
         GameSettings.sampleFrame(Gdx.graphics.getDeltaTime(), GamePanel.states == GamePanel.STATES.PLAY);
         updatePointer();
         renderFrame(null, Gdx.graphics.getDeltaTime());
+        if (GameSettings.takeReportRequest() || captureRequested) {
+            captureRequested = false;
+            report = new BugReport();
+            GamePanel.enter = false;
+            if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.states = GamePanel.STATES.MENU;
+        }
     }
 
     /** Только стенд измерений передаёт счётчики и может зафиксировать состав сцены. */
@@ -235,6 +263,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     /** Освобождает графические и аудиоресурсы при закрытии окна. */
     @Override
     public void dispose() {
+        if (report != null) closeReport();
         legacyEngine.dispose();
         if (ui != null) ui.dispose();
         if (backdropTexture != null) backdropTexture.dispose();
@@ -336,7 +365,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         }
         // Нажатие, начавшее очередь, не активирует паузу при перемещении мыши через HUD.
         // В меню учитываем только новый клик, чтобы удержание не переходило между экранами.
-        boolean clickOnly = GamePanel.states == GamePanel.STATES.CONFIRM_RESTART
+        boolean clickOnly = report != null || GamePanel.states == GamePanel.STATES.CONFIRM_RESTART
                 || GamePanel.states == GamePanel.STATES.MENU
                 || GamePanel.states == GamePanel.STATES.REPORT
                 || GamePanel.states == GamePanel.STATES.EVOLUTION
@@ -347,10 +376,15 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     }
 
     /** Адаптирует клавиатуру и мышь LibGDX к действиям восстановленной игры. */
-    private static final class LegacyInput extends InputAdapter {
+    private final class LegacyInput extends InputAdapter {
         /** Начинает движение/стрельбу при удержании клавиш и обрабатывает команды меню. */
         @Override
         public boolean keyDown(int keycode) {
+            if (report != null) return true;
+            if (!Controls.open && keycode == Keys.F12 && !Controls.assigned(keycode)) {
+                captureRequested = true;
+                return true;
+            }
             if (Controls.open) { Controls.capture(keycode); return true; }
             if (GameSettings.open) return true;
             if (GamePanel.player == null) return false;
@@ -379,6 +413,10 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         /** Останавливает удерживаемые действия и выполняет разовые команды по отпусканию клавиши. */
         @Override
         public boolean keyUp(int keycode) {
+            if (report != null) {
+                if (keycode == Keys.ESCAPE) closeReport();
+                return true;
+            }
             if (Controls.open) return true;
             if (GameSettings.open) {
                 GameSettings.onKeyReleased(keycode);

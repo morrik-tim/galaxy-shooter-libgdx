@@ -64,6 +64,7 @@ public final class GraphicsCheck extends ApplicationAdapter {
             check(captured && game.loadProgress()==1,"Загрузка не завершена");
             restartRun();
             player.gainScore();
+            com.mrtgames.core.main.InterfaceCheck.checkReport(game);
             CombatEffectsCheck.run();
             new com.mrtgames.core.main.InterfaceCheck(game).run();
             check(fieldWidth() == 1273, "Full HD");

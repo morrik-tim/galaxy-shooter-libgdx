@@ -27,7 +27,7 @@ final class UpdateTransfer {
         }
         long bytes = copy(input, new DigestOutputStream(output, sha), size, Duration.ofSeconds(30),
                 Duration.ofMinutes(10), progress);
-        if (bytes != size) throw new IOException("Установщик скачан не полностью");
+        if (bytes != size) throw new java.io.EOFException("Установщик скачан не полностью");
         if (!HexFormat.of().formatHex(sha.digest()).equalsIgnoreCase(expected)) {
             throw new IOException("Контрольная сумма установщика не совпала. Запуск отменён");
         }

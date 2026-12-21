@@ -62,7 +62,15 @@ public final class GameSettings {
     private static final MenuButton SYNC = new MenuButton(200, 313, 270, 38);
     private static final MenuButton QUALITY = new MenuButton(200, 366, 270, 38);
     private static final MenuButton BINDINGS = new MenuButton(200, 434, 270, 38);
-    private static final MenuButton BACK = new MenuButton(200, 510, 180, 38);
+    private static final MenuButton BACK = new MenuButton(281, 505, 110, 38);
+    private static final MenuButton REPORT = new MenuButton(139, 505, 150, 38);
+    private static boolean reportRequested;
+
+    public static boolean takeReportRequest() {
+        boolean requested = reportRequested;
+        reportRequested = false;
+        return requested;
+    }
     private static final VolumeControl MUSIC = new VolumeControl(147);
     private static final VolumeControl EFFECTS = new VolumeControl(200);
 
@@ -112,6 +120,7 @@ public final class GameSettings {
             prefs.putString("graphicsQuality", quality.mode().name()).flush();
         }
         if (BINDINGS.clicked()) Controls.open = true;
+        if (REPORT.clicked()) reportRequested = true;
         if (BACK.clicked()) open = false;
     }
 
@@ -131,6 +140,7 @@ public final class GameSettings {
         };
         UiTheme.drawCenteredText(g, materials, 200, 404, UiTheme.LABEL_FONT, UiTheme.MUTED);
         BINDINGS.draw(g, "CONTROLS");
+        REPORT.draw(g, "REPORT BUG");
         BACK.draw(g, "BACK");
     }
 }

@@ -35,7 +35,7 @@ final class GitHubUpdateChecker {
     private static final long MAX_INSTALLER_SIZE = 512L * 1024L * 1024L;
     private static final Duration CHECK_TIMEOUT = Duration.ofSeconds(4);
     private static final HttpClient HTTP = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(3))
+            .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
@@ -52,7 +52,7 @@ final class GitHubUpdateChecker {
 
         Release release;
         try {
-            release = fetchLatestRelease();
+            release = UpdateRetry.run(2, GitHubUpdateChecker::fetchLatestRelease, n -> {});
         } catch (Exception exception) {
             // Сбой сети или GitHub не должен мешать запуску игры.
             System.err.println("Не удалось проверить обновления: " + exception.getMessage());
@@ -78,7 +78,7 @@ final class GitHubUpdateChecker {
 
         Path installer = null;
         try {
-            String expectedDigest = readExpectedDigest(release);
+            String expectedDigest = UpdateRetry.run(3, () -> readExpectedDigest(release), n -> {});
             installer = downloadWithProgress(release, expectedDigest);
             startUpdateInstaller(installer, release.version(), expectedDigest);
             // Игра не должна оставаться запущенной во время замены файлов установщиком.
@@ -183,7 +183,7 @@ final class GitHubUpdateChecker {
             boolean valid = request.uri().equals(LATEST_RELEASE_URI)
                     ? "api.github.com".equalsIgnoreCase(response.uri().getHost())
                     : !isUntrustedGitHubHost(response.uri().getHost());
-            if (!valid || response.statusCode() != 200) throw new IOException("GitHub HTTP " + response.statusCode());
+            UpdateRetry.validate(valid, response.statusCode());
             var bytes = new java.io.ByteArrayOutputStream();
             UpdateTransfer.copy(input, bytes, limit, CHECK_TIMEOUT, CHECK_TIMEOUT, ignored -> {});
             return bytes.toString(StandardCharsets.UTF_8);
@@ -194,7 +194,8 @@ final class GitHubUpdateChecker {
     private static Path downloadWithProgress(Release release, String expectedDigest) throws Exception {
         Process dialog = window("download", release.version()).start();
         try (var progress = new java.io.PrintWriter(dialog.getOutputStream(), true)) {
-            return downloadInstaller(release, expectedDigest, progress::println);
+            return UpdateRetry.run(3, () -> downloadInstaller(release, expectedDigest, progress::println),
+                    attempt -> progress.println(-attempt));
         } finally {
             if (!dialog.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) dialog.destroyForcibly();
         }
@@ -221,9 +222,7 @@ final class GitHubUpdateChecker {
             HttpRequest request = request(asset.downloadUri(), Duration.ofSeconds(30), "application/octet-stream");
             HttpResponse<InputStream> response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
             try (InputStream input = response.body()) {
-                if (response.statusCode() != 200 || isUntrustedGitHubHost(response.uri().getHost())) {
-                    throw new IOException("GitHub HTTP " + response.statusCode() + " при загрузке установщика");
-                }
+                UpdateRetry.validate(!isUntrustedGitHubHost(response.uri().getHost()), response.statusCode());
                 long declared = response.headers().firstValueAsLong("Content-Length").orElse(asset.size());
                 if (declared != asset.size()) throw new IOException("Размер установщика отличается от релиза");
                 try (OutputStream output = Files.newOutputStream(destination)) {

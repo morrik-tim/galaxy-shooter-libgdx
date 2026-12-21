@@ -24,6 +24,12 @@ public enum Controls {
             action.slots[i] = prefs.getInteger(action.name()+i, action.slots[i]);
         loaded = true;
     }
+    public static boolean assigned(int key) {
+        load();
+        for (var action : values()) for (int code : action.slots) if (code == key) return true;
+        return false;
+    }
+
     public boolean held(boolean allowMouse) {
         load();
         for (int code : slots) {

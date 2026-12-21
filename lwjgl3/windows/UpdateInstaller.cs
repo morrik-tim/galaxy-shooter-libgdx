@@ -39,6 +39,11 @@ internal static class UpdateInstaller {
                 while ((line = await System.Threading.Tasks.Task.Run(() => Console.In.ReadLine())) != null) {
                     int percent;
                     if (int.TryParse(line, out percent)) {
+                        if (percent < 0) {
+                            bar.Value = 0;
+                            ui.Find<TextBlock>("Description").Text = "Повторная загрузка · попытка " + (-percent) + " из 3";
+                            continue;
+                        }
                         bar.Value = percent;
                         ui.Find<TextBlock>("Description").Text = "Galaxy Shooter " + args[1] + "   ·   " + percent + "%";
                     }

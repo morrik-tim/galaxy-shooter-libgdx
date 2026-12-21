@@ -4,6 +4,7 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.mrtgames.core.main.GalaxyShooterGame;
 import com.mrtgames.core.main.GameDataDirectory;
+import com.mrtgames.core.main.Diagnostics;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -27,6 +28,15 @@ public final class Lwjgl3Launcher {
                 return;
             }
             if (GitHubUpdateChecker.checkAndUpdate()) runGame();
+        } catch (RuntimeException | LinkageError failure) {
+            failure.printStackTrace();
+            try {
+                showLaunchError("Игра остановлена. Диагностика сохранена в\n" + Diagnostics.crash(failure));
+            } catch (IOException | RuntimeException | LinkageError unavailable) {
+                failure.addSuppressed(unavailable);
+                throw failure;
+            }
+            System.exit(1);
         } catch (IOException error) {
             showLaunchError("Не удалось заблокировать профиль: " + error.getMessage());
         }

@@ -70,6 +70,45 @@ public final class GraphicsProfile extends ApplicationAdapter {
     }
 
     private boolean started;
+    private static final int SOAK=Integer.getInteger("galaxy.soakSeconds",0);
+    private long startTime, nextSample;
+    private int sample, frames;
+
+    /** Длинная проверка циклов выделения текстур, смены качества и перезапуска боя. */
+    private void soak() {
+        long now=System.nanoTime();
+        if (startTime==0) {
+            startTime=now;
+            nextSample=now+10_000_000_000L;
+            rows.clear();
+            rows.add("seconds,scene,detail,frames,heap_after_gc,direct_bytes,texture_bytes,resets,inserts,fallbacks");
+            Gdx.graphics.setForegroundFPS(60);
+            scene=3;
+            setup();
+        }
+        game.renderFrame(stats,scene==0 ? 1f/60 : -1f);
+        frames++;
+        if (glGetError()!=0 || stats.fallbacks!=0) throw new AssertionError("Ошибка рендеринга");
+        if (now<nextSample) return;
+        System.gc();
+        long direct=ManagementFactory.getPlatformMXBeans(java.lang.management.BufferPoolMXBean.class)
+                .stream().filter(b->b.getName().equals("direct")).mapToLong(java.lang.management.BufferPoolMXBean::getMemoryUsed).sum();
+        long seconds=(now-startTime)/1_000_000_000L;
+        var rt=Runtime.getRuntime();
+        String row=seconds+","+scene+","+GameSettings.detail()+","+frames+","+(rt.totalMemory()-rt.freeMemory())
+                +","+direct+","+stats.textureBytes+","+stats.resets+","+stats.misses+","+stats.fallbacks;
+        rows.add(row);
+        System.out.println(row);
+        try { java.nio.file.Files.write(Path.of("soak.csv"),rows); }
+        catch (IOException ex) { throw new UncheckedIOException(ex); }
+        if (seconds>=SOAK) { Gdx.app.exit(); return; }
+        nextSample+=10_000_000_000L;
+        sample++;
+        scene=switch(sample%6) {case 1,4->5; case 2,5->6; case 3->0; default->3;};
+        preset=sample%3;
+        applyPreset();
+        setup();
+    }
 
     private void applyPreset() {
         Gdx.app.getPreferences("GalaxyShooterSettings").putString("graphicsQuality", QUALITY[preset]);
@@ -118,6 +157,7 @@ public final class GraphicsProfile extends ApplicationAdapter {
 
     @Override public void render() {
         if (game.loading()) { game.render(); return; }
+        if (SOAK>0) { soak(); return; }
         if (!started) { setup(); started=true; }
         if (frame == N) {
             times[N-1] = System.nanoTime() - previous;

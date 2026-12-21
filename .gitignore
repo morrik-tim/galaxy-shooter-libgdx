@@ -9,3 +9,5 @@ progress.sav.*.tmp
 *.log
 .idea/
 *.iml
+reports/GalaxyShooter-*.zip
+reports/crash-*.txt

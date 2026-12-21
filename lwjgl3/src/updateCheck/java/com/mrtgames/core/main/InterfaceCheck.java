@@ -32,6 +32,38 @@ public final class InterfaceCheck {
             throw new AssertionError("Повторная загрузка при resize: "+calls);
     }
 
+    public static void checkReport(GalaxyShooterGame game) {
+        var input = Gdx.input.getInputProcessor();
+        var previous = states;
+        states = STATES.PLAY;
+        input.keyDown(com.badlogic.gdx.Input.Keys.F12);
+        game.render();
+        game.render();
+        if (states != STATES.MENU) throw new AssertionError("Report did not pause combat");
+        var image = Pixmap.createFromFrameBuffer(0, 0, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+        try {
+            PixmapIO.writePNG(Gdx.files.local("report.png"), image, 6, true);
+            var path = Diagnostics.archive(Diagnostics.snapshot(), image);
+            try (var zip = new java.util.zip.ZipFile(path.toFile())) {
+                if (zip.size() != 2 || zip.getEntry("diagnostics.txt") == null ||
+                        javax.imageio.ImageIO.read(zip.getInputStream(zip.getEntry("game.png"))).getWidth() != image.getWidth())
+                    throw new AssertionError("Invalid archive");
+            }
+            java.nio.file.Files.delete(path);
+            var log = Diagnostics.crash(new IllegalStateException("private-value"));
+            String text = java.nio.file.Files.readString(log);
+            if (text.contains("private-value") || !text.contains("IllegalStateException"))
+                throw new AssertionError("Unsafe crash log");
+            java.nio.file.Files.delete(log);
+        } catch (java.io.IOException error) {
+            throw new AssertionError(error);
+        } finally {
+            image.dispose();
+            input.keyUp(com.badlogic.gdx.Input.Keys.ESCAPE);
+            states = previous;
+        }
+    }
+
     public InterfaceCheck(GalaxyShooterGame game) { this.game=game; }
 
     private int scoreHash;

@@ -10,7 +10,7 @@ import java.util.Random;
 /** Бой идёт по тактам симуляции. Ключ корабля задаёт порядок фаз и пороги переходов. */
 public final class BossEncounter {
     public enum Move { RUSH, NOVA, HANGAR, GRAVITY, BARRIER, OVERDRIVE }
-    public enum Part { MISS, CORE, ENGINE, REACTOR }
+    public enum Part { MISS, CORE, ENGINE, REACTOR, SHIELD, TURRET, HANGAR }
     public record Phase(int startPercent, Move move) {}
 
     public static final int WARNING = 60;
@@ -19,6 +19,7 @@ public final class BossEncounter {
     private final List<Phase> phases;
     private final Move signature;
     private final int moduleHp;
+    private int projector, turret, hangar;
     private int engine, reactor, phase, clock;
     private int engineBurst, reactorBurst;
     private double angle;
@@ -31,6 +32,9 @@ public final class BossEncounter {
             default -> throw new IllegalArgumentException();
         };
         engine = reactor = moduleHp = Math.max(100, hp * 15);
+        projector = moduleHp;
+        if (signature == Move.NOVA) turret = moduleHp;
+        if (signature == Move.HANGAR) hangar = moduleHp;
         var random = new Random(spec.seed() ^ 0x70a7d38b46c9e315L);
         var pool = new ArrayList<>(List.of(Move.GRAVITY, Move.BARRIER, Move.OVERDRIVE));
         Collections.shuffle(pool, random);
@@ -51,8 +55,23 @@ public final class BossEncounter {
     public double engine() { return (double) engine / moduleHp; }
     public double reactor() { return (double) reactor / moduleHp; }
     public Move move() { return phases.get(phase).move(); }
-    public boolean signatureEnabled() { return reactor > 0; }
-    public boolean enabled() { return signatureEnabled() || move() != signature; }
+    public double projector() { return projector/(double)moduleHp; }
+    public double turret() { return turret/(double)moduleHp; }
+    public double hangar() { return hangar/(double)moduleHp; }
+    public boolean signatureEnabled() {
+        return reactor > 0 && switch (signature) {
+            case NOVA -> turret > 0;
+            case HANGAR -> hangar > 0;
+            case RUSH -> engine > 0;
+            default -> true;
+        };
+    }
+    public boolean enabled() { return switch (move()) {
+            case BARRIER -> projector > 0;
+            case OVERDRIVE -> engine > 0;
+            case GRAVITY -> reactor > 0;
+            default -> signatureEnabled();
+        }; }
     public boolean warning() { return enabled() && clock > 0 && clock <= WARNING; }
     public boolean active() {
         int duration = switch (move()) {
@@ -90,10 +109,18 @@ public final class BossEncounter {
             if (x < 0 && engine > 0) return Part.ENGINE;
             if (x > 0 && reactor > 0) return Part.REACTOR;
         }
+        if (projector > 0 && Math.hypot(x, y+.55) <= .16 + radius) return Part.SHIELD;
+        if (Math.hypot(x,y-.55) <= .16 + radius) {
+            if (turret > 0) return Part.TURRET;
+            if (hangar > 0) return Part.HANGAR;
+        }
         return Math.hypot(x / (.49 + radius), y / (.79 + radius)) <= 1 ? Part.CORE : Part.MISS;
     }
 
     void damage(Part part, int amount) {
+        if (part == Part.SHIELD) projector = Math.max(0,projector-amount);
+        if (part == Part.TURRET) turret = Math.max(0,turret-amount);
+        if (part == Part.HANGAR) hangar = Math.max(0,hangar-amount);
         if (part == Part.ENGINE && engine > 0) {
             engine = Math.max(0, engine - amount);
             if (engine == 0) engineBurst = 22;

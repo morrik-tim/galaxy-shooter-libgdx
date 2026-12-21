@@ -132,6 +132,10 @@ final class BossArt {
         if (ships == null || !ships.hull(hull, x, y, r, 0, 1,stage,false)) {
             g.drawImage(hull, -r, -r, r * 2, r * 2, null);
         }
+        // Контуры в тех же координатах, что и зоны прицеливания в BossEncounter.
+        if (fight.projector()>0) node(g,ships,x,y,r,-1,UiTheme.CYAN,fight.projector());
+        if (fight.turret()>0) node(g,ships,x,y,r,1,UiTheme.DANGER,fight.turret());
+        if (fight.hangar()>0) node(g,ships,x,y,r,1,UiTheme.GOLD,fight.hangar());
         if (ships != null) {
             var fx=ships.effects();
             if (stage>=3) HullDamage.plume(fx.at(x,y,r/50.0,0,1),stage,type.ordinal());
@@ -197,6 +201,21 @@ final class BossArt {
             double dx = Math.cos(angle), dy = Math.sin(angle);
             g.drawLine((int)(center + dx * radius), (int)(dy * radius),
                     (int)(center + dx * (radius + 6)), (int)(dy * (radius + 6)));
+        }
+    }
+
+    private static void node(Graphics2D g, ShipAtlas ships, double x, double y, int r, int side, Color color, double hp) {
+        double dy=side*.55*r;
+        int radius=Math.max(2,(int)(.16*r));
+        if (ships!=null) {
+            var fx=ships.effects().at(x,y+dy,1,0,1);
+            fx.dot(0,0,radius*2,NIGHT,1);
+            fx.arc(radius,-Math.PI/2,Math.PI*2*hp,2,color);
+        } else {
+            g.setColor(NIGHT);
+            g.fillOval(-radius,(int)dy-radius,2*radius,2*radius);
+            g.setColor(color);
+            g.drawArc(-radius,(int)dy-radius,2*radius,2*radius,90,(int)(-360*hp));
         }
     }
 

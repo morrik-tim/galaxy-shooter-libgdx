@@ -298,7 +298,10 @@ public class Enemy {
         else if (armor > 0) armor--;
         else {
             health -= damagePercent;
-            if (boss != null) boss.damage(part, damagePercent);
+            if (boss != null) {
+                boss.damage(part, damagePercent);
+                if (boss.projector()==0) shields=0;
+            }
         }
         if (this.health <= 0) {
             this.dead = true;
@@ -337,7 +340,7 @@ public class Enemy {
             double vx = x - other.x, vy = y - other.y;
             if (vx * vx + vy * vy > 105 * 105) continue;
             if (spec.role() == Role.SUPPORT && other.health < other.maxHealth * 100) other.repair();
-            if (spec.role() == Role.GUARDIAN && (boss == null || boss.signatureEnabled())) other.protection = 90;
+            if (spec.role() == Role.GUARDIAN && (boss == null || boss.projector()>0)) other.protection = 90;
             if (has(Mod.AURA)) other.boosted = 90;
         }
     }

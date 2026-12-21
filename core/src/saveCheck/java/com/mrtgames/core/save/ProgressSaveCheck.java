@@ -821,6 +821,16 @@ public final class ProgressSaveCheck {
                 check(enemy.isDead(), "Победа через центральный корпус");
                 enemy = new Enemy(spec, wave);
                 fight = enemy.boss();
+                for (int sign : new int[]{1,-1}) {
+                    if (sign==1 && spec.boss()==Boss.MINI) continue;
+                    double targetY=enemy.getY()+sign*.55*enemy.getR();
+                    var module = sign<0 ? BossEncounter.Part.SHIELD : spec.boss()==Boss.FLAGSHIP
+                            ? BossEncounter.Part.HANGAR : BossEncounter.Part.TURRET;
+                    check(enemy.contact(enemy.getX(),targetY,1)==module,"Попадание в секцию");
+                    for (int n=0; n<500 && enemy.contact(enemy.getX(),targetY,1)==module; n++) enemy.hit(100,module);
+                    check(!enemy.isDead() && enemy.contact(enemy.getX(),targetY,1)==BossEncounter.Part.CORE,"Открыта обшивка");
+                    check(sign<0 ? fight.projector()==0 : !fight.signatureEnabled(),"Отключена способность");
+                }
                 for (int side : new int[]{-1, 1}) {
                     double x = enemy.getX() + side * .7 * enemy.getR();
                     var part = enemy.contact(x, enemy.getY(), 2);

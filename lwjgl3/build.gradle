@@ -71,6 +71,11 @@ tasks.register('profileGraphics', JavaExec) {
     dependsOn ':core:classes'
     classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
     mainClass = 'com.mrtgames.core.main.GraphicsProfile'
+    if (providers.gradleProperty('memoryCycles').isPresent()) {
+        systemProperty 'galaxy.memoryCycles', providers.gradleProperty('memoryCycles').get()
+        systemProperty 'galaxy.memoryCombat', providers.gradleProperty('memoryCombat').isPresent()
+        jvmArgs '-Xms128m', '-Xmx256m', '-XX:NativeMemoryTracking=summary'
+    }
     systemProperty 'galaxy.soakSeconds', providers.gradleProperty('soakSeconds').getOrElse('0')
     systemProperty 'galaxy.qualitySweep', providers.gradleProperty('qualitySweep').isPresent()
     workingDir layout.buildDirectory.dir('graphics-profile').get().asFile

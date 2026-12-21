@@ -70,6 +70,101 @@ public final class GraphicsProfile extends ApplicationAdapter {
     }
 
     private boolean started;
+    private static final int CYCLES = Integer.getInteger("galaxy.memoryCycles", 0);
+    private static final boolean COMBAT = Boolean.getBoolean("galaxy.memoryCombat");
+    private static final String PREFIX = COMBAT ? "combat-" : "report-";
+    private int cycles;
+    private long midpointHeap, midpointDirect, midpointTextures;
+
+    private void checkMemoryFrame() {
+        if (glGetError() != 0 || stats.fallbacks != 0) throw new AssertionError("OpenGL / fallback");
+    }
+
+    private void reportCycle() {
+        preset = cycles % 3;
+        applyPreset();
+        scene = 5;
+        setup();
+        game.renderFrame(stats, -1);
+        checkMemoryFrame();
+        scene = 6;
+        setup();
+        game.renderFrame(stats, -1);
+        checkMemoryFrame();
+        scene = 0;
+        setup();
+        if ((cycles & 1) == 0) player.takeDamage();
+        var input = Gdx.input.getInputProcessor();
+        input.keyDown(com.badlogic.gdx.Input.Keys.F12);
+        game.render();
+        game.render();
+        if (states != STATES.MENU) throw new AssertionError("F12");
+        input.keyUp(com.badlogic.gdx.Input.Keys.ESCAPE);
+        states = STATES.PLAY;
+        game.renderFrame(stats, -1);
+    }
+
+    /** Сравниваем живые объекты только в одной и той же точке каждого цикла. */
+    private void memoryCycle() {
+        try {
+            if (cycles == 0) {
+                java.nio.file.Files.writeString(Path.of(PREFIX + "memory.csv"),
+                        "cycles,heap_used,direct_bytes,texture_bytes,resets,inserts\n");
+            }
+            if (COMBAT) {
+                scene = 0;
+                setup();
+                for (int i = 0; i < 50; i++) {
+                    player.setFiring(true);
+                    game.renderFrame(stats, .2f);
+                    checkMemoryFrame();
+                }
+                // Исключаем случайный состав волны из сравнения живых объектов.
+                setup();
+                game.renderFrame(stats, -1);
+            } else {
+                reportCycle();
+            }
+            checkMemoryFrame();
+            cycles++;
+            if (cycles % 30 != 0 && cycles != CYCLES) return;
+            glFinish();
+            System.gc();
+            long heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed();
+            long direct = ManagementFactory.getPlatformMXBeans(java.lang.management.BufferPoolMXBean.class)
+                    .stream().filter(b -> b.getName().equals("direct")).mapToLong(java.lang.management.BufferPoolMXBean::getMemoryUsed).sum();
+            String row = cycles + "," + heap + "," + direct + "," + stats.textureBytes + "," + stats.resets
+                    + "," + stats.misses;
+            System.out.println(row);
+            java.nio.file.Files.writeString(Path.of(PREFIX + "memory.csv"), row + "\n", java.nio.file.StandardOpenOption.APPEND);
+            if (cycles == 60 || cycles == CYCLES / 2 || cycles == CYCLES) {
+                var jcmd = Path.of(System.getProperty("java.home"), "bin", "jcmd").toString();
+                for (String command : List.of("GC.class_histogram", "VM.native_memory")) {
+                    var process = new ProcessBuilder(jcmd, Long.toString(ProcessHandle.current().pid()), command)
+                            .redirectOutput(new File(PREFIX + command + "-" + cycles + ".txt")).start();
+                    if (process.waitFor() != 0) throw new IllegalStateException(command);
+                }
+            }
+            // Одинаковая фаза качества и чётность повреждений при сравнении двух половин.
+            if (CYCLES >= 600 && CYCLES % 60 == 0) {
+                if (cycles == CYCLES / 2) {
+                    midpointHeap = heap;
+                    midpointDirect = direct;
+                    midpointTextures = stats.textureBytes;
+                } else if (cycles == CYCLES && (heap > midpointHeap + 4L * 1024 * 1024
+                        || direct > midpointDirect + 1024 * 1024 || stats.textureBytes > midpointTextures)) {
+                    throw new AssertionError("Рост памяти после прогрева. Сравните гистограммы и CSV");
+                }
+            }
+            if (cycles == CYCLES) Gdx.app.exit();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static final int SOAK=Integer.getInteger("galaxy.soakSeconds",0);
     private long startTime, nextSample;
     private int sample, frames;
@@ -99,7 +194,12 @@ public final class GraphicsProfile extends ApplicationAdapter {
                 +","+direct+","+stats.textureBytes+","+stats.resets+","+stats.misses+","+stats.fallbacks;
         rows.add(row);
         System.out.println(row);
-        try { java.nio.file.Files.write(Path.of("soak.csv"),rows); }
+        try {
+            // Сам стенд не должен накапливать строки во время долгого прогона.
+            if (sample == 0) java.nio.file.Files.write(Path.of("soak.csv"), rows);
+            else java.nio.file.Files.write(Path.of("soak.csv"), rows, java.nio.file.StandardOpenOption.APPEND);
+            rows.clear();
+        }
         catch (IOException ex) { throw new UncheckedIOException(ex); }
         if (seconds>=SOAK) { Gdx.app.exit(); return; }
         nextSample+=10_000_000_000L;
@@ -157,6 +257,7 @@ public final class GraphicsProfile extends ApplicationAdapter {
 
     @Override public void render() {
         if (game.loading()) { game.render(); return; }
+        if (CYCLES>0) { memoryCycle(); return; }
         if (SOAK>0) { soak(); return; }
         if (!started) { setup(); started=true; }
         if (frame == N) {

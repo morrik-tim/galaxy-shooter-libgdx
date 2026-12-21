@@ -743,7 +743,7 @@ public final class ProgressSaveCheck {
             for (Enemy enemy : enemies) styles.add(enemy.style());
         }
         check(styles.size() == Enemy.Style.values().length, "Разновидности врагов");
-        check(roles.size() == 12 && rarities.size() == 5 && traits.size() == 8, "Полнота генерации");
+        check(roles.size() == Role.values().length && rarities.size() == 5 && traits.size() == 8, "Полнота генерации");
         Files.writeString(file, "4|120\n4|22|80|2|3|1|5|HARDCORE|70|2|MOUSE|3|2|1");
         check(new ProgressSave(file).checkpoint().rival().level() == 1, "Старый профиль соперника");
         check(new ProgressSave(file).checkpoint().rival().name().equals("NOVA-2"), "Позывной без ключа");

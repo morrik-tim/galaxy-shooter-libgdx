@@ -342,6 +342,60 @@ public class Enemy {
         }
     }
 
+    private static final Color JAM_FIELD = new Color(0xbc7dfb);
+    private static final int FIELD = 106, SCOPE = 30;
+    private double aimX, aimY;
+    private boolean aiming;
+
+    /** Дорогой поиск союзника ограничен одним решением в секунду и ближайшим отрядом. */
+    private void formation(int px, int py) {
+        Role role = spec.role();
+        if (role == Role.INTERCEPTOR) {
+            double flank = (spec.seed() & 1) == 0 ? 1 : -1;
+            steer(Math.atan2(py-y, px-x) + (maneuverTick == 120 ? 0 : flank*.75));
+            return;
+        }
+        if (role != Role.GUARDIAN && role != Role.SUPPORT && role != Role.ENGINEER) return;
+        if (health * 3 < maxHealth * 100) {
+            steer(Math.atan2(y-py,x-px));
+            return;
+        }
+        Enemy ally = null;
+        double nearest = 240 * 240;
+        for (var other : GamePanel.enemies) {
+            if (other == this || other.dead || !other.ready || other.spec.role()==role) continue;
+            double vx = x-other.x, vy = y-other.y, d = vx*vx+vy*vy;
+            if (d < nearest) { nearest=d; ally=other; }
+        }
+        if (ally == null) return;
+        if (role == Role.ENGINEER && nearest < 105*105 && ticks%180 == 0 && ally.armor==0) ally.armor=1;
+        double facing = Math.atan2(py-ally.y,px-ally.x);
+        double offset = role == Role.GUARDIAN ? 45 : -55;
+        steer(Math.atan2(ally.y+offset*Math.sin(facing)-y,ally.x+offset*Math.cos(facing)-x));
+    }
+
+    private void tactics(int px, int py) {
+        if (maneuverTick % 60 == 0 && rivalLevel==0) formation(px,py);
+        if (spec.role()==Role.SUPPRESSOR && !overloaded()) {
+            double vx=x-px, vy=y-py;
+            if (vx*vx+vy*vy < FIELD*FIELD) GamePanel.player.suppress();
+        }
+        if (spec.role()!=Role.SNIPER) return;
+        if (maneuverTick==120) {
+            aimX=px;
+            aimY=py;
+            aiming=true;
+        }
+        if (chilled() || overloaded()) aiming=false;
+        if (aiming && maneuverTick==0) {
+            aiming=false;
+            double vx=aimX-px, vy=aimY-py;
+            if (vx*vx+vy*vy <= SCOPE*SCOPE && GamePanel.player.isVulnerable()) {
+                GamePanel.player.takeImpact(spec,wave,x,y);
+            }
+        }
+    }
+
     private void abilities() {
         ticks++;
         maneuverTick = ticks % 180;
@@ -407,6 +461,7 @@ public class Enemy {
         if (ready && boss != null) {
             movement *= bossStep(px, py);
         } else if (ready) {
+            tactics(px,py);
             if (style == Style.HUNTER && maneuverTick % 60 == 0) {
                 double target = Math.atan2(py - y, px - x);
                 double angle = Math.atan2(dy, dx);
@@ -508,6 +563,14 @@ public class Enemy {
     }
 
     private void drawEffects(CombatFx fx, double heading, int stage) {
+        if (ready && spec.role()==Role.SUPPRESSOR && !overloaded())
+            fx.at(x,y,1,0,1).ring(FIELD,1.5,JAM_FIELD,.6);
+        if (aiming) {
+            fx.at(aimX,aimY,1,0,1).ring(SCOPE,2,UiTheme.DANGER,.9);
+            fx.ring(1+(180-maneuverTick)*.47,1,UiTheme.DANGER,.7);
+            fx.at((x+aimX)/2,(y+aimY)/2,1,0,1).line(0,0,Math.hypot(aimX-x,aimY-y),1,
+                    Math.toDegrees(Math.atan2(aimY-y,aimX-x)),UiTheme.DANGER,.4);
+        }
         if (burning()) fx.at(x,y,1,0,1).arc(r+3, ticks*.09, 3.8, 2, FLAME);
         if (chilled()) fx.at(x,y,1,0,1).ring(r+2,1.5,UiTheme.CYAN,.8);
         if (overloaded()) fx.at(x,y,1,0,1).arc(r+4,-ticks*.12,2.1,2,UiTheme.GOLD);

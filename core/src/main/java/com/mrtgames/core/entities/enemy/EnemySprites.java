@@ -29,9 +29,12 @@ public final class EnemySprites {
         {0,-30, 8,-4, 26,10, 10,8, 6,27, 0,16},
         {0,-24, 23,-12, 28,6, 18,18, 0,29},
         {0,-19, 17,-27, 12,-6, 28,18, 6,10, 0,24},
-        {0,-12, 23,-28, 15,-4, 26,21, 6,13, 0,26}
+        {0,-12, 23,-28, 15,-4, 26,21, 6,13, 0,26},
+        {0,-23, 12,-12, 24,-18, 19,4, 25,18, 8,14, 0,26},
+        {0,-31, 5,-6, 16,-15, 21,19, 9,11, 0,25},
+        {0,-25, 16,-17, 26,-2, 20,18, 10,25, 0,10}
     };
-    private static final int[] PAINT = {0xfb693c,0xffac37,0xf5df86,0x68ddcf,0xda8ffc,0x76b8ff,0x55efa0,0xe8aa6f,0xe5eaff,0x9868ff,0xff71bf,0xf53a55};
+    private static final int[] PAINT = {0xfb693c,0xffac37,0xf5df86,0x68ddcf,0xda8ffc,0x76b8ff,0x55efa0,0xe8aa6f,0xe5eaff,0x9868ff,0xff71bf,0xf53a55,0x59d9a1,0xff4962,0xbc7dfb};
     private static final int VARIANTS = 3;
     private static final BufferedImage[][][][][] SPRITES = new BufferedImage[VARIANTS][HULLS.length][3][2][5];
 
@@ -120,6 +123,9 @@ public final class EnemySprites {
         // Знаки на корпусе различимы даже без ореола редкости.
         g.setColor(metal.brighter());
         switch (role) {
+            case ENGINEER -> { g.drawOval(-8,-10,16,16); g.fillRect(-2,4,4,11); }
+            case SNIPER -> { g.fillRect(-2,-24,4,27); g.drawOval(-7,-8,14,14); }
+            case SUPPRESSOR -> { g.drawOval(-13,-13,26,26); g.drawOval(-7,-7,14,14); }
             case SUPPORT -> {
                 g.fillRect(-8,-4,16,5);
                 g.fillRect(-2,-10,5,17);

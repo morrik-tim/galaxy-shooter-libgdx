@@ -80,6 +80,9 @@ final class EnemyGuide {
             case PHANTOM -> "Periodically cloaks while weaving.";
             case GUARDIAN -> "Protects nearby allies from hits.";
             case MIMIC -> "Changes course when you move.";
+            case ENGINEER -> "Restores one ally's armor. Break formation.";
+            case SNIPER -> "Move out of its red targeting circle.";
+            case SUPPRESSOR -> "Leave the violet field to restore fire rate.";
             case BERSERKER -> "Speeds up as its hull takes damage.";
         };
     }

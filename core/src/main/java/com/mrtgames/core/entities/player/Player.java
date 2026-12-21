@@ -69,9 +69,14 @@ public class Player {
 
     public double volleysPerSecond() { return 1000 / fireDelay(); }
 
+    private int suppression;
+    public void suppress() { suppression = 2; }
+    public boolean suppressed() { return suppression > 0; }
+
     private double fireDelay() {
         double rate = progress.evolution().rate() * (1 + .05 * Math.max(0, progress.upgrades(VOLLEY) - 4));
         double shotsPerInterval = softLimit(rate, 1.5, 2.5);
+        if (suppressed()) shotsPerInterval *= .8;
         if (fault == ShipFault.OVERHEAT) shotsPerInterval *= .60;
         return (200 - 10 * powerLevel) / shotsPerInterval;
     }
@@ -232,6 +237,7 @@ public class Player {
     }
 
     public void clearFault() {
+        suppression = 0;
         fault = null;
         faultTicks = 0;
     }
@@ -411,6 +417,7 @@ public class Player {
 
     /** Обновляет движение и стрельбу; этот метод вызывается фиксированным шагом симуляции. */
     public void update() {
+        if (suppression > 0) suppression--;
         flight.aim();
         progress.tick();
         int guardians = progress.evolution().count(Evolution.Hull.GUARDIAN);

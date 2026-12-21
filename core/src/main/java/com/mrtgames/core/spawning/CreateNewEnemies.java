@@ -89,7 +89,8 @@ public final class CreateNewEnemies {
             if (role == Role.FIGHTER && ++fighters == fighterLimit) pool.remove(Role.FIGHTER);
             if (role.radius >= 20 && (swarm || heavy >= 2) && role != debut) role = Role.SCOUT;
             if (role.radius >= 20) heavy++;
-            if (role == Role.SUPPORT || role == Role.GUARDIAN || role == Role.CARRIER) pool.remove(role);
+            if (role == Role.SUPPORT || role == Role.GUARDIAN || role == Role.CARRIER
+                    || role == Role.ENGINEER || role == Role.SNIPER || role == Role.SUPPRESSOR) pool.remove(role);
             int rank = swarm || wave < 3 ? 1 : 1 + rng.nextInt(wave < 10 ? 2 : 3);
             int rarity = 0;
             if (i == initial && group == Group.ELITE) rarity = 3;
@@ -120,7 +121,7 @@ public final class CreateNewEnemies {
         var options = new ArrayList<>(EnumSet.allOf(Mod.class));
         if (role == Role.SPLITTER || role == Role.CARRIER || boss != Boss.NONE) options.remove(Mod.SPLIT);
         if (role == Role.INTERCEPTOR || role == Role.BERSERKER) options.remove(Mod.HASTE);
-        if (role == Role.PHANTOM || boss != Boss.NONE) options.remove(Mod.BLINK);
+        if (role == Role.PHANTOM || role == Role.SNIPER || boss != Boss.NONE) options.remove(Mod.BLINK);
         if (role == Role.SUPPORT || boss != Boss.NONE) options.remove(Mod.REGEN);
         var mods = EnumSet.noneOf(Mod.class);
         while (mods.size() < rarity.ordinal()) {

@@ -14,7 +14,8 @@ public record ShipSpec(Role role, int rank, Rarity rarity, Set<Mod> mods, Boss b
     public enum Role {
         SCOUT(1, 8), FIGHTER(3, 13), HUNTER(5, 12), INTERCEPTOR(7, 10),
         SPLITTER(9, 17), TANK(12, 25), SUPPORT(15, 15), CARRIER(18, 24),
-        PHANTOM(22, 12), GUARDIAN(25, 21), MIMIC(30, 14), BERSERKER(35, 18);
+        PHANTOM(22, 12), GUARDIAN(25, 21), MIMIC(30, 14), BERSERKER(35, 18),
+        ENGINEER(38, 16), SNIPER(43, 13), SUPPRESSOR(48, 19);
 
         public final int unlock;
         public final int radius;

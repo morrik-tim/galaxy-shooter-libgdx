@@ -52,6 +52,20 @@ final class ArsenalCheck {
         check(!shield.overloaded());
         shield.hit(100);
         check(shield.remainingHealth() == hp - 100);
+        var plasma = Loadout.STOCK.with(Slot.HULL,PLASMA_HULL).with(Slot.STERN,PLASMA_STERN);
+        var barrier = target(ShipSpec.Mod.SHIELD);
+        barrier.hitByShot(100,CORE,STOCK,plasma);
+        advance(barrier,29);
+        check(barrier.overloaded());
+        advance(barrier,1);
+        check(!barrier.overloaded());
+        var frost = Loadout.STOCK.with(Slot.HULL,CRYO_HULL).with(Slot.STERN,CRYO_STERN);
+        var chilled = target(ShipSpec.Mod.RESIST);
+        chilled.hitByShot(100,CORE,STOCK,frost);
+        advance(chilled,14);
+        check(chilled.chilled());
+        advance(chilled,1);
+        check(!chilled.chilled());
         var plate = target(ShipSpec.Mod.ARMOR);
         plate.hitByShot(100, CORE, AP);
         plate.hit(100);
@@ -67,6 +81,14 @@ final class ArsenalCheck {
         ship.stats().add(Key.FIRED, 1);
         new CombatResolver().resolve(RivalFleet.EMPTY, 1, 42);
         check(ship.stats().get(Key.BLAST) == 40 && ship.stats().get(Key.GUN) == 80);
+        ship.equip(Loadout.STOCK.with(Slot.HULL,DEMOLITION_HULL).with(Slot.STERN,DEMOLITION_STERN));
+        bullets.add(new Bullet(0,(int)one.getX(),(int)one.getY(),ship));
+        ship.stats().add(Key.FIRED,1);
+        new CombatResolver().resolve(RivalFleet.EMPTY,1,42);
+        check(ship.stats().get(Key.BLAST)==50);
+        ship.equip(Loadout.STOCK.with(Slot.HULL,RICOCHET_HULL).with(Slot.STERN,RICOCHET_STERN));
+        check(new Bullet(0,100,100,ship).canBounce() && !new Bullet(0,100,100,ship,true).canBounce());
+        ship.equip(Loadout.STOCK);
         for (var perk : com.mrtgames.core.entities.player.progression.Perk.ALL) {
             ship.upgrade(perk);
             ship.upgrade(perk);
@@ -79,7 +101,7 @@ final class ArsenalCheck {
         var b = new Bullet(180, 0, 100, ship);
         check(b.registerHit(one) && !b.reflected() && b.bounceFrom(one) && b.beforeBounce() == 1 && b.reflected());
         check(b.spendWave() && !b.spendWave() && b.spendScrap() && !b.spendScrap());
-        check(ship.stats().accuracy() == 100 && ship.stats().get(Key.HITS) == 1);
+        check(ship.stats().accuracy() == 100 && ship.stats().get(Key.HITS) == 2);
         var pilot = new com.mrtgames.core.entities.player.Player();
         pilot.resetForNewRun(com.mrtgames.core.main.GameMode.NORMAL);
         var gear = Loadout.STOCK.with(Slot.LEFT_WING, INFERNO_LEFT_WING)

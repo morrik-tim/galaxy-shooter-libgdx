@@ -277,7 +277,7 @@ public final class ShipProgress {
             elite++;
         }
         if (boss && bosses < Integer.MAX_VALUE) bosses++;
-        heal(evolution.count(Evolution.Hull.REAPER));
+        heal(evolution.count(Evolution.Hull.REAPER) + (kills % 4 == 0 ? active().repairPulse() : 0));
     }
     public int rank(SystemType system) { return levels[system.ordinal()]; }
     public int xp() { return xp; }

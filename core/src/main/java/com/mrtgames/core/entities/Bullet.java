@@ -54,7 +54,7 @@ public class Bullet {
         firingParts = ship.active();
         round = mount == null || (mount != Loadout.Slot.NOSE && ship.evolution().mark() < 3)
                 ? Loadout.Part.STOCK : firingParts.ammo(mount);
-        bounces = missile ? 0 : ship.effectivePerk(Perk.BOUNCE);
+        bounces = missile ? 0 : ship.effectivePerk(Perk.BOUNCE) + firingParts.ricochets();
         penetration = missile ? 0 : ship.effectivePerk(Perk.PIERCE);
         this.x = x;
         this.y = y;

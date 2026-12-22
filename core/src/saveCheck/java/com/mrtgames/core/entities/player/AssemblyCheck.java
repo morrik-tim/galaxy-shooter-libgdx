@@ -4,9 +4,6 @@ import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Loadout.*;
 
 import com.mrtgames.core.entities.enemy.EnemySprites;
-import com.mrtgames.core.entities.player.progression.Loadout;
-import com.mrtgames.core.entities.player.progression.Loadout.Part;
-import com.mrtgames.core.entities.player.progression.Loadout.Slot;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GameMode;
@@ -52,6 +49,41 @@ public final class AssemblyCheck {
 
     public static void main(String[] args) throws Exception {
         sets();
+        for (SetName set : SetName.values()) {
+            if (set==SetName.NONE) continue;
+            Loadout gear=Loadout.STOCK;
+            for (Part part : Part.values()) {
+                if (part.set!=set || gear.installed(part.slot)) continue;
+                gear=gear.with(part.slot,part);
+                int n=gear.count(set);
+                check(gear.tier(set)==Math.min(4,n-1),"Ступень " + set);
+                if (n==1) {
+                    var pilot=new ShipProgress();
+                    pilot.equip(gear);
+                    for (int seed=0;seed<50;seed++) {
+                        var menu=new com.mrtgames.core.screens.menu.PartsMenu(seed,pilot);
+                        menu.select(1);
+                        check(menu.choice().count(set)==2,"Продолжение сборки " + set);
+                    }
+                }
+                if (n==5) {
+                    var broken=gear.damage(part.slot);
+                    check(broken.tier(set)==3 && Loadout.decode(broken.encode()).repaired().equals(gear),"Ремонт "+set);
+                    break;
+                }
+            }
+            check(gear.tier(set)==4,"Полный комплект "+set);
+        }
+        var leech = new ShipProgress();
+        leech.equip(Loadout.STOCK.with(Slot.HULL,Part.REAPER_HULL).with(Slot.STERN,Part.REAPER_STERN));
+        leech.damage();
+        int beforeHeal=leech.hp();
+        for(int i=0;i<3;i++) leech.onKill(false);
+        check(leech.hp()==beforeHeal,"Ранний ремонт");
+        leech.onKill(false);
+        check(leech.hp()==beforeHeal+1,"Ремонт за серию");
+        var swift=Loadout.STOCK.with(Slot.COCKPIT,Part.VELOCITY_COCKPIT).with(Slot.HULL,Part.VELOCITY_HULL);
+        check(Math.abs(swift.thrustFactor()-1.03)<1e-8,"Бонус тяги");
         for (var part : Part.values()) {
             if (part==Part.STOCK) continue;
             var base=Loadout.STOCK.with(part.slot,part);

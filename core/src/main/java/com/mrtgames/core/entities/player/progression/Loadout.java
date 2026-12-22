@@ -9,7 +9,7 @@ import java.util.StringJoiner;
 public final class Loadout {
     public enum Slot { NOSE, COCKPIT, LEFT_WING, HULL, RIGHT_WING, LEFT_SIDE, RIGHT_SIDE, STERN }
     public enum Rarity { COMMON, UNCOMMON, RARE, EPIC, LEGENDARY }
-    public enum SetName { NONE, BASTION, ARSENAL, DEADEYE, INFERNO }
+    public enum SetName { NONE, BASTION, ARSENAL, DEADEYE, INFERNO, PLASMA, RICOCHET, REAPER, VELOCITY, CRYO, DEMOLITION }
 
     public enum Part {
         STOCK(null, "STANDARD", Rarity.COMMON, SetName.NONE, 0, 0, 0),
@@ -47,6 +47,48 @@ public final class Loadout {
         ARSENAL_LEFT_SIDE(Slot.LEFT_SIDE, "ORDNANCE L POD", Rarity.RARE, SetName.ARSENAL, 5, 4, 0),
         ARSENAL_RIGHT_SIDE(Slot.RIGHT_SIDE, "ORDNANCE R POD", Rarity.EPIC, SetName.ARSENAL, 5, 5, 0),
         ARSENAL_STERN(Slot.STERN, "ORDNANCE DRIVE", Rarity.LEGENDARY, SetName.ARSENAL, 5, 0, 7),
+        PLASMA_COCKPIT(Slot.COCKPIT, "PLASMA SIGHT", Rarity.COMMON, SetName.PLASMA, 4, 3, 0),
+        PLASMA_HULL(Slot.HULL, "PLASMA CORE", Rarity.UNCOMMON, SetName.PLASMA, 4, 3, 0),
+        PLASMA_LEFT_WING(Slot.LEFT_WING, "PLASMA L FIN", Rarity.RARE, SetName.PLASMA, 4, 0, 4),
+        PLASMA_RIGHT_WING(Slot.RIGHT_WING, "PLASMA R FIN", Rarity.EPIC, SetName.PLASMA, 4, 0, 4),
+        PLASMA_LEFT_SIDE(Slot.LEFT_SIDE, "PLASMA L POD", Rarity.LEGENDARY, SetName.PLASMA, 4, 3, 0),
+        PLASMA_RIGHT_SIDE(Slot.RIGHT_SIDE, "PLASMA R POD", Rarity.COMMON, SetName.PLASMA, 4, 3, 0),
+        PLASMA_STERN(Slot.STERN, "PLASMA DRIVE", Rarity.UNCOMMON, SetName.PLASMA, 4, 0, 4),
+        RICOCHET_COCKPIT(Slot.COCKPIT, "BANK SIGHT", Rarity.UNCOMMON, SetName.RICOCHET, 3, 2, 0),
+        RICOCHET_HULL(Slot.HULL, "BANK CORE", Rarity.RARE, SetName.RICOCHET, 3, 2, 0),
+        RICOCHET_LEFT_WING(Slot.LEFT_WING, "BANK L FIN", Rarity.EPIC, SetName.RICOCHET, 3, 0, 5),
+        RICOCHET_RIGHT_WING(Slot.RIGHT_WING, "BANK R FIN", Rarity.LEGENDARY, SetName.RICOCHET, 3, 0, 5),
+        RICOCHET_LEFT_SIDE(Slot.LEFT_SIDE, "BANK L POD", Rarity.COMMON, SetName.RICOCHET, 3, 2, 0),
+        RICOCHET_RIGHT_SIDE(Slot.RIGHT_SIDE, "BANK R POD", Rarity.UNCOMMON, SetName.RICOCHET, 3, 2, 0),
+        RICOCHET_STERN(Slot.STERN, "BANK DRIVE", Rarity.RARE, SetName.RICOCHET, 3, 0, 5),
+        REAPER_COCKPIT(Slot.COCKPIT, "REAPER SIGHT", Rarity.RARE, SetName.REAPER, 4, 2, 0),
+        REAPER_HULL(Slot.HULL, "REAPER CORE", Rarity.EPIC, SetName.REAPER, 4, 2, 0),
+        REAPER_LEFT_WING(Slot.LEFT_WING, "REAPER L FIN", Rarity.LEGENDARY, SetName.REAPER, 4, 0, 4),
+        REAPER_RIGHT_WING(Slot.RIGHT_WING, "REAPER R FIN", Rarity.COMMON, SetName.REAPER, 4, 0, 4),
+        REAPER_LEFT_SIDE(Slot.LEFT_SIDE, "REAPER L POD", Rarity.UNCOMMON, SetName.REAPER, 4, 2, 0),
+        REAPER_RIGHT_SIDE(Slot.RIGHT_SIDE, "REAPER R POD", Rarity.RARE, SetName.REAPER, 4, 2, 0),
+        REAPER_STERN(Slot.STERN, "REAPER DRIVE", Rarity.EPIC, SetName.REAPER, 4, 0, 4),
+        VELOCITY_COCKPIT(Slot.COCKPIT, "SWIFT SIGHT", Rarity.EPIC, SetName.VELOCITY, 2, 1, 0),
+        VELOCITY_HULL(Slot.HULL, "SWIFT CORE", Rarity.LEGENDARY, SetName.VELOCITY, 2, 1, 0),
+        VELOCITY_LEFT_WING(Slot.LEFT_WING, "SWIFT L FIN", Rarity.COMMON, SetName.VELOCITY, 2, 0, 6),
+        VELOCITY_RIGHT_WING(Slot.RIGHT_WING, "SWIFT R FIN", Rarity.UNCOMMON, SetName.VELOCITY, 2, 0, 6),
+        VELOCITY_LEFT_SIDE(Slot.LEFT_SIDE, "SWIFT L POD", Rarity.RARE, SetName.VELOCITY, 2, 1, 0),
+        VELOCITY_RIGHT_SIDE(Slot.RIGHT_SIDE, "SWIFT R POD", Rarity.EPIC, SetName.VELOCITY, 2, 1, 0),
+        VELOCITY_STERN(Slot.STERN, "SWIFT DRIVE", Rarity.LEGENDARY, SetName.VELOCITY, 2, 0, 6),
+        CRYO_COCKPIT(Slot.COCKPIT, "FROST SIGHT", Rarity.LEGENDARY, SetName.CRYO, 3, 2, 0),
+        CRYO_HULL(Slot.HULL, "FROST CORE", Rarity.COMMON, SetName.CRYO, 3, 2, 0),
+        CRYO_LEFT_WING(Slot.LEFT_WING, "FROST L FIN", Rarity.UNCOMMON, SetName.CRYO, 3, 0, 5),
+        CRYO_RIGHT_WING(Slot.RIGHT_WING, "FROST R FIN", Rarity.RARE, SetName.CRYO, 3, 0, 5),
+        CRYO_LEFT_SIDE(Slot.LEFT_SIDE, "FROST L POD", Rarity.EPIC, SetName.CRYO, 3, 2, 0),
+        CRYO_RIGHT_SIDE(Slot.RIGHT_SIDE, "FROST R POD", Rarity.LEGENDARY, SetName.CRYO, 3, 2, 0),
+        CRYO_STERN(Slot.STERN, "FROST DRIVE", Rarity.COMMON, SetName.CRYO, 3, 0, 5),
+        DEMOLITION_COCKPIT(Slot.COCKPIT, "BLAST SIGHT", Rarity.COMMON, SetName.DEMOLITION, 6, 4, 0),
+        DEMOLITION_HULL(Slot.HULL, "BLAST CORE", Rarity.UNCOMMON, SetName.DEMOLITION, 6, 4, 0),
+        DEMOLITION_LEFT_WING(Slot.LEFT_WING, "BLAST L FIN", Rarity.RARE, SetName.DEMOLITION, 6, 0, 3),
+        DEMOLITION_RIGHT_WING(Slot.RIGHT_WING, "BLAST R FIN", Rarity.EPIC, SetName.DEMOLITION, 6, 0, 3),
+        DEMOLITION_LEFT_SIDE(Slot.LEFT_SIDE, "BLAST L POD", Rarity.LEGENDARY, SetName.DEMOLITION, 6, 4, 0),
+        DEMOLITION_RIGHT_SIDE(Slot.RIGHT_SIDE, "BLAST R POD", Rarity.COMMON, SetName.DEMOLITION, 6, 4, 0),
+        DEMOLITION_STERN(Slot.STERN, "BLAST DRIVE", Rarity.UNCOMMON, SetName.DEMOLITION, 6, 0, 3),
         TURBINE(Slot.STERN, "BOOSTER", Rarity.UNCOMMON, SetName.ARSENAL, 10, 0, 15);
 
         public final Slot slot;
@@ -91,12 +133,26 @@ public final class Loadout {
     private int precisionBonus() { return 3 * tier(SetName.DEADEYE); }
     public int missileFactor() { return 4 + tier(SetName.ARSENAL); }
     public int fireTier() { return tier(SetName.INFERNO); }
+    public int ricochets() { return tier(SetName.RICOCHET); }
+    public int blastPercent() { return 10 * tier(SetName.DEMOLITION); }
+    public int repairPulse() { return tier(SetName.REAPER); }
+    private int boost() { return 3 * tier(SetName.VELOCITY); }
+    public int plasma() { return tier(SetName.PLASMA); }
+    public int frost() { return tier(SetName.CRYO); }
+    private static String seconds(int halves) { return halves/2 + (halves%2==0 ? "S" : ".5S"); }
+
     public String bonuses() {
         var summary = new StringJoiner("   ");
         if (fireTier() > 0) summary.add("BURN +" + fireTier()*5 + "%");
         if (missileFactor() > 4) summary.add("MSL x" + missileFactor());
         if (tier(SetName.BASTION) > 0) summary.add("FIX +" + 4*tier(SetName.BASTION));
         if (tier(SetName.DEADEYE) > 0) summary.add("DMG +" + precisionBonus() + "%");
+        if (ricochets()>0) summary.add("BNC +" + ricochets());
+        if (blastPercent()>0) summary.add("AOE " + blastPercent() + "%");
+        if (repairPulse()>0) summary.add("+" + repairPulse() + "HP/4K");
+        if (boost()>0) summary.add("THR +" + boost() + "%");
+        if (plasma()>0) summary.add("EMP +" + seconds(plasma()));
+        if (frost()>0) summary.add("ICE +" + seconds(frost()));
         return summary.length() == 0 ? "SET BONUS AT 2 PARTS" : summary.toString();
     }
     private final int mass;
@@ -124,7 +180,7 @@ public final class Loadout {
         } else active = this;
         mass = kg;
         damage = 1 + (power + precisionBonus()) / 100.0;
-        thrust = 1 + drive / 100.0;
+        thrust = 1 + (drive + boost()) / 100.0;
     }
 
     public Module at(Slot slot) { return parts.getOrDefault(Objects.requireNonNull(slot), STANDARD); }
@@ -132,10 +188,12 @@ public final class Loadout {
     public Part ammo(Slot slot) {
         if (slot == Slot.NOSE) return at(slot).part;
         return switch (at(slot).part.set) {
+            case PLASMA -> Part.ENERGY;
+            case RICOCHET, VELOCITY -> Part.STOCK;
             case INFERNO -> Part.INCENDIARY;
-            case DEADEYE -> Part.AP;
-            case ARSENAL -> Part.EXPLOSIVE;
-            case BASTION -> Part.CRYO;
+            case DEADEYE, REAPER -> Part.AP;
+            case ARSENAL, DEMOLITION -> Part.EXPLOSIVE;
+            case BASTION, CRYO -> Part.CRYO;
             case NONE -> Part.STOCK;
         };
     }
@@ -157,6 +215,16 @@ public final class Loadout {
         var copy = new EnumMap<Slot, Module>(Slot.class);
         parts.forEach((slot,m) -> copy.put(slot,new Module(m.part,m.rank)));
         return new Loadout(copy);
+    }
+
+    public boolean usesNewSets() {
+        for (Module m : parts.values()) {
+            switch (m.part.set) {
+                case PLASMA, RICOCHET, REAPER, VELOCITY, CRYO, DEMOLITION -> { return true; }
+                default -> { }
+            }
+        }
+        return false;
     }
 
     public boolean ranked() {

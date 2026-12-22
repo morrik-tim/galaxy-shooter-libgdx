@@ -46,6 +46,12 @@ final class PlayerModules {
     private static Color tint(PlayerDesign model, Slot slot) {
         return switch (model.loadout().at(slot).part().set) {
             case INFERNO -> new Color(0xff7241);
+            case PLASMA -> new Color(0xe989ff);
+            case RICOCHET -> new Color(0xffaa52);
+            case REAPER -> new Color(0x7aff8d);
+            case CRYO -> new Color(0x9fe5ff);
+            case VELOCITY -> new Color(0x46ffe1);
+            case DEMOLITION -> new Color(0xff5264);
             case BASTION -> UiTheme.CYAN;
             case DEADEYE -> UiTheme.GOLD;
             default -> new Color(0xb68aff);

@@ -1,5 +1,8 @@
 package com.mrtgames.core.main;
 
+import com.mrtgames.core.entities.player.progression.Loadout;
+import com.mrtgames.core.entities.player.progression.Loadout.Slot;
+import com.mrtgames.core.entities.player.progression.Loadout.Part;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
@@ -192,6 +195,11 @@ public final class InterfaceCheck {
             mouseY = 504;
             shipReport.update();
             capture("loadout");
+            player.progress().equip(Loadout.STOCK.with(Slot.NOSE,Part.INCENDIARY).with(Slot.HULL,Part.INFERNO_HULL)
+                    .with(Slot.LEFT_WING,Part.DEMOLITION_LEFT_WING).with(Slot.RIGHT_WING,Part.DEMOLITION_RIGHT_WING)
+                    .with(Slot.LEFT_SIDE,Part.RICOCHET_LEFT_SIDE).with(Slot.RIGHT_SIDE,Part.RICOCHET_RIGHT_SIDE)
+                    .with(Slot.COCKPIT,Part.PLASMA_COCKPIT).with(Slot.STERN,Part.PLASMA_STERN));
+            capture("mixed-sets");
             player.progress().equip(original);
             shipReport.close();
             mouseY = 485;

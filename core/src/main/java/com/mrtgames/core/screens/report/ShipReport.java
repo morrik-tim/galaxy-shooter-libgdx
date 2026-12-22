@@ -232,18 +232,19 @@ public final class ShipReport {
         }
         UiTheme.drawCenteredText(g, gear.bonuses(), CENTER, 380, UiTheme.LABEL_FONT, UiTheme.GOLD);
         int x=114;
-        y=405;
+        y=400;
         for (var set : SetName.values()) {
             if (set==SetName.NONE) continue;
             int n=gear.count(set);
+            if (n==0) continue;
             String next = n>=5 ? "MAX" : "NEXT " + Math.max(2,n+1);
             UiTheme.drawCenteredText(g, set + " " + n + " / " + next, x, y, UiTheme.LABEL_FONT,
                     n>=2 ? UiTheme.CYAN : UiTheme.MUTED);
-            if (x==286) y+=20;
+            if (x==286) y+=16;
             x=400-x;
         }
         UiTheme.drawCenteredText(g, String.format(Locale.ROOT,"DMG %d%%   x%d    %.2f VOLLEYS/S",
-                player.damagePercent(),player.volleySize(),player.volleysPerSecond()),CENTER,464,UiTheme.BODY_FONT,UiTheme.TEXT);
+                player.damagePercent(),player.volleySize(),player.volleysPerSecond()),CENTER,473,UiTheme.BODY_FONT,UiTheme.TEXT);
         UiTheme.drawCenteredText(g, String.format(Locale.ROOT,"LOAD %.1f KG   /   THRUST %.1f%%",
                 player.payloadKg(),player.thrustFactor()*100),CENTER,492,UiTheme.LABEL_FONT,UiTheme.TEXT);
         RETURN.draw(g,"BACK TO STATS");

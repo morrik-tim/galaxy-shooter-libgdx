@@ -41,9 +41,13 @@ public final class PartsMenu {
                 designs[i] = ship.loadout().upgrade(upgrade.slot);
                 continue;
             }
+            // Один вариант продолжает начатый комплект, если в пуле осталась подходящая деталь.
+            boolean extend = i == (upgrades.isEmpty() ? 0 : 1)
+                    && pool.stream().anyMatch(p -> extendsSet(ship.loadout(),p));
             int sum = 0;
             Part pick = null;
             for (Part part : pool) {
+                if (extend && !extendsSet(ship.loadout(),part)) continue;
                 int weight = 1 << (4 - part.rarity.ordinal());
                 if (ship.loadout().count(part.set) > 0) weight *= 2;
                 sum += weight;
@@ -53,6 +57,11 @@ public final class PartsMenu {
             designs[i] = ship.loadout().with(pick.slot, pick);
             pool.remove(pick);
         }
+    }
+
+    private static boolean extendsSet(Loadout gear, Part part) {
+        int count = gear.count(part.set);
+        return count > 0 && count < 5 && gear.at(part.slot).part().set != part.set;
     }
 
     public void select(int i) { selected = Math.floorMod(i, 3); }

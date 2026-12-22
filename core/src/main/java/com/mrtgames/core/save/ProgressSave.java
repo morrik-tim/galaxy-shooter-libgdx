@@ -19,7 +19,7 @@ import java.util.function.LongSupplier;
 
 /** Единый профиль игрока. Рекорд обновляется независимо от снимка на старте волны. */
 public final class ProgressSave {
-    private static final int CHECKPOINT_VERSION = 18;
+    private static final int CHECKPOINT_VERSION = 19;
     private static final String PROFILE_HEADER = "4|";
     private final Path file;
     private int bestScore;
@@ -220,7 +220,7 @@ public final class ProgressSave {
                     || (formatVersion == 14 && values.length == 37)
                     || (formatVersion == 15 && values.length == 38)
                     || (formatVersion == 16 && values.length == 39)
-                    || ((formatVersion == 17 || formatVersion == CHECKPOINT_VERSION) && values.length == 41)) {
+                    || ((formatVersion >= 17 && formatVersion <= CHECKPOINT_VERSION) && values.length == 41)) {
                 boolean legacyMouse = formatVersion == 2 && "MOUSE_TEST".equals(values[7]);
                 GameMode mode = legacyMouse ? GameMode.NORMAL : GameMode.valueOf(values[7]);
                 int lives = Integer.parseInt(values[3]);
@@ -278,9 +278,10 @@ public final class ProgressSave {
         String equipment = checkpoint.ship().loadout().encode();
         var stats = checkpoint.ship().stats();
         int pending = checkpoint.ship().pending();
-        boolean ranked = checkpoint.ship().loadout().ranked();
+        boolean newSets = checkpoint.ship().loadout().usesNewSets();
+        boolean ranked = newSets || checkpoint.ship().loadout().ranked();
         boolean detailed = ranked || pending > 0 || !stats.equals(RunStats.EMPTY);
-        return (ranked ? CHECKPOINT_VERSION : pending > 0 ? 17 : detailed ? 16 : equipment.isEmpty() ? 14 : 15) + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
+        return (newSets ? CHECKPOINT_VERSION : ranked ? 18 : pending > 0 ? 17 : detailed ? 16 : equipment.isEmpty() ? 14 : 15) + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
                 + "|" + checkpoint.lives() + "|" + checkpoint.powerLevel() + "|" + checkpoint.power()
                 + "|" + checkpoint.speed() + "|" + checkpoint.gameMode().name() + "|" + checkpoint.ammo()
                 + "|" + checkpoint.armor() + "|" + (checkpoint.mouseAim() ? "MOUSE" : "KEYBOARD")

@@ -86,7 +86,8 @@ public final class CombatResolver {
             int rank = GamePanel.player.progress().synergy(PIERCE, BOUNCE);
             damage += damage * rank * Math.min(shot.beforeBounce(), 3) / 10;
         }
-        if (shot.firingParts.fireTier() > 0 && !shot.missile) enemy.hitByShot(damage, part, shot.round, shot.firingParts.fireTier());
+        if (!shot.missile && (shot.firingParts.fireTier()>0 || shot.firingParts.plasma()>0 || shot.firingParts.frost()>0))
+            enemy.hitByShot(damage, part, shot.round, shot.firingParts);
         else if (shot.round == Part.STOCK) enemy.hitByShot(damage, part);
         else enemy.hitByShot(damage, part, shot.round);
         GamePanel.a_hit.sound();
@@ -101,7 +102,7 @@ public final class CombatResolver {
                 }
             }
         }
-        if (!shot.missile || shot.round == Part.EXPLOSIVE) resolveCombos(shot, enemy, damage);
+        if (!shot.missile || shot.round == Part.EXPLOSIVE || shot.firingParts.blastPercent()>0) resolveCombos(shot, enemy, damage);
         int dealt = before - enemy.remainingHealth();
         stats.add(shot.missile ? Key.MISSILE : Key.GUN, dealt);
         if (part == BossEncounter.Part.ENGINE) stats.add(Key.ENGINE, dealt);
@@ -113,7 +114,7 @@ public final class CombatResolver {
      * При пересечении рецептов берём сильнейший бонус, без сложения одинаковых наград. */
     private static void resolveCombos(Bullet shot, Enemy enemy, int damage) {
         var ship = GamePanel.player.progress();
-        int wave = shot.round == Part.EXPLOSIVE && shot.contacts() == 1 ? 50 : 0;
+        int wave = shot.contacts()==1 ? (shot.round==Part.EXPLOSIVE ? 50 : 0) + shot.firingParts.blastPercent() : 0;
         int repair = 0;
         if (enemy.isDead()) {
             int kills = shot.recordKill();

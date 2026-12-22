@@ -137,6 +137,12 @@ public final class ProgressSaveCheck {
             new ProgressSave(file).save(ranked);
             check(Files.readAllLines(file).get(1).startsWith("18|") && ranked.equals(new ProgressSave(file).checkpoint()),
                     "Ранги после выдачи награды");
+            upgraded.equip(Loadout.STOCK.with(Slot.HULL,Part.PLASMA_HULL).with(Slot.LEFT_SIDE,Part.PLASMA_LEFT_SIDE));
+            var modern = new Checkpoint(21,80,lives,3,1,5,GameMode.HARDCORE,1250,2,true,
+                    loaded.runSeed(),upgraded.snapshot(),loaded.fleet(),3);
+            new ProgressSave(file).save(modern);
+            check(Files.readAllLines(file).get(1).startsWith("19|") && modern.equals(new ProgressSave(file).checkpoint()),
+                    "Новые комплекты без улучшений");
             upgraded.reset(GameMode.NORMAL);
             check(upgraded.loadout().equals(Loadout.STOCK), "Новый забег без старых модулей");
             new ProgressSave(file).save(stocked);
@@ -253,7 +259,7 @@ public final class ProgressSaveCheck {
 
     private static void checkProfileProtection(Path file, Checkpoint wave) throws IOException {
         String original = Files.readString(file);
-        for (String future : new String[]{"5|12345", "4|12345\n19|future"}) {
+        for (String future : new String[]{"5|12345", "4|12345\n20|future"}) {
             Files.writeString(file, future);
             var profile = new ProgressSave(file);
             check(!profile.ready(), "Новая версия должна блокировать запуск");

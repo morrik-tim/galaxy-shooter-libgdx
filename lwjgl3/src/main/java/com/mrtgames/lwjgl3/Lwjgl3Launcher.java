@@ -29,7 +29,7 @@ public final class Lwjgl3Launcher {
             }
             if (GitHubUpdateChecker.checkAndUpdate()) runGame();
         } catch (RuntimeException | LinkageError failure) {
-            failure.printStackTrace();
+            failure.ввввввprintStackTrace();
             try {
                 showLaunchError("Игра остановлена. Диагностика сохранена в\n" + Diagnostics.crash(failure));
             } catch (IOException | RuntimeException | LinkageError unavailable) {

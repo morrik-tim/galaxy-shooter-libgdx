@@ -54,14 +54,14 @@ public final class Evolution {
         if (mark() < 5 || gear == Loadout.STOCK) return 1;
         double bonus = 0;
         for (var perk : Perk.ALL) {
-            var set = switch (perk) {
-                case PIERCE -> Loadout.SetName.DEADEYE;
-                case BOUNCE -> Loadout.SetName.ARSENAL;
-                case SHOCK -> Loadout.SetName.INFERNO;
-                case SALVAGE -> Loadout.SetName.BASTION;
+            int tiers = switch (perk) {
+                case PIERCE -> gear.tier(Loadout.SetName.DEADEYE) + gear.plasma();
+                case BOUNCE -> gear.tier(Loadout.SetName.ARSENAL) + gear.ricochets() + gear.tier(Loadout.SetName.VELOCITY);
+                case SHOCK -> gear.fireTier() + gear.tier(Loadout.SetName.DEMOLITION) + gear.frost();
+                case SALVAGE -> gear.tier(Loadout.SetName.BASTION) + gear.repairPulse();
             };
             int n = mastery(perk);
-            if (n > 0) bonus += .02 * gear.tier(set) * (2 - 1.0/n);
+            if (n > 0) bonus += .02 * tiers * (2 - 1.0/n);
         }
         return 1 + bonus;
     }

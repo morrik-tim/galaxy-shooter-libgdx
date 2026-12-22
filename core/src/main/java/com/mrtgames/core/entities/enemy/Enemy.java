@@ -5,6 +5,7 @@ import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.entities.player.progression.RunStats;
 import com.mrtgames.core.entities.player.progression.Loadout.Part;
+import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.effects.HullDamage;
 import com.mrtgames.core.effects.Explosion;
@@ -106,10 +107,11 @@ public class Enemy {
     }
 
     public void hitByShot(int damage, BossEncounter.Part part, Part round) {
-        hitByShot(damage, part, round, 0);
+        hitByShot(damage, part, round, Loadout.STOCK);
     }
 
-    public void hitByShot(int damage, BossEncounter.Part part, Part round, int fireTier) {
+    public void hitByShot(int damage, BossEncounter.Part part, Part round, Loadout gear) {
+        int fireTier = gear.fireTier();
         if (dead || part == BossEncounter.Part.MISS) return;
         boolean protectedHit = shielded();
         if (round == Part.AP && !protectedHit && armor > 0) armor--;
@@ -120,9 +122,12 @@ public class Enemy {
         hit(damage * multiplier, part);
         if (dead) return;
         int resistance = boss != null || has(Mod.RESIST) ? 2 : 1;
-        if (round == Part.ENERGY && protectedHit && !overloaded()) overloadTicks = 3 * SECOND / resistance;
+        // Комплект добавляет полсекунды за ступень. Повторный выстрел не продлевает перегрузку.
+        int pulse = (round == Part.ENERGY ? 6 : 0) + gear.plasma();
+        if (pulse > 0 && protectedHit && !overloaded()) overloadTicks = pulse * SECOND / (2 * resistance);
         if (health >= before) return;
-        if (round == Part.CRYO) chillTicks = 3 * SECOND / resistance;
+        int cold = (round == Part.CRYO ? 6 : 0) + gear.frost();
+        if (cold > 0) chillTicks = Math.max(chillTicks, cold * SECOND / (2 * resistance));
         if (round == Part.INCENDIARY || fireTier > 0) {
             int percent = (round == Part.INCENDIARY ? 25 : 0) + 5 * fireTier;
             ignite(Math.max(1, damage * percent / 100));

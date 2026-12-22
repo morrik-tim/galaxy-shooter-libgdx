@@ -91,6 +91,8 @@ public class Bullet {
      * Направление задаём один раз, движения врага пуля не отслеживает. */
     public boolean bounceFrom(Enemy source) {
         if (consumed || bounces == 0 || contactsAtBounce == contacts) return false;
+        // Сначала тратим перк без ограничения дальности, затем локальные отскоки комплекта.
+        boolean local = bounces <= firingParts.ricochets();
         bounces--;
         reflected = true;
         contactsAtBounce = contacts;
@@ -103,6 +105,7 @@ public class Bullet {
             if (tx < 0 || tx > GamePanel.fieldWidth() || ty < 0 || ty > GamePanel.HEIGHT) continue;
             double sx = tx - x, sy = ty - y;
             double distance = sx*sx + sy*sy;
+            if (local && distance > Loadout.BANK_RANGE * Loadout.BANK_RANGE) continue;
             if (distance > 0 && distance < nearest) {
                 nearest = distance;
                 vx = sx;

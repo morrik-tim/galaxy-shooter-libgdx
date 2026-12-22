@@ -133,6 +133,7 @@ public final class Loadout {
     private int precisionBonus() { return 3 * tier(SetName.DEADEYE); }
     public int missileFactor() { return 4 + tier(SetName.ARSENAL); }
     public int fireTier() { return tier(SetName.INFERNO); }
+    public static final int BANK_RANGE = 40;
     public int ricochets() { return tier(SetName.RICOCHET); }
     public int blastPercent() { return 10 * tier(SetName.DEMOLITION); }
     public int repairPulse() { return tier(SetName.REAPER); }
@@ -147,7 +148,7 @@ public final class Loadout {
         if (missileFactor() > 4) summary.add("MSL x" + missileFactor());
         if (tier(SetName.BASTION) > 0) summary.add("FIX +" + 4*tier(SetName.BASTION));
         if (tier(SetName.DEADEYE) > 0) summary.add("DMG +" + precisionBonus() + "%");
-        if (ricochets()>0) summary.add("BNC +" + ricochets());
+        if (ricochets()>0) summary.add("BNC +" + ricochets() + " / " + BANK_RANGE + " U");
         if (blastPercent()>0) summary.add("AOE " + blastPercent() + "%");
         if (repairPulse()>0) summary.add("+" + repairPulse() + "HP/4K");
         if (boost()>0) summary.add("THR +" + boost() + "%");

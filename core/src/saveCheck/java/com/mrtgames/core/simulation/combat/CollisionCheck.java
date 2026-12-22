@@ -5,6 +5,7 @@ import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.entities.enemy.BossEncounter;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.entities.player.Player;
+import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.spawning.ShipSpec;
@@ -104,6 +105,7 @@ public final class CollisionCheck {
     }
 
     private static void ricochet() {
+        bankRange();
         var ship = new ShipProgress();
         ship.upgrade(Perk.BOUNCE);
         var first = at(110,100);
@@ -142,6 +144,37 @@ public final class CollisionCheck {
         check(shot.registerHit(next) && shot.bounceFrom(next) && shot.velocityX()==7,"Исключение первой цели");
         check(!shot.registerHit(first) && !shot.registerHit(next) && !shot.canBounce(),"История попаданий");
         check(shot.registerHit(last) && shot.isConsumed() && shot.contacts()==3,"Два отскока и три попадания");
+        enemies.clear();
+    }
+
+    private static void bankRange() {
+        var ship = new ShipProgress();
+        var gear = Loadout.STOCK.with(Loadout.Slot.HULL, Loadout.Part.RICOCHET_HULL)
+                .with(Loadout.Slot.COCKPIT, Loadout.Part.RICOCHET_COCKPIT);
+        ship.equip(gear);
+        var source = at(110, 100);
+        enemies.clear();
+        enemies.add(source);
+        enemies.add(at(100, 140));
+        var edge = new Bullet(0, 100, 100, ship);
+        check(edge.registerHit(source) && edge.bounceFrom(source) && edge.velocityY() == 7,
+                "Цель на границе радиуса комплекта");
+        enemies.set(1, at(100, 141));
+        var outside = new Bullet(0, 100, 100, ship);
+        check(outside.registerHit(source) && outside.bounceFrom(source) && outside.velocityX() == -7,
+                "Дальняя цель не отменяет физическое отражение");
+        ship.upgrade(Perk.BOUNCE);
+        var mixed = new Bullet(0, 100, 100, ship);
+        ship.damageModule(Loadout.Slot.HULL);
+        check(mixed.registerHit(source) && mixed.bounceFrom(source) && Math.abs(mixed.velocityY() - 7) < 1e-10,
+                "Сначала работает обычный перк");
+        enemies.add(at(170, 100));
+        check(mixed.registerHit(enemies.get(1)) && mixed.bounceFrom(enemies.get(1)) && Math.abs(mixed.velocityY() + 7) < 1e-10,
+                "Второй отскок ограничен радиусом комплекта на момент выстрела");
+        var broken = new Bullet(0, 100, 100, ship);
+        check(broken.registerHit(source) && broken.bounceFrom(source) && !broken.canBounce(),
+                "Отключение комплекта после повреждения");
+        check(!new Bullet(0, 100, 100, ship, true).canBounce(), "Ракеты не отскакивают");
         enemies.clear();
     }
 

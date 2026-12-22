@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities.player;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.player.progression.RunStats.Key;
 import com.mrtgames.core.entities.player.progression.Loadout;
@@ -122,6 +123,7 @@ public class Player {
     public void launchMissile() {
         if (missiles <= 0) return;
         missiles--;
+        Sfx.MISSILE.play();
         progress.stats().add(Key.FIRED, 1);
         flight.fired(1);
         // Обе установки используют общий боезапас. На одно нажатие уходит одна ракета.
@@ -245,11 +247,13 @@ public class Player {
     /** Броня поглощает и удар, и неисправность. Повторный удар не продлевает таймер. */
     public void takeDamage(ShipFault incoming) {
         if (this.armor > 0) {
+            Sfx.ARMOR.play();
             progress.stats().add(Key.BLOCKED, 1);
             --this.armor;
             this.startDamageRecovery();
             return;
         }
+        Sfx.DAMAGE.play();
         this.loseLife();
         if (isDead()) clearFault();
         else if (incoming != null && fault == null) {
@@ -338,6 +342,12 @@ public class Player {
 
     public void setShifting(boolean b) {
         flight.shifting = b && fault != ShipFault.EMP;
+    }
+
+    public float engineDemand() {
+        if (flight.up==flight.down && flight.left==flight.right) return 0;
+        float power=flight.up!=flight.down ? (flight.up ? .75f : .45f) : .35f;
+        return flight.shifting ? 1f : power;
     }
 
     public boolean getShifting() {
@@ -456,7 +466,7 @@ public class Player {
             if (projectileCount > 0) {
                 progress.stats().add(Key.FIRED, projectileCount);
                 flight.fired(projectileCount);
-                GamePanel.a_fire.playPolyphonic();
+                Sfx.FIRE.play();
             }
         }
         if (faultTicks > 0 && --faultTicks == 0) clearFault();

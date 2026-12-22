@@ -1,5 +1,6 @@
 package com.mrtgames.core.main;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.audio.Audio;
@@ -99,11 +100,6 @@ public class GamePanel
     static EvolutionMenu evolutionMenu;
     public static com.mrtgames.core.screens.menu.PartsMenu partsMenu;
     public static final ShipReport shipReport = new ShipReport();
-    public static Audio a_fire;
-    public static Audio a_dead;
-    public static Audio a_hit;
-    public static Audio a_pickup;
-    public static Audio a_powerup;
     public static Audio a_msc;
 
     private final GameFrame frame = new GameFrame();
@@ -149,18 +145,8 @@ public class GamePanel
     }
 
     private void initializeAudio() {
-        a_fire = new Audio("/com/mrtGames/res/snd/fire.wav", 0.4);
-        a_dead = new Audio("/com/mrtGames/res/snd/dead.wav", 0.55);
-        a_hit = new Audio("/com/mrtGames/res/snd/hit.wav", 0.55);
-        a_pickup = new Audio("/com/mrtGames/res/snd/pickup.wav", 0.55);
-        a_powerup = new Audio("/com/mrtGames/res/snd/powerup.wav", 0.55);
+        Sfx.load();
         a_msc = new Audio("/com/mrtGames/res/snd/msc.wav", 0.55);
-        a_fire.prepare();
-        a_fire.prepareOverlapVoice();
-        a_dead.prepare();
-        a_hit.prepare();
-        a_pickup.prepare();
-        a_powerup.prepare();
         a_msc.prepare();
     }
 
@@ -192,6 +178,7 @@ public class GamePanel
         }
 
         updateScreen();
+        Sfx.frame(clampedDelta);
         session.profile.processPending(states == STATES.PLAY);
         this.titleTimer += (long) (clampedDelta * 1_000_000_000L);
         ++this.fps;
@@ -343,11 +330,7 @@ public class GamePanel
     public void dispose() {
         flushProfile();
         frame.dispose();
-        if (a_fire != null) a_fire.dispose();
-        if (a_dead != null) a_dead.dispose();
-        if (a_hit != null) a_hit.dispose();
-        if (a_pickup != null) a_pickup.dispose();
-        if (a_powerup != null) a_powerup.dispose();
+        Sfx.dispose();
         if (a_msc != null) a_msc.dispose();
         if (session != null && session.simulation == this.simulation) session = null;
     }

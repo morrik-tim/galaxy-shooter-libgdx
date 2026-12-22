@@ -1,5 +1,6 @@
 package com.mrtgames.core.simulation.combat;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.effects.Explosion;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.PowerUp;
@@ -38,7 +39,7 @@ final class EnemyRewards {
         GamePanel.player.addScore(e.reward());
         GamePanel.player.progress().onKill(e.boss() != null);
         GamePanel.player.progress().earn(e.experience(), runSeed);
-        GamePanel.a_dead.sound();
+        (e.boss()!=null ? Sfx.DETONATE : Sfx.DEAD).play();
         int firstFragment = GamePanel.enemies.size();
         e.explode();
         applyPerks(e, firstFragment);

@@ -1,5 +1,6 @@
 package com.mrtgames.core.simulation.combat;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
@@ -61,7 +62,7 @@ public final class CombatResolver {
                 if (dx2 * dx2 + dy2 * dy2 >= radii * radii) continue;
                 boolean destroyed = powerUp.hitByBullet();
                 b.consume();
-                GamePanel.a_hit.sound();
+                Sfx.HIT.play();
                 if (destroyed) {
                     GamePanel.pickupEffects.add(new PickupEffect(
                             powerUp.getX(), powerUp.getY(), powerUp.getColor()));
@@ -90,7 +91,7 @@ public final class CombatResolver {
             enemy.hitByShot(damage, part, shot.round, shot.firingParts);
         else if (shot.round == Part.STOCK) enemy.hitByShot(damage, part);
         else enemy.hitByShot(damage, part, shot.round);
-        GamePanel.a_hit.sound();
+        Sfx.HIT.play();
         // Полный Inferno поджигает одного соседа. Тики пожара не вызывают новое распространение.
         if (shot.firingParts.fireTier()==4 && !shot.missile && shot.contacts()==1 && before > enemy.remainingHealth()) {
             for (var other : GamePanel.enemies) {
@@ -107,7 +108,10 @@ public final class CombatResolver {
         stats.add(shot.missile ? Key.MISSILE : Key.GUN, dealt);
         if (part == BossEncounter.Part.ENGINE) stats.add(Key.ENGINE, dealt);
         if (part == BossEncounter.Part.REACTOR) stats.add(Key.REACTOR, dealt);
-        return shot.isConsumed() || shot.bounceFrom(enemy);
+        if (shot.isConsumed()) return true;
+        if (!shot.bounceFrom(enemy)) return false;
+        Sfx.BOUNCE.play();
+        return true;
     }
 
     /** На один снаряд разрешена одна вторичная волна и одна дополнительная деталь.
@@ -210,7 +214,6 @@ public final class CombatResolver {
                     GamePanel.enemies.remove(i);
                     GamePanel.texts.add(new Text(ex, ey, 1700, promoted.name() + " ESCAPED", UiTheme.GOLD));
                 }
-                GamePanel.a_hit.sound();
                 break;
             }
         }

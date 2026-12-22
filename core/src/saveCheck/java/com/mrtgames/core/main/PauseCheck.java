@@ -1,6 +1,5 @@
 package com.mrtgames.core.main;
 
-import com.mrtgames.core.audio.Audio;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.save.ProgressSave;
@@ -38,7 +37,6 @@ public final class PauseCheck {
 
     private static void checkCombat(GamePanel panel, float step) {
         restartRun();
-        a_dead = a_hit = a_powerup = a_pickup;
         panel.advanceFrame(step);
         var target = new Enemy(ShipSpec.drone(10), 1);
         enemies.add(target);
@@ -126,8 +124,6 @@ public final class PauseCheck {
     public static void run(ProgressSave temporary) {
         var panel = new GamePanel();
         var sim = panel.initializeRun(temporary);
-        a_pickup = a_fire = new Audio("", 0);
-        a_fire.setLevel(0);
         try {
             restartRun();
             player.takeDamage();

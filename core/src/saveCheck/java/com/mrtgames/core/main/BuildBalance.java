@@ -1,6 +1,5 @@
 package com.mrtgames.core.main;
 
-import com.mrtgames.core.audio.Audio;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Loadout.*;
@@ -28,10 +27,6 @@ public final class BuildBalance {
         if (!GameDataDirectory.resolve("progress.sav").getParent().endsWith("build-balance"))
             throw new IllegalStateException("Нужна изолированная папка");
         var sim=new GamePanel().initializeRun(new ProgressSave());
-        a_hit=a_pickup=a_powerup=a_dead=a_fire=new Audio("",0) {
-            @Override public void sound() {}
-            @Override public void playPolyphonic() {}
-        };
         for (var mode : GameMode.values()) {
             while (getSelectedMode()!=mode) toggleSelectedMode();
             for (var set : SetName.values()) {

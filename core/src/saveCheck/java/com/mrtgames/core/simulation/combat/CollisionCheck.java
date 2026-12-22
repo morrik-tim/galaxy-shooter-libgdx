@@ -1,6 +1,5 @@
 package com.mrtgames.core.simulation.combat;
 
-import com.mrtgames.core.audio.Audio;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.entities.enemy.BossEncounter;
@@ -198,8 +197,6 @@ public final class CollisionCheck {
         bullets=new ArrayList<>();
         powerUps=new ArrayList<>();
         pickupEffects=new ArrayList<>();
-        a_hit = new Audio("",0);
-        a_hit.setLevel(0);
         grid();
         penetration();
         ricochet();

@@ -1,5 +1,6 @@
 package com.mrtgames.core.simulation;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.PowerUp;
@@ -138,7 +139,7 @@ final class PickupSystem {
             }
         }
         showPickupFeedback(p, message);
-        (powerSound ? GamePanel.a_powerup : GamePanel.a_pickup).sound();
+        (powerSound ? Sfx.POWERUP : Sfx.PICKUP).play();
     }
 
     // Применяем эффект и к врагам, появившимся после подбора бонуса.

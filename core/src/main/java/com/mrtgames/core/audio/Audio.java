@@ -16,9 +16,7 @@ public class Audio {
     private final double volume;
     private double level = 1.0;
     private Clip clip;
-    private Clip overlapClip;
     private boolean preparationAttempted;
-    private boolean overlapPreparationAttempted;
 
     public Audio(String track, double volume) {
         this.track = track;
@@ -32,39 +30,13 @@ public class Audio {
         clip = loadClip();
     }
 
-    /** Второй голос позволяет следующему выстрелу прозвучать до окончания предыдущего. */
-    public void prepareOverlapVoice() {
-        if (overlapPreparationAttempted || isUnavailable()) return;
-        overlapPreparationAttempted = true;
-        overlapClip = loadClip();
-    }
-
     public boolean isPlaying() {
-        return isClipRunning(clip) || isClipRunning(overlapClip);
-    }
-
-    /** Останавливает текущий звук и запускает клип с начала. */
-    public void sound() {
-        if (level == 0 || isUnavailable()) return;
-        clip.stop();
-        clip.setFramePosition(0);
-        clip.start();
-    }
-
-    /** Проигрывает звук в свободном голосе, не обрывая хвост предыдущего выстрела. */
-    public void playPolyphonic() {
-        if (level == 0 || isUnavailable()) return;
-        Clip voice = !isClipRunning(clip) ? clip
-                : overlapClip != null && overlapClip.isOpen() && !overlapClip.isRunning() ? overlapClip : null;
-        if (voice == null) return;
-        voice.setFramePosition(0);
-        voice.start();
+        return isClipRunning(clip);
     }
 
     /** Воспроизводит подготовленный клип по кругу, пока его явно не остановят. */
     public void loop() {
         if (level == 0 || isUnavailable()) return;
-        stopOverlapVoice();
         clip.stop();
         clip.setFramePosition(0);
         clip.loop(Clip.LOOP_CONTINUOUSLY);
@@ -76,7 +48,6 @@ public class Audio {
             clip.stop();
             clip.setFramePosition(0);
         }
-        stopOverlapVoice();
     }
 
     /** Останавливает клип и закрывает аудиолинию, освобождая системный ресурс. */
@@ -85,11 +56,6 @@ public class Audio {
             clip.stop();
             clip.close();
             clip = null;
-        }
-        if (overlapClip != null) {
-            overlapClip.stop();
-            overlapClip.close();
-            overlapClip = null;
         }
     }
 
@@ -121,19 +87,10 @@ public class Audio {
         return candidate != null && candidate.isOpen() && candidate.isRunning();
     }
 
-    private void stopOverlapVoice() {
-        if (overlapClip != null && overlapClip.isOpen()) {
-            overlapClip.stop();
-            overlapClip.setFramePosition(0);
-        }
-    }
-
-    /** Сохраняет относительный баланс эффектов и обновляет оба голоса стрельбы. */
     public void setLevel(int percent) {
         level = Math.max(0, Math.min(100, percent)) / 100.0;
         if (level == 0) stop();
         if (clip != null) applyVolume(clip);
-        if (overlapClip != null) applyVolume(overlapClip);
     }
 
     private void applyVolume(Clip voice) {

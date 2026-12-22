@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.settings;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.rendering.VisualQuality;
 import com.badlogic.gdx.Gdx;
@@ -44,11 +45,7 @@ public final class GameSettings {
 
     private static void applyAudio() {
         GamePanel.a_msc.setLevel(music);
-        GamePanel.a_fire.setLevel(effects);
-        GamePanel.a_dead.setLevel(effects);
-        GamePanel.a_hit.setLevel(effects);
-        GamePanel.a_pickup.setLevel(effects);
-        GamePanel.a_powerup.setLevel(effects);
+        Sfx.volume(effects);
     }
 
     private static boolean setDisplay(boolean fullscreen) {
@@ -94,12 +91,14 @@ public final class GameSettings {
 
     public static void update() {
         if (!GamePanel.leftMouse) return;
+        Sfx.CLICK.play();
         int nextMusic = MUSIC.update(music);
         int nextEffects = EFFECTS.update(effects);
         if (music != nextMusic || effects != nextEffects) {
             music = nextMusic;
             effects = nextEffects;
             applyAudio();
+            Sfx.PICKUP.play();
             prefs.putInteger("music", music).putInteger("effects", effects).flush();
         }
         boolean fullscreen = Gdx.graphics.isFullscreen();

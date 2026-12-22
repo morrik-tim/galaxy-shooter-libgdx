@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.menu;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.entities.player.PlayerArt;
 import com.mrtgames.core.entities.player.PlayerDesign;
@@ -24,8 +25,12 @@ public final class EvolutionMenu {
         designs = options.stream().map(h -> PlayerDesign.preview(GamePanel.player,GamePanel.getGameMode(),h,seed)).toList();
     }
 
-    public void select(int index) { selected = index; }
-    public void move(int step) { selected = Math.floorMod(selected + step, 3); }
+    public void select(int index) {
+        int next=Math.floorMod(index,3);
+        if (selected!=next) Sfx.CLICK.play();
+        selected=next;
+    }
+    public void move(int step) { select(selected + step); }
     public Evolution.Hull choice() { return options.get(selected); }
 
     public boolean update() {

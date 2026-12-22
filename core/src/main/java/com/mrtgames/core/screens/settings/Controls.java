@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.settings;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
@@ -58,6 +59,7 @@ public enum Controls {
         boolean click = GamePanel.leftMouse && !skipClick;
         skipClick = false;
         if (!click) return;
+        Sfx.CLICK.play();
         if (UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 200, 524, 180, 36)) {
             waiting = null;
             open = false;

@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.menu;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Loadout.Part;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
@@ -64,7 +65,11 @@ public final class PartsMenu {
         return count > 0 && count < 5 && gear.at(part.slot).part().set != part.set;
     }
 
-    public void select(int i) { selected = Math.floorMod(i, 3); }
+    public void select(int index) {
+        int next=Math.floorMod(index,3);
+        if (selected!=next) Sfx.CLICK.play();
+        selected=next;
+    }
     public void move(int step) { select(selected + step); }
     public Loadout choice() { return designs[selected]; }
 

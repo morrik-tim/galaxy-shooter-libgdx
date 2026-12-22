@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.menu;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.main.GamePanel;
@@ -30,6 +31,7 @@ public class Menu {
                 mainMenuY, BUTTON_WIDTH, BUTTON_HEIGHT);
         exitHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, exitY, BUTTON_WIDTH, BUTTON_HEIGHT);
 
+        Sfx.hover(resumeHovered ? 1 : restartHovered ? 2 : mainMenuHovered ? 3 : exitHovered ? 4 : 0);
         if (resumeHovered && GamePanel.leftMouse) {
             GamePanel.states = GamePanel.STATES.PLAY;
         } else if (restartHovered && GamePanel.leftMouse) {

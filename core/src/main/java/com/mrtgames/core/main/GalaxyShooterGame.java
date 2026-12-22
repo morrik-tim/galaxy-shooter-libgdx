@@ -1,5 +1,6 @@
 package com.mrtgames.core.main;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
@@ -256,6 +257,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     /** Сохраняет накопленный рекорд перед приостановкой приложения. */
     @Override
     public void pause() {
+        Sfx.stopEngine();
         GameSettings.sampleFrame(0,false);
         legacyEngine.flushProfile();
     }

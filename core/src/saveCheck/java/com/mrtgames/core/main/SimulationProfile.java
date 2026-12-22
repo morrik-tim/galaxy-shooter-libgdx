@@ -1,6 +1,5 @@
 package com.mrtgames.core.main;
 
-import com.mrtgames.core.audio.Audio;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.enemy.BossEncounter;
 import com.mrtgames.core.entities.enemy.Enemy;
@@ -72,8 +71,6 @@ public final class SimulationProfile {
         var simulation = new GamePanel().initializeRun(new com.mrtgames.core.save.ProgressSave());
         player = new Player() { @Override public boolean isVulnerable() { return false; } };
         player.progress().upgrade(Perk.PIERCE);
-        a_hit = new Audio("",0);
-        a_hit.setLevel(0);
         for (int[] load : new int[][]{{12,50,4000},{50,300,800},{150,1000,250},{500,3000,70},{1000,10000,25}}) {
             scene(load[0],true);
             measure("shots-"+load[0]+"x"+load[1], load[2],i -> shots(load[1],i), () -> {

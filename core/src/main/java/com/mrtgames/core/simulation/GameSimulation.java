@@ -1,5 +1,6 @@
 package com.mrtgames.core.simulation;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.effects.Explosion;
 import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
@@ -85,6 +86,7 @@ public final class GameSimulation {
         GamePanel.player.clearFault();
         GamePanel.player.progress().beginWave(number);
         waveNumber = number;
+        if (number>1) (number%10==0 || number%25==0 ? Sfx.BOSS : Sfx.WAVE).play();
         event = WaveEvent.at(number,runSeed);
         eventClock = 0;
         waveStart = false;
@@ -161,7 +163,7 @@ public final class GameSimulation {
         // После разрушения корпуса ремонт уже не может вернуть корабль в бой.
         if (GamePanel.player.isDead()) {
             GamePanel.clearSavedProgress();
-            GamePanel.a_dead.sound();
+
             // Удержание огня в момент гибели не должно нажать кнопку на экране поражения.
             GamePanel.leftMouse = false;
             GamePanel.states = GamePanel.STATES.GAMEOVER;

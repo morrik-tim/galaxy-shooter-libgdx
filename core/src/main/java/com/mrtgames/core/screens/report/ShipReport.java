@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.report;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
@@ -88,6 +89,7 @@ public final class ShipReport {
 
     public void update() {
         if (!GamePanel.leftMouse) return;
+        Sfx.CLICK.play();
         switch (section) {
             case STATS -> {
                 if (RETURN.clicked()) close();

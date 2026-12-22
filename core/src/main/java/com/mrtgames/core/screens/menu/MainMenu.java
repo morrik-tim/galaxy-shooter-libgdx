@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.menu;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.main.GameMode;
@@ -56,9 +57,13 @@ public class MainMenu {
                         hasCheckpoint ? SAVED_EXIT_BUTTON_Y : exitY, BUTTON_WIDTH,
                         hasCheckpoint ? SAVED_BUTTON_HEIGHT : BUTTON_HEIGHT);
 
+        Sfx.hover(modeHovered ? 1 : controlsHovered ? 2 : startHovered || continueHovered ? 3
+                : newGameHovered ? 4 : exitHovered ? 5 : 0);
         if (modeHovered && mouseClicked) {
+            Sfx.CLICK.play();
             GamePanel.toggleSelectedMode();
         } else if (controlsHovered && mouseClicked) {
+            Sfx.CLICK.play();
             GameSettings.open = true;
             GamePanel.leftMouse = false;
         } else if (hasCheckpoint && continueHovered && mouseClicked) {

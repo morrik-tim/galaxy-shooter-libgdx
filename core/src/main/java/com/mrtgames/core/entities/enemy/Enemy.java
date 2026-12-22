@@ -355,31 +355,28 @@ public class Enemy {
     private double aimX, aimY;
     private boolean aiming;
 
-    /** Дорогой поиск союзника ограничен одним решением в секунду и ближайшим отрядом. */
+    boolean inFormation() { return ready && !dead; }
+    boolean armored() { return armor > 0; }
+    double integrity() { return health / (100.0 * maxHealth); }
+
+    /** Перестраиваемся раз в секунду, не храним ссылки на погибших участников отряда. */
     private void formation(int px, int py) {
         Role role = spec.role();
         if (role == Role.INTERCEPTOR) {
-            double flank = (spec.seed() & 1) == 0 ? 1 : -1;
-            steer(Math.atan2(py-y, px-x) + (maneuverTick == 120 ? 0 : flank*.75));
+            double turn = maneuverTick == 120 ? 0 : SquadTactics.flank(this, GamePanel.enemies) * .75;
+            steer(Math.atan2(py-y, px-x) + turn);
             return;
         }
         if (role != Role.GUARDIAN && role != Role.SUPPORT && role != Role.ENGINEER) return;
-        if (health * 3 < maxHealth * 100) {
-            steer(Math.atan2(y-py,x-px));
+        boolean retreat = integrity() < 1.0 / 3;
+        Enemy ally = SquadTactics.partner(this, GamePanel.enemies);
+        if (ally == null) {
+            if (retreat) steer(Math.atan2(y-py, x-px));
             return;
         }
-        Enemy ally = null;
-        double nearest = 240 * 240;
-        for (var other : GamePanel.enemies) {
-            if (other == this || other.dead || !other.ready || other.spec.role()==role) continue;
-            double vx = x-other.x, vy = y-other.y, d = vx*vx+vy*vy;
-            if (d < nearest) { nearest=d; ally=other; }
-        }
-        if (ally == null) return;
-        if (role == Role.ENGINEER && nearest < 105*105 && ticks%180 == 0 && ally.armor==0) ally.armor=1;
-        double facing = Math.atan2(py-ally.y,px-ally.x);
-        double offset = role == Role.GUARDIAN ? 45 : -55;
-        steer(Math.atan2(ally.y+offset*Math.sin(facing)-y,ally.x+offset*Math.cos(facing)-x));
+        if (!retreat && role == Role.ENGINEER && ticks % 180 == 0 && !ally.armored()
+                && SquadTactics.distanceSquared(this, ally) <= 105 * 105) ally.armor = 1;
+        steer(SquadTactics.heading(this, ally, px, py));
     }
 
     private void tactics(int px, int py) {

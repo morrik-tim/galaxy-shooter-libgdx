@@ -81,6 +81,7 @@ public final class Loadout {
     public int count(SetName set) { return counts[set.ordinal()]; }
     /** От двух до пяти разных мест дают четыре ступени эффекта. */
     public int tier(SetName set) { return Math.max(0, Math.min(5, count(set)) - 1); }
+    private int precisionBonus() { return 3 * tier(SetName.DEADEYE); }
     public int missileFactor() { return 4 + tier(SetName.ARSENAL); }
     public int fireTier() { return tier(SetName.INFERNO); }
     public String bonuses() {
@@ -88,7 +89,7 @@ public final class Loadout {
         if (fireTier() > 0) summary.add("BURN +" + fireTier()*5 + "%");
         if (missileFactor() > 4) summary.add("MSL x" + missileFactor());
         if (tier(SetName.BASTION) > 0) summary.add("FIX +" + 4*tier(SetName.BASTION));
-        if (tier(SetName.DEADEYE) > 0) summary.add("DMG +" + 5*tier(SetName.DEADEYE) + "%");
+        if (tier(SetName.DEADEYE) > 0) summary.add("DMG +" + precisionBonus() + "%");
         return summary.length() == 0 ? "SET BONUS AT 2 PARTS" : summary.toString();
     }
     private final int mass;
@@ -113,7 +114,7 @@ public final class Loadout {
             active = working.isEmpty() ? STOCK : new Loadout(working);
         } else active = this;
         mass = kg;
-        damage = 1 + (power + 5 * tier(SetName.DEADEYE)) / 100.0;
+        damage = 1 + (power + precisionBonus()) / 100.0;
         thrust = 1 + drive / 100.0;
     }
 

@@ -9,7 +9,7 @@ public enum WaveEvent {
 
     public static WaveEvent at(int wave, long seed) {
         if (wave <= 0 || wave % 6 != 0) return NONE;
-        return switch (Math.floorMod(wave / 6 + Long.hashCode(seed), 3)) {
+        return switch (Math.floorMod(wave / 6L + Long.hashCode(seed), 3)) {
             case 0 -> DEBRIS;
             case 1 -> ELITE;
             default -> SOLAR;

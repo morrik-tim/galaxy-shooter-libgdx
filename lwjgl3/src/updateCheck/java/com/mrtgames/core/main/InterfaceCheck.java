@@ -184,6 +184,17 @@ public final class InterfaceCheck {
             mouseY = 485;
             shipReport.update();
             capture("stats");
+            var testGear = com.mrtgames.core.entities.player.progression.Loadout.STOCK
+                    .with(com.mrtgames.core.entities.player.progression.Loadout.Slot.LEFT_WING,
+                            com.mrtgames.core.entities.player.progression.Loadout.Part.INFERNO_LEFT_WING);
+            player.progress().equip(testGear.damage(com.mrtgames.core.entities.player.progression.Loadout.Slot.LEFT_WING));
+            mouseX = 200;
+            mouseY = 504;
+            shipReport.update();
+            capture("loadout");
+            player.progress().equip(original);
+            shipReport.close();
+            mouseY = 485;
             shipReport.close();
             mouseX = 244;
             shipReport.update();

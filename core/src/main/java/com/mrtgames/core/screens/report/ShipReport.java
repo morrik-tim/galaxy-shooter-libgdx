@@ -7,6 +7,7 @@ import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.MenuButton;
 import com.mrtgames.core.ui.UiTheme;
 
+import java.awt.Color;
 import java.util.Locale;
 import static com.mrtgames.core.entities.player.progression.RunStats.Key.*;
 import com.mrtgames.core.entities.player.PlayerArt;
@@ -20,7 +21,7 @@ public final class ShipReport {
     private static final int PAGE_SIZE = 3;
     private GamePanel.STATES source;
     private int page;
-    private enum Page { STATS, MODULES, REPORT, DOSSIER, GUIDE }
+    private enum Page { BUILD, STATS, MODULES, REPORT, DOSSIER, GUIDE }
     private Page section = Page.REPORT;
     private final EnemyGuide guide = new EnemyGuide();
     private int officer;
@@ -45,12 +46,14 @@ public final class ShipReport {
     }
 
     public void close() {
-        if (section != Page.REPORT) section = Page.REPORT;
+        if (section == Page.BUILD) section = Page.STATS;
+        else if (section != Page.REPORT) section = Page.REPORT;
         else GamePanel.states = source;
     }
 
     static final MenuButton PREV = new MenuButton(118, 485, 96, 32);
     static final MenuButton NEXT = new MenuButton(282, 485, 96, 32);
+    private static final MenuButton BUILD = new MenuButton(CENTER, 504, 240, 26);
     private static final MenuButton MODULES = new MenuButton(244, 485, 80, 32);
     private static final MenuButton STATS = new MenuButton(156, 485, 80, 32);
     private static final MenuButton OLDER = new MenuButton(74, 485, 64, 32);
@@ -86,7 +89,11 @@ public final class ShipReport {
     public void update() {
         if (!GamePanel.leftMouse) return;
         switch (section) {
-            case STATS -> { if (RETURN.clicked()) close(); }
+            case STATS -> {
+                if (RETURN.clicked()) close();
+                else if (BUILD.clicked()) section = Page.BUILD;
+            }
+            case BUILD -> { if (RETURN.clicked()) section = Page.STATS; }
             case MODULES -> {
                 if (RETURN.clicked()) close();
                 else if (NOSE.clicked()) nextNose();
@@ -120,6 +127,7 @@ public final class ShipReport {
     }
 
     public void draw(UiCanvas g) {
+        if (section == Page.BUILD) { drawBuild(g); return; }
         if (section == Page.STATS) { drawStats(g); return; }
         if (section == Page.MODULES) { drawModules(g); return; }
         if (section == Page.DOSSIER) { drawDossier(g); return; }
@@ -200,6 +208,47 @@ public final class ShipReport {
         RETURN.draw(g, "BACK");
     }
 
+    /** Показываем фактическую сборку и повреждения, не меняя выбранные детали. */
+    private void drawBuild(UiCanvas g) {
+        var player = GamePanel.player;
+        var ship = player.progress();
+        var gear = ship.loadout();
+        UiTheme.drawPanel(g, CENTER, 300, 372, 560);
+        UiTheme.drawTitle(g, "LOADOUT", CENTER, 65, UiTheme.CYAN);
+        var design = PlayerDesign.preview(player, gear);
+        g.preview(new Preview(design,100), CENTER, 128, 100, brush -> {
+            brush.translate(50,50);
+            brush.scale(3.1,3.1);
+            PlayerArt.drawPreview(brush,design);
+        });
+        int y = 194;
+        for (Slot slot : Slot.values()) {
+            var module = gear.at(slot);
+            Color tint = module.broken() ? UiTheme.DANGER : UiTheme.TEXT;
+            UiTheme.drawCenteredText(g, slot.name().replace('_',' '), 91, y, UiTheme.LABEL_FONT, UiTheme.MUTED);
+            UiTheme.drawCenteredText(g, module.part().label + (module.broken() ? " / OFF" : ""),
+                    260, y, UiTheme.LABEL_FONT, tint);
+            y += 22;
+        }
+        UiTheme.drawCenteredText(g, gear.bonuses(), CENTER, 380, UiTheme.LABEL_FONT, UiTheme.GOLD);
+        int x=114;
+        y=405;
+        for (var set : SetName.values()) {
+            if (set==SetName.NONE) continue;
+            int n=gear.count(set);
+            String next = n>=5 ? "MAX" : "NEXT " + Math.max(2,n+1);
+            UiTheme.drawCenteredText(g, set + " " + n + " / " + next, x, y, UiTheme.LABEL_FONT,
+                    n>=2 ? UiTheme.CYAN : UiTheme.MUTED);
+            if (x==286) y+=20;
+            x=400-x;
+        }
+        UiTheme.drawCenteredText(g, String.format(Locale.ROOT,"DMG %d%%   x%d    %.2f VOLLEYS/S",
+                player.damagePercent(),player.volleySize(),player.volleysPerSecond()),CENTER,464,UiTheme.BODY_FONT,UiTheme.TEXT);
+        UiTheme.drawCenteredText(g, String.format(Locale.ROOT,"LOAD %.1f KG   /   THRUST %.1f%%",
+                player.payloadKg(),player.thrustFactor()*100),CENTER,492,UiTheme.LABEL_FONT,UiTheme.TEXT);
+        RETURN.draw(g,"BACK TO STATS");
+    }
+
     private void drawStats(UiCanvas g) {
         var ship = GamePanel.player.progress();
         var stats = ship.stats();
@@ -215,21 +264,22 @@ public final class ShipReport {
         line(g, "HULL LOST  " + stats.get(TAKEN) + "     REPAIRED  " + stats.get(REPAIRED), 383);
         line(g, "BLOCKED  " + stats.get(BLOCKED) + "     REFITS  " + stats.get(SWAPS), 411);
         line(g, "KILLS  " + ship.kills() + "     BOSSES  " + ship.bosses(), 439);
-        if (!stats.cause().equals("-")) line(g, "DESTROYED BY  " + stats.cause(), 478);
+        if (!stats.cause().equals("-")) line(g, "DESTROYED BY  " + stats.cause(), 470);
+        BUILD.draw(g, "LOADOUT");
         RETURN.draw(g, "BACK");
     }
 
     private static final java.util.List<com.mrtgames.core.entities.player.progression.RunStats.Key> DAMAGE_ROWS =
             java.util.List.of(GUN, MISSILE, RAM, FIRE, BLAST, ENGINE, REACTOR);
 
-    private record Preview(PlayerDesign design) {}
+    private record Preview(PlayerDesign design, int size) {}
 
     private void drawModules(UiCanvas g) {
         var player = GamePanel.player;
         var design = PlayerDesign.preview(player, candidate);
         UiTheme.drawPanel(g, CENTER, 300, 360, 554);
         UiTheme.drawTitle(g, "SHIP PARTS", CENTER, 76, UiTheme.CYAN);
-        g.preview(new Preview(design), CENTER, 146, 112, brush -> {
+        g.preview(new Preview(design,112), CENTER, 146, 112, brush -> {
             brush.translate(56, 56);
             brush.scale(3.5, 3.5);
             PlayerArt.drawPreview(brush, design);

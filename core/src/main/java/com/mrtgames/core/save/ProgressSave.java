@@ -19,7 +19,7 @@ import java.util.function.LongSupplier;
 
 /** Единый профиль игрока. Рекорд обновляется независимо от снимка на старте волны. */
 public final class ProgressSave {
-    private static final int CHECKPOINT_VERSION = 20;
+    private static final int CHECKPOINT_VERSION = 21;
     private static final String PROFILE_HEADER = "4|";
     private final Path file;
     private int bestScore;
@@ -221,7 +221,8 @@ public final class ProgressSave {
                     || (formatVersion == 15 && values.length == 38)
                     || (formatVersion == 16 && values.length == 39)
                     || ((formatVersion >= 17 && formatVersion <= 19) && values.length == 41
-                    || (formatVersion == 20 && values.length == 42))) {
+                    || (formatVersion == 20 && values.length == 42)
+                    || (formatVersion == 21 && (values.length == 41 || values.length == 42)))) {
                 boolean legacyMouse = formatVersion == 2 && "MOUSE_TEST".equals(values[7]);
                 GameMode mode = legacyMouse ? GameMode.NORMAL : GameMode.valueOf(values[7]);
                 int lives = Integer.parseInt(values[3]);
@@ -241,7 +242,7 @@ public final class ProgressSave {
                             formatVersion >= 12 ? Integer.parseInt(values[33]) : 0,
                             formatVersion >= 12 ? Integer.parseInt(values[34]) : 0,
                             formatVersion >= 15 && !values[37].equals("-") ? Loadout.decode(values[37]) : Loadout.STOCK,
-                            formatVersion >= 16 ? RunStats.Snapshot.decode(values[38], formatVersion >= 20 ? values[41] : null) : RunStats.EMPTY,
+                            formatVersion >= 16 ? RunStats.Snapshot.decode(values[38], values.length == 42 ? values[41] : null) : RunStats.EMPTY,
                             formatVersion >= 17 ? Integer.parseInt(values[39]) : 0,
                             formatVersion >= 17 ? Integer.parseInt(values[40]) : 0);
                 }
@@ -279,11 +280,12 @@ public final class ProgressSave {
         String equipment = checkpoint.ship().loadout().encode();
         var stats = checkpoint.ship().stats();
         int pending = checkpoint.ship().pending();
+        boolean specialized = checkpoint.fleet().specialized();
         boolean journal = !stats.history().isEmpty();
         boolean newSets = checkpoint.ship().loadout().usesNewSets();
         boolean ranked = newSets || checkpoint.ship().loadout().ranked();
-        boolean detailed = ranked || pending > 0 || !stats.equals(RunStats.EMPTY);
-        return (journal ? CHECKPOINT_VERSION : newSets ? 19 : ranked ? 18 : pending > 0 ? 17 : detailed ? 16 : equipment.isEmpty() ? 14 : 15) + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
+        boolean detailed = specialized || ranked || pending > 0 || !stats.equals(RunStats.EMPTY);
+        return (specialized ? CHECKPOINT_VERSION : journal ? 20 : newSets ? 19 : ranked ? 18 : pending > 0 ? 17 : detailed ? 16 : equipment.isEmpty() ? 14 : 15) + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
                 + "|" + checkpoint.lives() + "|" + checkpoint.powerLevel() + "|" + checkpoint.power()
                 + "|" + checkpoint.speed() + "|" + checkpoint.gameMode().name() + "|" + checkpoint.ammo()
                 + "|" + checkpoint.armor() + "|" + (checkpoint.mouseAim() ? "MOUSE" : "KEYBOARD")
@@ -299,7 +301,7 @@ public final class ProgressSave {
                 + "|" + checkpoint.ship().kills() + "|" + checkpoint.ship().bosses()
                 + "|" + checkpoint.ship().breachThroughWave() + "|" + checkpoint.ship().scars() + "|" + checkpoint.fleet().encode() + "|" + checkpoint.missiles()
                 + (detailed ? "|" + (equipment.isEmpty() ? "-" : equipment) + "|" + stats.encode()
-                            : equipment.isEmpty() ? "" : "|" + equipment) + (journal || ranked || pending > 0 ? "|" + pending + "|" + checkpoint.ship().elite() : "")
+                            : equipment.isEmpty() ? "" : "|" + equipment) + (specialized || journal || ranked || pending > 0 ? "|" + pending + "|" + checkpoint.ship().elite() : "")
                 + (journal ? "|" + stats.encodeHistory() : "");
     }
 

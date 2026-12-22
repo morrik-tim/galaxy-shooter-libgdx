@@ -28,14 +28,27 @@ public final class CreateNewEnemies {
     }
 
     public static void spawnFleet(List<Enemy> enemies, int wave, RivalFleet fleet, long seed) {
-        for (var spec : planFleet(wave, fleet, seed)) {
+        var plan = deployment(wave, fleet, seed);
+        for (var spec : plan.ships()) {
+            if (spec == plan.reserve()) continue;
             var enemy = new Enemy(spec, wave);
-            if (spec.rivalLevel() > 0) enemy.restoreRival(fleet.find(spec.seed()));
+            if (spec.rivalLevel() > 0) {
+                enemy.restoreRival(fleet.find(spec.seed()));
+                if (spec.seed() == fleet.leader().shipSeed()) enemy.command(plan.reserve());
+            }
             enemies.add(enemy);
         }
     }
 
     public static List<ShipSpec> planFleet(int wave, RivalFleet fleet, long seed) {
+        return deployment(wave, fleet, seed).ships();
+    }
+
+    /** Резерв входит в бюджет волны. Если командир уничтожен или сбежал, вызов отменяется. */
+    private record Deployment(List<ShipSpec> ships, ShipSpec reserve) {}
+
+    private static Deployment deployment(int wave, RivalFleet fleet, long seed) {
+        ShipSpec reserve = null;
         Random rng = new Random(seed ^ (0x9E3779B97F4A7C15L * wave));
         var ships = new ArrayList<ShipSpec>();
         Group group = group(wave);
@@ -69,11 +82,15 @@ public final class CreateNewEnemies {
             // Состав охраны меняется вместе с тактикой командира, размер отряда прежний.
             var escort = switch (fleet.find(fleet.leader().shipSeed()).trait()) {
                 case PLATED -> Role.ENGINEER;
-                case EVASIVE -> Role.INTERCEPTOR;
+                case EVASIVE, HEATED -> Role.INTERCEPTOR;
+                case INSULATED -> Role.SUPPORT;
+                case GROUNDED -> Role.SUPPRESSOR;
+                case INTERCEPT -> Role.GUARDIAN;
                 default -> Role.SCOUT;
             };
             ships.add(new ShipSpec(escort,1,Rarity.COMMON,java.util.Set.of(),Boss.NONE,0,rng.nextLong()));
-            ships.add(ShipSpec.drone(rng.nextLong()));
+            reserve = ShipSpec.drone(rng.nextLong());
+            ships.add(reserve);
         }
 
         var pool = new ArrayList<Role>();
@@ -112,7 +129,7 @@ public final class CreateNewEnemies {
             Role role = swarm || i % 2 == 0 ? Role.SCOUT : Role.FIGHTER;
             ships.add(new ShipSpec(role, 1, Rarity.COMMON, java.util.Set.of(), Boss.NONE, 0, rng.nextLong()));
         }
-        return ships;
+        return new Deployment(ships, reserve);
     }
 
     private static int escortCount(int wave, int count, Boss boss) {

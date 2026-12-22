@@ -140,16 +140,24 @@ public final class GameRenderer {
             if (!simulation.event().label.isEmpty()) group += " / " + simulation.event().label;
             int center = GamePanel.fieldWidth() / 2;
             int mid = GamePanel.HEIGHT / 2;
-            int waveY = mid + (rival == null ? -3 : -29);
-            UiTheme.drawPanel(g, center, mid, 280, rival == null ? 74 : 128);
+            int officers = 0;
+            for (var entry : simulation.fleet().entries()) if (!entry.dead()) officers++;
+            int height = rival == null ? 74 : 108 + 23 * officers;
+            int waveY = mid - height / 2 + 31;
+            UiTheme.drawPanel(g, center, mid, rival == null ? 280 : 370, height);
             UiTheme.drawCenteredText(g, "WAVE  " + wave, center, waveY, UiTheme.VALUE_FONT, WAVE_COLORS[alpha]);
             UiTheme.drawCenteredText(g, group, center, waveY + 19, UiTheme.LABEL_FONT, UiTheme.MUTED);
             if (rival != null) {
-                g.setColor(HUD_PANEL_BORDER);
-                g.drawLine(center - 99, mid + 1, center + 99, mid + 1);
-                UiTheme.drawCenteredText(g, rival.name() + " RETURNS  /  LV " + rival.level(), center,
-                        mid + 22, UiTheme.LABEL_FONT, UiTheme.CYAN);
-                UiTheme.drawCenteredText(g, simulation.fleet().find(rival.shipSeed()).counter(), center, mid + 46, UiTheme.BODY_FONT, UiTheme.GOLD);
+                var leader = simulation.fleet().find(rival.shipSeed());
+                String warning = leader.grade() + "   /   " + leader.weapon() + (rival.level() >= 3 ? "   /   +4S BACKUP" : "");
+                UiTheme.drawCenteredText(g, warning, center, waveY + 44, UiTheme.LABEL_FONT, UiTheme.GOLD);
+                int y = waveY + 68;
+                for (var entry : simulation.fleet().entries()) {
+                    if (entry.dead()) continue;
+                    UiTheme.drawCenteredText(g, entry.rival().name() + " L" + entry.rival().level() + "   /   "
+                            + entry.counter(), center, y, UiTheme.LABEL_FONT, UiTheme.CYAN);
+                    y += 23;
+                }
             }
         }
     }

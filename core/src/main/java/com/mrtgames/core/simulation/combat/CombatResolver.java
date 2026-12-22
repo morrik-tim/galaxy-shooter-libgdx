@@ -88,7 +88,8 @@ public final class CombatResolver {
             int rank = GamePanel.player.progress().synergy(PIERCE, BOUNCE);
             damage += damage * rank * Math.min(shot.beforeBounce(), 3) / 10;
         }
-        if (!shot.missile && (shot.firingParts.fireTier()>0 || shot.firingParts.plasma()>0 || shot.firingParts.frost()>0))
+        if (shot.missile) enemy.hitByMissile(damage, part);
+        else if (shot.firingParts.fireTier()>0 || shot.firingParts.plasma()>0 || shot.firingParts.frost()>0)
             enemy.hitByShot(damage, part, shot.round, shot.firingParts);
         else if (shot.round == Part.STOCK) enemy.hitByShot(damage, part);
         else enemy.hitByShot(damage, part, shot.round);

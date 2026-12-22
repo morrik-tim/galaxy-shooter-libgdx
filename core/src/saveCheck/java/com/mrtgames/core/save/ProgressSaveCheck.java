@@ -280,7 +280,7 @@ public final class ProgressSaveCheck {
 
     private static void checkProfileProtection(Path file, Checkpoint wave) throws IOException {
         String original = Files.readString(file);
-        for (String future : new String[]{"5|12345", "4|12345\n21|future"}) {
+        for (String future : new String[]{"5|12345", "4|12345\n22|future"}) {
             Files.writeString(file, future);
             var profile = new ProgressSave(file);
             check(!profile.ready(), "Новая версия должна блокировать запуск");
@@ -439,6 +439,13 @@ public final class ProgressSaveCheck {
                 44, ShipProgress.legacy(GameMode.NORMAL, 3), fleet);
         new ProgressSave(file).save(point);
         check(point.equals(new ProgressSave(file).checkpoint()), "Сохранение списка и шрамов");
+        var fire = fleet.record(new Rival(2, 1, 3, 2), new RivalFleet.Meeting(11, RivalFleet.Outcome.FIRE, true))
+                .record(new Rival(2, 1, 4, 2), new RivalFleet.Meeting(12, RivalFleet.Outcome.FIRE, false));
+        var specialized = new Checkpoint(13, 0, 3, 0, 0, 3, GameMode.NORMAL, -1, 0, false,
+                44, ShipProgress.legacy(GameMode.NORMAL, 3), fire);
+        new ProgressSave(file).save(specialized);
+        check(specialized.equals(new ProgressSave(file).checkpoint()) &&
+                fire.find(2).trait() == RivalFleet.Trait.INSULATED, "Смена тактики и сохранение истории охоты");
         var enemies = new ArrayList<Enemy>();
         CreateNewEnemies.spawnFleet(enemies, 11, fleet, 44);
         check(enemies.stream().filter(e -> e.rivalLevel() > 0).count() == 3, "Три капитана в бою");

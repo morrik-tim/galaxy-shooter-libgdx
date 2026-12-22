@@ -6,8 +6,27 @@ import java.util.stream.Collectors;
 /** Досье одного забега. Живые офицеры идут перед архивом последних восьми побед. */
 public record RivalFleet(List<Entry> entries) {
     public static final RivalFleet EMPTY = new RivalFleet(List.of());
-    public enum Outcome { RAM, GUNFIRE, DESTROYED }
-    public enum Trait { STANDARD, EVASIVE, PLATED }
+    public enum Outcome {
+        RAM, GUNFIRE, DESTROYED, FIRE, CRYO, ENERGY, MISSILE;
+
+        public boolean specialized() {
+            return this != RAM && this != GUNFIRE && this != DESTROYED;
+        }
+    }
+    public enum Trait {
+        STANDARD, EVASIVE, PLATED, INSULATED, HEATED, GROUNDED, INTERCEPT;
+
+        public int directDamage(Outcome attack, int damage) {
+            boolean resist = switch (this) {
+                case INSULATED -> attack == Outcome.FIRE;
+                case HEATED -> attack == Outcome.CRYO;
+                case GROUNDED -> attack == Outcome.ENERGY;
+                case INTERCEPT -> attack == Outcome.MISSILE;
+                default -> false;
+            };
+            return resist ? damage - damage / 4 : damage;
+        }
+    }
     public record Meeting(int wave, Outcome outcome, boolean scar) {
         public Meeting {
             if (wave < 1) throw new IllegalArgumentException("Некорректная волна встречи");
@@ -22,16 +41,41 @@ public record RivalFleet(List<Entry> entries) {
             return !history.isEmpty() && history.get(history.size()-1).outcome() == Outcome.DESTROYED;
         }
         public Trait trait() {
-            if (history.size() < 2) return Trait.STANDARD;
-            long shots = history.stream().filter(m -> m.outcome() == Outcome.GUNFIRE).count();
-            if (shots >= 2) return Trait.PLATED;
-            return history.stream().filter(m -> m.outcome() == Outcome.RAM).count() >= 2 ? Trait.EVASIVE : Trait.STANDARD;
+            // Два одинаковых способа атаки за три последних побега. Гибель не меняет досье.
+            int end = history.size() - (dead() ? 1 : 0);
+            for (int i = end - 1; i >= Math.max(0, end - 3); i--) {
+                Outcome attack = history.get(i).outcome();
+                for (int j = i - 1; j >= Math.max(0, end - 3); j--) {
+                    if (history.get(j).outcome() == attack) return switch (attack) {
+                        case RAM -> Trait.EVASIVE;
+                        case GUNFIRE -> Trait.PLATED;
+                        case FIRE -> Trait.INSULATED;
+                        case CRYO -> Trait.HEATED;
+                        case ENERGY -> Trait.GROUNDED;
+                        case MISSILE -> Trait.INTERCEPT;
+                        case DESTROYED -> Trait.STANDARD;
+                    };
+                }
+            }
+            return Trait.STANDARD;
         }
         public String counter() {
             return switch (trait()) {
-                case PLATED -> "PLATED / USE AP";
-                case EVASIVE -> "EVASIVE / USE CRYO";
-                default -> rival.title().label;
+                case PLATED -> "+3 PLATES / USE AP";
+                case EVASIVE -> "DODGE / USE CRYO";
+                case INSULATED -> "FIRE -25% / USE CRYO";
+                case HEATED -> "CRYO -25% / USE FIRE";
+                case GROUNDED -> "ENERGY -25% / USE AP";
+                case INTERCEPT -> "MSL -25% / USE GUN";
+                default -> "NO ADAPTATION";
+            };
+        }
+        public String weapon() {
+            return switch (rival.level()) {
+                case 1 -> "RAM";
+                case 2 -> "DASH + LOCK";
+                case 3 -> "HEAVY LOCK";
+                default -> "BOSS + SIEGE LOCK";
             };
         }
         public String grade() {
@@ -66,10 +110,16 @@ public record RivalFleet(List<Entry> entries) {
         var next = new ArrayList<>(entries);
         next.remove(previous);
         next.add(0, new Entry(rival, history));
-        next.sort(Comparator.comparing(Entry::dead).thenComparing(e -> -e.rival().level()));
+        next.sort(Comparator.comparing(Entry::dead).thenComparing(e -> e.dead() ? 0 : -e.rival().level()));
         if (next.size() - next.stream().filter(e -> !e.dead()).count() > 8) next.remove(next.size()-1);
         return new RivalFleet(next);
     }
+    public boolean specialized() {
+        for (Entry entry : entries) for (Meeting m : entry.history())
+            if (m.outcome().specialized()) return true;
+        return false;
+    }
+
     public String encode() {
         return entries.stream().map(e -> {
             var r = e.rival();

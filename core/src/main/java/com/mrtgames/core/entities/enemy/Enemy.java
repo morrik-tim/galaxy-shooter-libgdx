@@ -94,7 +94,28 @@ public class Enemy {
     private RivalFleet.Entry dossier;
     private RivalFleet.Trait tactic = RivalFleet.Trait.STANDARD;
     private int bulletHits;
+    private int fireHits, cryoHits, energyHits, missileHits;
     private String callsign;
+    private boolean huntLeader;
+    private ShipSpec reserve;
+
+    public void command(ShipSpec reinforcement) {
+        huntLeader = true;
+        reserve = reinforcement;
+    }
+
+    private RivalFleet.Outcome attackProfile() {
+        if (bulletHits == 0) return RivalFleet.Outcome.RAM;
+        if (missileHits > bulletHits / 2) return RivalFleet.Outcome.MISSILE;
+        if (fireHits > bulletHits / 2) return RivalFleet.Outcome.FIRE;
+        if (cryoHits > bulletHits / 2) return RivalFleet.Outcome.CRYO;
+        if (energyHits > bulletHits / 2) return RivalFleet.Outcome.ENERGY;
+        return bulletHits >= 2 ? RivalFleet.Outcome.GUNFIRE : RivalFleet.Outcome.RAM;
+    }
+
+    public void hitByMissile(int damage, BossEncounter.Part part) {
+        resolveShot(damage, part, Part.STOCK, Loadout.STOCK, true);
+    }
 
     public void restoreRival(RivalFleet.Entry entry) {
         dossier = entry;
@@ -111,12 +132,24 @@ public class Enemy {
     }
 
     public void hitByShot(int damage, BossEncounter.Part part, Part round, Loadout gear) {
+        resolveShot(damage, part, round, gear, false);
+    }
+
+    private void resolveShot(int damage, BossEncounter.Part part, Part round, Loadout gear, boolean missile) {
         int fireTier = gear.fireTier();
         if (dead || part == BossEncounter.Part.MISS) return;
         boolean protectedHit = shielded();
         if (round == Part.AP && !protectedHit && armor > 0) armor--;
         int before = health;
         bulletHits++;
+        // Считаем попадания, включая поглощённые пластинами. Смешанный огонь не даёт узкой защиты.
+        RivalFleet.Outcome attack;
+        if (missile) { missileHits++; attack = RivalFleet.Outcome.MISSILE; }
+        else if (round == Part.INCENDIARY) { fireHits++; attack = RivalFleet.Outcome.FIRE; }
+        else if (round == Part.CRYO) { cryoHits++; attack = RivalFleet.Outcome.CRYO; }
+        else if (round == Part.ENERGY) { energyHits++; attack = RivalFleet.Outcome.ENERGY; }
+        else attack = RivalFleet.Outcome.GUNFIRE;
+        damage = tactic.directDamage(attack, damage);
         // Усиление действует на пули и ракеты, но не на таран и ударную волну.
         int multiplier = tripleDamage ? 3 : doubDamage ? 2 : 1;
         hit(damage * multiplier, part);
@@ -157,7 +190,7 @@ public class Enemy {
         if (overloadTicks > 0) overloadTicks--;
     }
     public RivalFleet.Meeting escapeRecord(int wave) {
-        var outcome = bulletHits >= 2 ? RivalFleet.Outcome.GUNFIRE : RivalFleet.Outcome.RAM;
+        var outcome = attackProfile();
         return new RivalFleet.Meeting(wave, outcome, health <= (long)maxHealth * 50);
     }
 
@@ -354,6 +387,9 @@ public class Enemy {
     private static final int FIELD = 106, SCOPE = 30;
     private double aimX, aimY;
     private boolean aiming;
+    private int lockRadius = SCOPE;
+    private int lockTicks;
+    boolean targeting() { return aiming; }
 
     boolean inFormation() { return ready && !dead; }
     boolean armored() { return armor > 0; }
@@ -385,19 +421,34 @@ public class Enemy {
             double vx=x-px, vy=y-py;
             if (vx*vx+vy*vy < FIELD*FIELD) GamePanel.player.suppress();
         }
-        if (spec.role()!=Role.SNIPER) return;
-        if (maneuverTick==120) {
-            aimX=px;
-            aimY=py;
-            aiming=true;
+    }
+
+    /** Ведущий фиксирует позицию на секунду. Прицел не преследует корабль после захвата. */
+    private void hunt(int px, int py) {
+        if (reserve != null && ticks >= 4 * SECOND && !overloaded() && GamePanel.enemies.size() < 24) {
+            var wingman = new Enemy(reserve, wave);
+            wingman.setSlow(slow);
+            GamePanel.enemies.add(wingman);
+            reserve = null;
         }
-        if (chilled() || overloaded()) aiming=false;
-        if (aiming && maneuverTick==0) {
-            aiming=false;
-            double vx=aimX-px, vy=aimY-py;
-            if (vx*vx+vy*vy <= SCOPE*SCOPE && GamePanel.player.isVulnerable()) {
-                GamePanel.player.takeImpact(spec,wave,x,y);
-            }
+        boolean leaderGun = huntLeader && rivalLevel >= 2;
+        if (!leaderGun && (spec.role() != Role.SNIPER || boss != null)) return;
+        if (chilled() || overloaded() || (boss != null && boss.reactor() <= 0)) {
+            aiming = false;
+            return;
+        }
+        int interval = leaderGun ? (7 - rivalLevel) * SECOND : 3 * SECOND;
+        if (ticks % interval == interval - SECOND) {
+            aimX = px;
+            aimY = py;
+            lockRadius = leaderGun ? 22 + 8 * (rivalLevel - 2) : SCOPE;
+            lockTicks = SECOND;
+            aiming = true;
+        } else if (aiming && --lockTicks == 0) {
+            aiming = false;
+            double vx = aimX - px, vy = aimY - py;
+            if (vx*vx + vy*vy <= lockRadius*lockRadius && GamePanel.player.isVulnerable())
+                GamePanel.player.takeImpact(spec, wave, x, y);
         }
     }
 
@@ -463,6 +514,7 @@ public class Enemy {
         if (chillTicks > 0) { movement *= .75; chillTicks--; }
         if (has(Mod.HASTE) || boosted > 0) movement *= 1.15;
         if (spec.role() == Role.BERSERKER) movement *= 1 + 0.65 * (1 - health / (100.0 * maxHealth));
+        if (ready) hunt(px, py);
         if (ready && boss != null) {
             movement *= bossStep(px, py);
         } else if (ready) {
@@ -567,15 +619,19 @@ public class Enemy {
         }
     }
 
-    private void drawEffects(CombatFx fx, double heading, int stage) {
-        if (ready && spec.role()==Role.SUPPRESSOR && !overloaded())
-            fx.at(x,y,1,0,1).ring(FIELD,1.5,JAM_FIELD,.6);
+    private void drawLock(CombatFx fx) {
         if (aiming) {
-            fx.at(aimX,aimY,1,0,1).ring(SCOPE,2,UiTheme.DANGER,.9);
-            fx.ring(1+(180-maneuverTick)*.47,1,UiTheme.DANGER,.7);
+            fx.at(aimX,aimY,1,0,1).ring(lockRadius,2,UiTheme.DANGER,.9);
+            fx.ring(1+lockTicks*(lockRadius-1.0)/SECOND,1,UiTheme.DANGER,.7);
             fx.at((x+aimX)/2,(y+aimY)/2,1,0,1).line(0,0,Math.hypot(aimX-x,aimY-y),1,
                     Math.toDegrees(Math.atan2(aimY-y,aimX-x)),UiTheme.DANGER,.4);
         }
+    }
+
+    private void drawEffects(CombatFx fx, double heading, int stage) {
+        if (ready && spec.role()==Role.SUPPRESSOR && !overloaded())
+            fx.at(x,y,1,0,1).ring(FIELD,1.5,JAM_FIELD,.6);
+        drawLock(fx);
         if (burning()) fx.at(x,y,1,0,1).arc(r+3, ticks*.09, 3.8, 2, FLAME);
         if (chilled()) fx.at(x,y,1,0,1).ring(r+2,1.5,UiTheme.CYAN,.8);
         if (overloaded()) fx.at(x,y,1,0,1).arc(r+4,-ticks*.12,2.1,2,UiTheme.GOLD);
@@ -611,7 +667,15 @@ public class Enemy {
     public void draw(Graphics2D g) { draw(g, null); }
 
     public void draw(Graphics2D g, ShipAtlas ships) {
+        if (ships == null && aiming) {
+            var overlay = (Graphics2D) g.create();
+            overlay.setColor(UiTheme.DANGER);
+            overlay.drawOval((int) aimX - lockRadius, (int) aimY - lockRadius, 2 * lockRadius, 2 * lockRadius);
+            overlay.drawLine((int) x, (int) y, (int) aimX, (int) aimY);
+            overlay.dispose();
+        }
         if (boss != null) {
+            if (ships != null) drawLock(ships.effects());
             BossArt.draw(g, ships, spec.boss(), boss, x, y, r, health / (maxHealth * 100.0), hit,
                     shielded(), rivalLevel);
             drawShield(ships);

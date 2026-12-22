@@ -207,8 +207,12 @@ public final class ShipReport {
             line(g, rival.title().label, 171);
             line(g, entry.grade() + "   /   " + (entry.dead() ? "DESTROYED" :
                     officer == 0 ? "FLEET LEADER" : "ACTIVE"), 203);
-            line(g, "ADAPTATION   /   " + entry.trait().name(), 231);
-            line(g, "ENCOUNTERS", 274);
+            UiTheme.drawCenteredText(g, entry.counter(), CENTER, 228, UiTheme.BODY_FONT, UiTheme.GOLD);
+            String weapon = officer == 0 && !entry.dead() ? entry.weapon()
+                    : rival.level() == 4 ? "BOSS" : rival.level() >= 2 ? "DASH" : "RAM";
+            String backup = officer == 0 && !entry.dead() && rival.level() >= 3 ? "  /  RESERVE +4S" : "";
+            UiTheme.drawCenteredText(g, weapon + backup, CENTER, 249, UiTheme.LABEL_FONT, UiTheme.CYAN);
+            line(g, "ENCOUNTERS", 278);
             if (entry.history().isEmpty()) line(g, "Earlier encounters were not recorded.", 310);
             for (int i = 0; i < entry.history().size(); i++) {
                 var m = entry.history().get(i);
@@ -216,8 +220,13 @@ public final class ShipReport {
                     case RAM -> "RAM / ESCAPED";
                     case GUNFIRE -> "UNDER FIRE / ESCAPED";
                     case DESTROYED -> "DESTROYED";
+                    default -> m.outcome() + " / ESCAPED";
                 };
-                line(g, "W" + m.wave() + "   " + result + (m.scar() ? "   / SCAR" : ""), 306 + 26*i);
+                int rank = rival.level() - entry.history().size() + i + 1 + (entry.dead() ? 1 : 0);
+                String grade = m.outcome() == com.mrtgames.core.spawning.rivals.RivalFleet.Outcome.DESTROYED
+                        ? "" : "  /  L" + Math.max(1, rank);
+                UiTheme.drawCenteredText(g, "W" + m.wave() + grade + "   " + result + (m.scar() ? "  / SCAR" : ""),
+                        CENTER, 306 + 26*i, UiTheme.LABEL_FONT, UiTheme.TEXT);
             }
             if (officer > 0) PREV.draw(g, "PREV");
             if (officer+1 < fleet.entries().size()) NEXT.draw(g, "NEXT");

@@ -203,7 +203,11 @@ public final class CollisionCheck {
             enemies.add(new Enemy(ShipSpec.drone(52),1) {
                 @Override public void hitByShot(int damage, BossEncounter.Part part) {
                     hits.add(index);
-                    check(damage == (hits.size()==1 ? 400 : 100),"Урон ракет и пуль");
+                    check(hits.size() > 1 && damage == 100, "Урон пули после ракеты");
+                }
+                @Override public void hitByMissile(int damage, BossEncounter.Part part) {
+                    check(hits.isEmpty() && damage == 400, "Первое попадание ракеты");
+                    hits.add(index);
                 }
             });
         }
@@ -231,6 +235,7 @@ public final class CollisionCheck {
         powerUps=new ArrayList<>();
         pickupEffects=new ArrayList<>();
         com.mrtgames.core.entities.enemy.SquadCheck.run();
+        com.mrtgames.core.entities.enemy.NemesisCheck.run();
         grid();
         penetration();
         ricochet();

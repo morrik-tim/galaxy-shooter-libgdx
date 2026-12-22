@@ -19,6 +19,7 @@ import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Loadout.Part;
 import com.mrtgames.core.entities.player.progression.Loadout.Slot;
 import com.mrtgames.core.spawning.CreateNewEnemies;
+import com.mrtgames.core.spawning.WaveEvent;
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.spawning.ShipSpec.*;
 import com.mrtgames.core.spawning.rivals.Rival;
@@ -770,6 +771,9 @@ public final class ProgressSaveCheck {
         var rarities = EnumSet.noneOf(Rarity.class);
         var traits = EnumSet.noneOf(Mod.class);
         long seed = -92736110934985L;
+        int previousWave = 0;
+        var previousEvent = WaveEvent.NONE;
+        var gaps = new java.util.HashSet<Integer>();
         check(!CreateNewEnemies.planFleet(100, RivalFleet.EMPTY, seed).equals(CreateNewEnemies.planFleet(100, RivalFleet.EMPTY, seed+1)), "Новый забег");
         for (int wave = 1; wave <= 10000; wave++) {
             enemies.clear();
@@ -779,10 +783,15 @@ public final class ProgressSaveCheck {
             Boss expected = wave % 100 == 0 ? Boss.FLAGSHIP : wave % 25 == 0 ? Boss.DREADNOUGHT
                     : wave % 10 == 0 ? Boss.MINI : Boss.NONE;
             check(plan.get(0).boss() == expected, "Расписание боссов");
-            var event = com.mrtgames.core.spawning.WaveEvent.at(wave,seed);
-            if (wave%6==0) {
-                check(event!=com.mrtgames.core.spawning.WaveEvent.at(wave-6,seed),"Чередование событий");
-                if (event==com.mrtgames.core.spawning.WaveEvent.ELITE)
+            var event = WaveEvent.at(wave,seed);
+            if (event != WaveEvent.NONE) {
+                check(event != previousEvent, "Чередование событий");
+                int gap = wave - previousWave;
+                check(gap >= 3 && gap <= 7, "Интервал событий");
+                gaps.add(gap);
+                previousWave = wave;
+                previousEvent = event;
+                if (event==WaveEvent.ELITE)
                     check(plan.stream().filter(v->v.rarity().ordinal()>=3 && v.boss()==Boss.NONE).count()>=2,"Элитное звено");
             }
             for (var ship : plan) {
@@ -795,6 +804,7 @@ public final class ProgressSaveCheck {
             check(!enemies.isEmpty() && enemies.size() <= 12, "Размер волны " + wave);
             for (Enemy enemy : enemies) styles.add(enemy.style());
         }
+        check(gaps.size() == 5 && previousWave >= 9994, "Все интервалы от трёх до семи волн");
         check(styles.size() == Enemy.Style.values().length, "Разновидности врагов");
         check(roles.size() == Role.values().length && rarities.size() == 5 && traits.size() == 8, "Полнота генерации");
         Files.writeString(file, "4|120\n4|22|80|2|3|1|5|HARDCORE|70|2|MOUSE|3|2|1");

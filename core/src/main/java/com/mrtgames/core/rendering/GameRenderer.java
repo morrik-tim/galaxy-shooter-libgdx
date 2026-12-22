@@ -7,6 +7,7 @@ import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.simulation.GameSimulation;
 import com.mrtgames.core.spawning.CreateNewEnemies;
+import com.mrtgames.core.spawning.WaveEvent;
 import com.mrtgames.core.ui.UiTheme;
 
 import java.awt.BasicStroke;
@@ -137,16 +138,25 @@ public final class GameRenderer {
             int wave = simulation.getWaveNumber();
             var rival = simulation.rival();
             String group = CreateNewEnemies.group(wave).name();
-            if (!simulation.event().label.isEmpty()) group += " / " + simulation.event().label;
+            var event = simulation.event();
+            boolean special = event != WaveEvent.NONE;
+            if (special) group += " / " + event.label;
             int center = GamePanel.fieldWidth() / 2;
             int mid = GamePanel.HEIGHT / 2;
             int officers = 0;
             for (var entry : simulation.fleet().entries()) if (!entry.dead()) officers++;
-            int height = rival == null ? 74 : 108 + 23 * officers;
+            int height = (rival == null ? 74 : 108 + 23 * officers) + (special ? 44 : 0);
             int waveY = mid - height / 2 + 31;
-            UiTheme.drawPanel(g, center, mid, rival == null ? 280 : 370, height);
+            UiTheme.drawPanel(g, center, mid, rival == null && !special ? 280 : 370, height);
             UiTheme.drawCenteredText(g, "WAVE  " + wave, center, waveY, UiTheme.VALUE_FONT, WAVE_COLORS[alpha]);
             UiTheme.drawCenteredText(g, group, center, waveY + 19, UiTheme.LABEL_FONT, UiTheme.MUTED);
+            if (special) {
+                UiTheme.drawCenteredText(g, event.hint, center, waveY + 40, UiTheme.LABEL_FONT, UiTheme.GOLD);
+                String reward = "CLEAR   /   +" + event.score + " SCORE"
+                        + (GamePanel.isHardcoreRun() ? "   +" + WaveEvent.AMMO_REWARD + " AMMO" : "");
+                UiTheme.drawCenteredText(g, reward, center, waveY + 60, UiTheme.LABEL_FONT, UiTheme.CYAN);
+                waveY += 44;
+            }
             if (rival != null) {
                 var leader = simulation.fleet().find(rival.shipSeed());
                 String warning = leader.grade() + "   /   " + leader.weapon() + (rival.level() >= 3 ? "   /   +4S BACKUP" : "");
@@ -213,7 +223,11 @@ public final class GameRenderer {
             perkX += 86;
         }
         int statusY = bottomCenterY + (wide ? (active > 0 ? 11 : 0) : (active > 0 ? 30 : 20));
-        if (fault != null && fault.duration - player.faultTicks() < 90) {
+        if (simulation.stormWarning() || simulation.stormActive()) {
+            boolean warning = simulation.stormWarning();
+            String pulse = warning ? "SOLAR PULSE IN 1S" : player.suppressed() ? "FIRE RATE -20%" : "PULSE BLOCKED";
+            UiTheme.drawCenteredText(g, pulse, statusX, statusY + 4, UiTheme.LABEL_FONT, warning ? UiTheme.GOLD : UiTheme.DANGER);
+        } else if (fault != null && fault.duration - player.faultTicks() < 90) {
             UiTheme.drawCenteredText(g, "DAMAGE   /   " + fault.label, statusX, statusY + 4,
                     UiTheme.LABEL_FONT, UiTheme.DANGER);
         } else if (notice != null) {

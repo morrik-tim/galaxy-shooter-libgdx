@@ -107,7 +107,8 @@ public final class CreateNewEnemies {
         int fighters = 0;
         int heavy = 0;
         int initial = ships.size();
-        int total = Math.max(count, initial + 1);
+        boolean eliteWing = WaveEvent.at(wave, seed) == WaveEvent.ELITE;
+        int total = Math.max(count, initial + (eliteWing ? 2 : 1));
         for (int i = initial; i < total; i++) {
             Role role = i == initial && debut != null ? debut : pool.get(rng.nextInt(pool.size()));
             if (role == Role.FIGHTER && ++fighters == fighterLimit) pool.remove(Role.FIGHTER);
@@ -117,7 +118,7 @@ public final class CreateNewEnemies {
                     || role == Role.ENGINEER || role == Role.SNIPER || role == Role.SUPPRESSOR) pool.remove(role);
             int rank = swarm || wave < 3 ? 1 : 1 + rng.nextInt(wave < 10 ? 2 : 3);
             int rarity = 0;
-            if (i < initial+2 && WaveEvent.at(wave,seed)==WaveEvent.ELITE) rarity=3;
+            if (eliteWing && i < initial + 2) rarity = 3;
             else if (i == initial && group == Group.ELITE) rarity = 3;
             else while (rarity < Math.min(budget, 4) && rng.nextDouble() < 0.28 + 0.28 * wave / (wave + 30.0)) rarity++;
             budget = Math.max(0, budget - rarity);

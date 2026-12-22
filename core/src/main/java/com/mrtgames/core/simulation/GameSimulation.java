@@ -26,7 +26,10 @@ public final class GameSimulation {
     private long waveStartTimerDiff;
     private int waveNumber;
     private WaveEvent event = WaveEvent.NONE;
+    private static final int SECOND = CombatClock.TICKS_PER_SECOND;
     private int eventClock;
+    public boolean stormWarning() { return event == WaveEvent.SOLAR && eventClock >= 2 * SECOND && eventClock < 3 * SECOND; }
+    public boolean stormActive() { return event == WaveEvent.SOLAR && eventClock >= 3 * SECOND; }
     public WaveEvent event() { return event; }
     private RivalFleet fleet = RivalFleet.EMPTY;
     public RivalFleet fleet() { return fleet; }
@@ -148,8 +151,9 @@ public final class GameSimulation {
     public void update() {
         CombatClock.advance();
         updateWave();
-        if (event == WaveEvent.SOLAR && waveStartTimer == 0L && eventClock++ % 240 < 60) {
-            GamePanel.player.suppress();
+        if (event == WaveEvent.SOLAR && waveStartTimer == 0L) {
+            eventClock = (eventClock + 1) % (4 * SECOND);
+            if (stormActive()) GamePanel.player.suppress();
         }
         GamePanel.player.update();
         pickups.checkSupply();
@@ -187,8 +191,9 @@ public final class GameSimulation {
         // Новая волна начинается после уничтожения всех врагов; перед следующим составом есть пауза.
         if (waveStartTimer == 0L && GamePanel.enemies.isEmpty()) {
             if (event != WaveEvent.NONE && !GamePanel.player.isDead()) {
-                GamePanel.player.addScore(30);
-                GamePanel.player.gainAmmo(30);
+                // Начало следующей волны сохраняет награду вместе с новым номером волны.
+                GamePanel.player.addScore(event.score);
+                GamePanel.player.gainAmmo(WaveEvent.AMMO_REWARD);
             }
             beginWave(waveNumber + 1);
         } else if (waveStartTimer != 0L) {
@@ -202,9 +207,16 @@ public final class GameSimulation {
         if (waveStart && GamePanel.enemies.isEmpty()) {
             CreateNewEnemies.spawnFleet(GamePanel.enemies, waveNumber, fleet, runSeed);
             if (event == WaveEvent.DEBRIS) {
-                for (int i=1;i<=3;i++) {
-                    int type = i==2 ? PowerUp.TYPE_MISSILE : PowerUp.TYPE_ARMOR;
-                    GamePanel.powerUps.add(new PowerUp(type,GamePanel.fieldWidth()*i/4.0, GamePanel.HEIGHT*(i==2?.35:.6)));
+                // Две ремонтные детали по краям, броня и ракета ближе к центру.
+                for (int i = 1; i <= 5; i++) {
+                    int type = switch (i) {
+                        case 1, 5 -> PowerUp.TYPE_SCRAP;
+                        case 3 -> PowerUp.TYPE_MISSILE;
+                        default -> PowerUp.TYPE_ARMOR;
+                    };
+                    double x = GamePanel.fieldWidth() * i / 6.0;
+                    double y = GamePanel.HEIGHT * (i % 2 == 0 ? .6 : .35);
+                    GamePanel.powerUps.add(new PowerUp(type, x, y));
                 }
             }
         }

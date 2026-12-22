@@ -1,18 +1,39 @@
 package com.mrtgames.core.spawning;
 
-/** Начало цикла зависит от забега. Контрольная точка однозначно задаёт событие. */
-public enum WaveEvent {
-    NONE(""), DEBRIS("WRECKS / LOOT"), ELITE("ELITE WING"), SOLAR("STORM / SLOW FIRE");
+import java.util.SplittableRandom;
 
+/** Расписание восстанавливается по ключу забега без перебора пройденных волн. */
+public enum WaveEvent {
+    NONE("", "", 0),
+    DEBRIS("WRECK FIELD", "RECOVER SCRAP, ARMOR AND A MISSILE", 30),
+    ELITE("ELITE WING", "TWO ELITE ESCORTS", 60),
+    SOLAR("SOLAR STORM", "FIRE RATE -20% FOR 1S EVERY 4S", 45);
+
+    private static final WaveEvent[] EVENTS = {DEBRIS, ELITE, SOLAR};
+    public static final int AMMO_REWARD = 30;
     public final String label;
-    WaveEvent(String label) { this.label = label; }
+    public final String hint;
+    public final int score;
+
+    WaveEvent(String label, String hint, int score) {
+        this.label = label;
+        this.hint = hint;
+        this.score = score;
+    }
 
     public static WaveEvent at(int wave, long seed) {
-        if (wave <= 0 || wave % 6 != 0) return NONE;
-        return switch (Math.floorMod(wave / 6L + Long.hashCode(seed), 3)) {
-            case 0 -> DEBRIS;
-            case 1 -> ELITE;
-            default -> SOLAR;
-        };
+        if (wave < 5) return NONE;
+        // Центры окон разделены пятью волнами. Сдвиг на ±1 даёт промежуток 3–7.
+        int slot = (wave - 3) / 5;
+        int offset = (wave - 3) % 5 - 2;
+        if (Math.abs(offset) > 1) return NONE;
+        var rng = new SplittableRandom(seed ^ (0xD1342543DE82EF95L * slot));
+        // Первая карта в тройке фиксируется на забег, две другие тасуются.
+        // На границах троек повторов тоже нет.
+        boolean reverse = new SplittableRandom(~seed + slot / 3).nextBoolean();
+        int index = slot % 3;
+        int shift = slot == 0 ? rng.nextInt(2) : rng.nextInt(3) - 1;
+        if (offset != shift) return NONE;
+        return EVENTS[Math.floorMod((long) Long.hashCode(seed) + (reverse ? -index : index), 3)];
     }
 }

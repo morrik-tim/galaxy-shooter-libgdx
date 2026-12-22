@@ -171,6 +171,7 @@ public final class PauseCheck {
             checkResupply(temporary, panel, step);
             checkCombat(panel, step);
             checkScreens(panel, step);
+            WaveEventCheck.run(sim, temporary);
         } finally {
             resizeArena(400, 768);
             panel.dispose();

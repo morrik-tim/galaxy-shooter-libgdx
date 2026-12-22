@@ -141,7 +141,8 @@ public final class ShipProgress {
 
     public int repairFromScrap() {
         int before = hp;
-        heal(5 * effectivePerk(Perk.SALVAGE));
+        // Обломки события доступны ещё до первого Salvage. С перком ремонт даёт 5/10/15.
+        heal(Math.max(3, 5 * effectivePerk(Perk.SALVAGE)));
         return hp - before;
     }
 

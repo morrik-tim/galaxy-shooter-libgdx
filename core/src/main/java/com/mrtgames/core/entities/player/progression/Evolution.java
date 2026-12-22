@@ -130,7 +130,8 @@ public final class Evolution {
     }
 
     // Штрафы суммируются в процентных пунктах, но не могут отнять больше 40% базы.
-    public double size() { return Math.min(1.25, 1 + .05 * history.size() + .15 * count(Hull.TITAN)); }
+    public static final double MAX_SIZE = 1.25;
+    public double size() { return Math.min(MAX_SIZE, 1 + .05 * history.size() + .15 * count(Hull.TITAN)); }
     public double hitbox() { return size() * Math.max(.6, 1 - .15 * count(Hull.PHANTOM)); }
     public double damage() { return 1 + .30 * count(Hull.DESTROYER) - Math.min(.4, .15 * count(Hull.REAPER)); }
     public double speed() {

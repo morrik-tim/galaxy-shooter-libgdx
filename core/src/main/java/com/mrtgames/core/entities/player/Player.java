@@ -156,6 +156,11 @@ public class Player {
         return (int) Math.round(flight.y);
     }
 
+    /** Бонус должен оставаться доступным и после роста корабля при эволюции. */
+    public static int pickupMargin() {
+        return ShipFlight.movementMargin(Evolution.MAX_SIZE);
+    }
+
     public int getR() {
         return (int) Math.round(COLLISION_RADIUS * GamePanel.shipScale() * progress.evolution().hitbox());
     }

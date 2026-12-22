@@ -147,7 +147,8 @@ public final class ShipProgress {
     public boolean eliteChoice() { return elite > 0; }
     public int pending() { return pending; }
     public boolean awaitingPart() {
-        return pending > 0 && level < LEVELS_PER_MARK && Boolean.getBoolean("galaxy.experimental");
+        // Приоритет эволюции нужен только при полном опыте. Сам уровень 35 не блокирует награду.
+        return pending > 0 && !ready() && Boolean.getBoolean("galaxy.experimental");
     }
     public void choosePart(Loadout choice) {
         if (pending <= 0) throw new IllegalStateException("Нет награды");

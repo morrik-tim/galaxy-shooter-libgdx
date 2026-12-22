@@ -3,6 +3,7 @@ package com.mrtgames.core.entities;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.rendering.sprites.CombatFx;
 import com.mrtgames.core.entities.player.progression.Perk;
+import com.mrtgames.core.entities.player.Player;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
 
@@ -72,8 +73,8 @@ public class PowerUp {
         }
         this.type = type;
         // Даже если враг был уничтожен у края, бонус остаётся видимым и доступным на поле.
-        this.anchorX = clamp(x, GamePanel.fieldWidth() - FLOAT_MARGIN);
-        this.anchorY = clamp(y, GamePanel.HEIGHT - FLOAT_MARGIN);
+        this.anchorX = clamp(x, GamePanel.fieldWidth());
+        this.anchorY = clamp(y, GamePanel.HEIGHT);
         this.x = this.anchorX;
         this.y = this.anchorY;
         this.floatPhase = ThreadLocalRandom.current().nextDouble(Math.PI * 2.0);
@@ -228,8 +229,7 @@ public class PowerUp {
             token.hitsTaken = damage;
             row[damage] = CombatFx.bake(128, brush -> {
                 brush.scale(4,4);
-                brush.translate(-16,-16);
-                token.draw(brush);
+                token.drawAt(brush, 0, 0);
             });
         }
         if (!atlas.submit(row[damage], x, y, 16, 0, 1)) return false;
@@ -238,8 +238,11 @@ public class PowerUp {
     }
 
     public void draw(Graphics2D g) {
-        int centerX = (int) Math.round(this.x);
-        int centerY = (int) Math.round(this.y);
+        drawAt(g, (int) Math.round(x), (int) Math.round(y));
+    }
+
+    /** Центр спрайта в атласе не зависит от отступов и размеров игровой арены. */
+    private void drawAt(Graphics2D g, int centerX, int centerY) {
         Color oldColor = g.getColor();
         Stroke oldStroke = g.getStroke();
 
@@ -378,14 +381,19 @@ public class PowerUp {
         return new Color(source.getRed(), source.getGreen(), source.getBlue(), alpha);
     }
 
-    private static double clamp(double value, double maximum) {
-        return Math.max(FLOAT_MARGIN, Math.min(maximum, value));
+    private static double clamp(double value, double extent) {
+        double margin = Math.max(FLOAT_MARGIN, Player.pickupMargin());
+        return Math.max(margin, Math.min(extent - margin, value));
     }
 
     /** Сохраняет положение относительно границ при изменении пропорций окна. */
     public void resizeField(double ratio) {
-        double next = clamp(anchorX * ratio, GamePanel.fieldWidth() - FLOAT_MARGIN);
+        double next = clamp(anchorX * ratio, GamePanel.fieldWidth());
         x += next - anchorX;
         anchorX = next;
+        // Масштаб корабля меняется по обеим осям даже при постоянной высоте поля.
+        double nextY = clamp(anchorY, GamePanel.HEIGHT);
+        y += nextY - anchorY;
+        anchorY = nextY;
     }
 }

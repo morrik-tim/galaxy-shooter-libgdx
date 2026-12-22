@@ -23,6 +23,7 @@ final class HullAbilityCheck {
             double strafe = step(Hull.INTERCEPTOR);
             double boost = step(Hull.OVERDRIVE);
             System.setProperty(key, "true");
+            checkLevelReward();
             for (var hull : Hull.values()) {
                 var third = new Evolution(List.of(hull, hull));
                 check(third.ability() == null, "Раннее открытие " + hull);
@@ -72,6 +73,19 @@ final class HullAbilityCheck {
             if (old == null) System.clearProperty(key);
             else System.setProperty(key, old);
         }
+    }
+
+    private static void checkLevelReward() {
+        var ship = new ShipProgress();
+        ship.earn(ship.xpToEvolution() - 1, 42);
+        check(ship.level() == 35 && ship.pending() == 7 && ship.awaitingPart(), "Выбор на уровне 35");
+        var restored = new ShipProgress();
+        restored.restore(GameMode.NORMAL, ship.snapshot());
+        check(restored.awaitingPart() && restored.pending() == 7, "Награды после загрузки");
+        restored.earn(1, 42);
+        check(restored.ready() && !restored.awaitingPart(), "Приоритет эволюции");
+        restored.evolve(restored.evolution().choices(42).get(0), 42);
+        check(restored.pending() == 7 && restored.awaitingPart(), "Сохранение очереди после эволюции");
     }
 
     private static Player ship(Hull hull) {

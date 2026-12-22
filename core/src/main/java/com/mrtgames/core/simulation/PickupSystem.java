@@ -35,9 +35,10 @@ final class PickupSystem {
                 supplyTicks = 0;
                 // На широкой арене далёкий ящик не должен блокировать помощь у другого края.
                 double pilotX = GamePanel.player.getX();
+                double pilotY = GamePanel.player.getY();
                 double reach = GamePanel.WIDTH / 2.0;
                 if (GamePanel.powerUps.stream().noneMatch(p -> p.getType() == PowerUp.TYPE_AMMO
-                        && !p.shouldRemove() && Math.abs(p.getX() - pilotX) <= GamePanel.WIDTH)) {
+                        && !p.shouldRemove() && Math.hypot(p.getX() - pilotX, p.getY() - pilotY) <= GamePanel.WIDTH)) {
                     double center = GamePanel.fieldWidth() / 2.0;
                     double supplyX = Math.max(pilotX - reach, Math.min(center, pilotX + reach));
                     GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_AMMO, supplyX, GamePanel.HEIGHT / 2.0));

@@ -104,7 +104,7 @@ final class CombatEffectsCheck {
         var pixels=Pixmap.createFromFrameBuffer(0,0,w,h);
         try {
             PixmapIO.writePNG(Gdx.files.local(detail==Detail.HIGH ? "effects.png" : "effects-"+detail+".png"),pixels,6,true);
-            for (int i=1;i<=16;i++) if (pixel(pixels,50*i,60)==0) throw new AssertionError("Пустой бонус");
+            for (int i=1;i<=16;i++) if (pixel(pixels,50*i,60)==0) throw new AssertionError("Пустой бонус " + i + " при ширине " + fieldWidth());
             if (pixel(pixels,850,360)!=0xff0000 || pixel(pixels,850,400)!=0x00ff00)
                 throw new AssertionError("Ориентация обломков");
             if (pixel(pixels,15,160)==0 || pixel(pixels,364,180)==0)

@@ -10,7 +10,9 @@ import static com.mrtgames.core.entities.player.progression.ShipProgress.SystemT
 /** Кинематика корабля. Направление тяги меняется с прицелом, скорость сохраняется в координатах поля. */
 final class ShipFlight {
     /** Запас по краям учитывает разворот спрайта и его небольшую тряску при попадании. */
-    private static final int MOVEMENT_MARGIN = 25;
+    static int movementMargin(double size) {
+        return (int) Math.ceil(25 * GamePanel.shipScale() * size);
+    }
     /** Скорость задаётся в пикселях в секунду; симуляция делает 60 шагов в секунду. */
     private static final double FIXED_STEP_SECONDS = 1.0 / GamePanel.UPDATE_RATE;
     private static final double BASE_MAX_VELOCITY = 160.0;
@@ -140,7 +142,7 @@ final class ShipFlight {
     private void updatePosition(Player player) {
         this.x += this.velocityX * FIXED_STEP_SECONDS;
         this.y += this.velocityY * FIXED_STEP_SECONDS;
-        int margin = (int) Math.ceil(MOVEMENT_MARGIN * GamePanel.shipScale() * player.progress().evolution().size());
+        int margin = movementMargin(player.progress().evolution().size());
         if (this.x < margin) {
             this.x = margin;
             if (this.velocityX < 0.0) this.velocityX = 0.0;

@@ -60,3 +60,12 @@ tasks.register('checkBuildBalance', JavaExec) {
     workingDir layout.buildDirectory.dir('build-balance').get().asFile
     doFirst { workingDir.mkdirs() }
 }
+
+tasks.register('checkRuns', JavaExec) {
+    group = 'verification'
+    systemProperty 'galaxy.experimental', 'true'
+    classpath = sourceSets.saveCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.main.RunBalance'
+    workingDir layout.buildDirectory.dir('run-balance').get().asFile
+    doFirst { workingDir.mkdirs() }
+}

@@ -7,6 +7,8 @@ import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.simulation.combat.CombatResolver;
 import com.mrtgames.core.spawning.CreateNewEnemies;
+import com.mrtgames.core.spawning.WaveEvent;
+import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.spawning.rivals.Rival;
 import com.mrtgames.core.spawning.rivals.RivalFleet;
 
@@ -22,6 +24,9 @@ public final class GameSimulation {
     private long waveStartTimer;
     private long waveStartTimerDiff;
     private int waveNumber;
+    private WaveEvent event = WaveEvent.NONE;
+    private int eventClock;
+    public WaveEvent event() { return event; }
     private RivalFleet fleet = RivalFleet.EMPTY;
     public RivalFleet fleet() { return fleet; }
     private long runSeed;
@@ -47,6 +52,7 @@ public final class GameSimulation {
 
     /** Сбрасывает номер и таймеры волн, замедления врагов и ускоренного рывка. */
     public void reset() {
+        event = WaveEvent.NONE;
         waveStartTimer = 0L;
         waveStartTimerDiff = 0L;
         waveNumber = 0;
@@ -79,6 +85,8 @@ public final class GameSimulation {
         GamePanel.player.clearFault();
         GamePanel.player.progress().beginWave(number);
         waveNumber = number;
+        event = WaveEvent.at(number,runSeed);
+        eventClock = 0;
         waveStart = false;
         waveStartTimer = CombatClock.nanos();
         waveStartTimerDiff = 0L;
@@ -138,6 +146,9 @@ public final class GameSimulation {
     public void update() {
         CombatClock.advance();
         updateWave();
+        if (event == WaveEvent.SOLAR && waveStartTimer == 0L && eventClock++ % 240 < 60) {
+            GamePanel.player.suppress();
+        }
         GamePanel.player.update();
         pickups.checkSupply();
         GamePanel.bullets.removeIf(OUT_OF_BOUNDS_BULLET);
@@ -173,6 +184,10 @@ public final class GameSimulation {
     private void updateWave() {
         // Новая волна начинается после уничтожения всех врагов; перед следующим составом есть пауза.
         if (waveStartTimer == 0L && GamePanel.enemies.isEmpty()) {
+            if (event != WaveEvent.NONE && !GamePanel.player.isDead()) {
+                GamePanel.player.addScore(30);
+                GamePanel.player.gainAmmo(30);
+            }
             beginWave(waveNumber + 1);
         } else if (waveStartTimer != 0L) {
             waveStartTimerDiff = (CombatClock.nanos() - waveStartTimer) / 1000000L;
@@ -184,6 +199,12 @@ public final class GameSimulation {
         }
         if (waveStart && GamePanel.enemies.isEmpty()) {
             CreateNewEnemies.spawnFleet(GamePanel.enemies, waveNumber, fleet, runSeed);
+            if (event == WaveEvent.DEBRIS) {
+                for (int i=1;i<=3;i++) {
+                    int type = i==2 ? PowerUp.TYPE_MISSILE : PowerUp.TYPE_ARMOR;
+                    GamePanel.powerUps.add(new PowerUp(type,GamePanel.fieldWidth()*i/4.0, GamePanel.HEIGHT*(i==2?.35:.6)));
+                }
+            }
         }
     }
 }

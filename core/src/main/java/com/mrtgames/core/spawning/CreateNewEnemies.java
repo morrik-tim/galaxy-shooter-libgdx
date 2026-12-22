@@ -66,7 +66,14 @@ public final class CreateNewEnemies {
             ships.add(roll(rng, hull, 3, boss == Boss.MINI ? Rarity.ELITE : Rarity.LEGENDARY, boss));
         }
         if (fleet.leader() != null && fleet.leader().level() >= 3) {
-            for (int i = 0; i < 2; i++) ships.add(ShipSpec.drone(rng.nextLong()));
+            // Состав охраны меняется вместе с тактикой командира, размер отряда прежний.
+            var escort = switch (fleet.find(fleet.leader().shipSeed()).trait()) {
+                case PLATED -> Role.ENGINEER;
+                case EVASIVE -> Role.INTERCEPTOR;
+                default -> Role.SCOUT;
+            };
+            ships.add(new ShipSpec(escort,1,Rarity.COMMON,java.util.Set.of(),Boss.NONE,0,rng.nextLong()));
+            ships.add(ShipSpec.drone(rng.nextLong()));
         }
 
         var pool = new ArrayList<Role>();
@@ -93,7 +100,8 @@ public final class CreateNewEnemies {
                     || role == Role.ENGINEER || role == Role.SNIPER || role == Role.SUPPRESSOR) pool.remove(role);
             int rank = swarm || wave < 3 ? 1 : 1 + rng.nextInt(wave < 10 ? 2 : 3);
             int rarity = 0;
-            if (i == initial && group == Group.ELITE) rarity = 3;
+            if (i < initial+2 && WaveEvent.at(wave,seed)==WaveEvent.ELITE) rarity=3;
+            else if (i == initial && group == Group.ELITE) rarity = 3;
             else while (rarity < Math.min(budget, 4) && rng.nextDouble() < 0.28 + 0.28 * wave / (wave + 30.0)) rarity++;
             budget = Math.max(0, budget - rarity);
             ships.add(roll(rng, role, rank, RARITIES[rarity], Boss.NONE));

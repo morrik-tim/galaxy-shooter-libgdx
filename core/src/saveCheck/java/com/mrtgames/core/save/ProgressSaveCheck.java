@@ -732,6 +732,12 @@ public final class ProgressSaveCheck {
             Boss expected = wave % 100 == 0 ? Boss.FLAGSHIP : wave % 25 == 0 ? Boss.DREADNOUGHT
                     : wave % 10 == 0 ? Boss.MINI : Boss.NONE;
             check(plan.get(0).boss() == expected, "Расписание боссов");
+            var event = com.mrtgames.core.spawning.WaveEvent.at(wave,seed);
+            if (wave%6==0) {
+                check(event!=com.mrtgames.core.spawning.WaveEvent.at(wave-6,seed),"Чередование событий");
+                if (event==com.mrtgames.core.spawning.WaveEvent.ELITE)
+                    check(plan.stream().filter(v->v.rarity().ordinal()>=3 && v.boss()==Boss.NONE).count()>=2,"Элитное звено");
+            }
             for (var ship : plan) {
                 roles.add(ship.role());
                 rarities.add(ship.rarity());

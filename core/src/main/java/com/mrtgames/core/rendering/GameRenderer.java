@@ -137,6 +137,7 @@ public final class GameRenderer {
             int wave = simulation.getWaveNumber();
             var rival = simulation.rival();
             String group = CreateNewEnemies.group(wave).name();
+            if (!simulation.event().label.isEmpty()) group += " / " + simulation.event().label;
             int center = GamePanel.fieldWidth() / 2;
             int mid = GamePanel.HEIGHT / 2;
             int waveY = mid + (rival == null ? -3 : -29);
@@ -148,7 +149,7 @@ public final class GameRenderer {
                 g.drawLine(center - 99, mid + 1, center + 99, mid + 1);
                 UiTheme.drawCenteredText(g, rival.name() + " RETURNS  /  LV " + rival.level(), center,
                         mid + 22, UiTheme.LABEL_FONT, UiTheme.CYAN);
-                UiTheme.drawCenteredText(g, rival.title().label, center, mid + 46, UiTheme.BUTTON_FONT, UiTheme.GOLD);
+                UiTheme.drawCenteredText(g, simulation.fleet().find(rival.shipSeed()).counter(), center, mid + 46, UiTheme.BODY_FONT, UiTheme.GOLD);
             }
         }
     }

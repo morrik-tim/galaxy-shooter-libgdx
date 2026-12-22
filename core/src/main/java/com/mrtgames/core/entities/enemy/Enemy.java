@@ -478,7 +478,7 @@ public class Enemy {
             }
             if (dashes() && maneuverTick >= 156) movement *= 1.8;
         }
-        if (ready && tactic == RivalFleet.Trait.EVASIVE && maneuverTick % 45 == 0
+        if (ready && !chilled() && tactic == RivalFleet.Trait.EVASIVE && maneuverTick % 45 == 0
                 && Math.hypot(px - x, py - y) < r + 80) {
             steer(Math.atan2(py-y, px-x) + ((spec.seed() & 1) == 0 ? 1 : -1) * Math.PI / 2);
         }

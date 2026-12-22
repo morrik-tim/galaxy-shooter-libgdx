@@ -27,6 +27,13 @@ public record RivalFleet(List<Entry> entries) {
             if (shots >= 2) return Trait.PLATED;
             return history.stream().filter(m -> m.outcome() == Outcome.RAM).count() >= 2 ? Trait.EVASIVE : Trait.STANDARD;
         }
+        public String counter() {
+            return switch (trait()) {
+                case PLATED -> "PLATED / USE AP";
+                case EVASIVE -> "EVASIVE / USE CRYO";
+                default -> rival.title().label;
+            };
+        }
         public String grade() {
             return switch (rival.level()) {
                 case 1 -> "RAIDER"; case 2 -> "CAPTAIN"; case 3 -> "COMMANDER"; default -> "WARLORD";

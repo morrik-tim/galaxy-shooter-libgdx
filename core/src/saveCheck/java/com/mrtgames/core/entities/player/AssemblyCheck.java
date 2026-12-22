@@ -52,6 +52,19 @@ public final class AssemblyCheck {
 
     public static void main(String[] args) throws Exception {
         sets();
+        for (var part : Part.values()) {
+            if (part==Part.STOCK) continue;
+            var base=Loadout.STOCK.with(part.slot,part);
+            var max=base.upgrade(part.slot).upgrade(part.slot);
+            check(max.count(part.set)==1 && max.massKg()==base.massKg(),"Вес и комплект");
+            double delta=part.improvesThrust() ? max.thrustFactor()-base.thrustFactor() : max.damageFactor()-base.damageFactor();
+            check(Math.abs(delta-.06)<1e-8,"Прирост III ранга");
+            check(max.damage(part.slot).repaired().equals(max),"Ранг после ремонта");
+            try {
+                max.upgrade(part.slot);
+                throw new AssertionError("Превышение максимума");
+            } catch (IllegalArgumentException expected) { }
+        }
         var masteryHistory = new java.util.ArrayList<com.mrtgames.core.entities.player.progression.Evolution.Hull>();
         for (int i=1;i<=5;i++) {
             var hull = com.mrtgames.core.entities.player.progression.Evolution.Hull.DESTROYER;
@@ -88,7 +101,7 @@ public final class AssemblyCheck {
         ship.equip(both.with(Slot.NOSE, Part.STOCK).with(Slot.STERN, Part.STOCK));
         check(player.payloadKg() == load && player.thrustFactor() == thrust && player.damagePercent() == damage
                 && initial == PlayerArt.sprite(player,false,0), "Обратимость замены");
-        for (String invalid : List.of("NOSE:TURBINE:1", "NOSE:CANNON:2", "NOSE:CANNON:1,NOSE:CANNON:1")) {
+        for (String invalid : List.of("NOSE:TURBINE:1", "NOSE:CANNON:0", "NOSE:CANNON:4", "NOSE:CANNON:1,NOSE:CANNON:1")) {
             try { Loadout.decode(invalid); throw new AssertionError(invalid); }
             catch (IllegalArgumentException expected) { }
         }

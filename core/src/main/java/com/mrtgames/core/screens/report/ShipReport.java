@@ -226,7 +226,7 @@ public final class ShipReport {
             var module = gear.at(slot);
             Color tint = module.broken() ? UiTheme.DANGER : UiTheme.TEXT;
             UiTheme.drawCenteredText(g, slot.name().replace('_',' '), 91, y, UiTheme.LABEL_FONT, UiTheme.MUTED);
-            UiTheme.drawCenteredText(g, module.part().label + (module.broken() ? " / OFF" : ""),
+            UiTheme.drawCenteredText(g, module.label() + (module.broken() ? " / OFF" : ""),
                     260, y, UiTheme.LABEL_FONT, tint);
             y += 22;
         }
@@ -285,8 +285,8 @@ public final class ShipReport {
             PlayerArt.drawPreview(brush, design);
         });
         line(g, "CLICK A PART TO SWAP", 214);
-        NOSE.draw(g, "NOSE   /   " + candidate.at(Slot.NOSE).part().label);
-        STERN.draw(g, "STERN   /   " + candidate.at(Slot.STERN).part().label);
+        NOSE.draw(g, "NOSE   /   " + candidate.at(Slot.NOSE).label());
+        STERN.draw(g, "STERN   /   " + candidate.at(Slot.STERN).label());
         line(g, "DAMAGE    " + player.damagePercent() + "%   >   " + player.damagePercent(candidate) + "%", 354);
         line(g, String.format(Locale.ROOT, "LOAD    %.1f   >   %.1f KG", player.payloadKg(), player.payloadKg(candidate)), 382);
         line(g, String.format(Locale.ROOT, "THRUST    %.1f%%   >   %.1f%%",

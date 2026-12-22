@@ -210,6 +210,7 @@ public final class InterfaceCheck {
             if (player.progress().loadout().massKg() != 30) throw new AssertionError("Parts not applied");
             player.progress().equip(original);
             var prior = player.progress().snapshot();
+            player.progress().equip(testGear.upgrade(com.mrtgames.core.entities.player.progression.Loadout.Slot.LEFT_WING));
             player.progress().earn(140, 42);
             if (!player.progress().awaitingPart()) throw new AssertionError("Missing choice");
             states = STATES.PARTS;

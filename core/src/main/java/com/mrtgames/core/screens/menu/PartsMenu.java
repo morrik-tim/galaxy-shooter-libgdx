@@ -24,13 +24,23 @@ public final class PartsMenu {
     public PartsMenu(long seed, ShipProgress ship) {
         elite = ship.eliteChoice();
         var pool = new ArrayList<Part>();
+        var upgrades = new ArrayList<Part>();
         var random = new Random(seed ^ (ship.level() * 0x9E3779B97F4A7C15L) ^ ship.pending());
         for (Part part : Part.values()) {
             if (elite && part.rarity.ordinal() < Loadout.Rarity.RARE.ordinal()) continue;
-            if (part != Part.STOCK && ship.loadout().at(part.slot).part() != part) pool.add(part);
+            if (part == Part.STOCK) continue;
+            var current = ship.loadout().at(part.slot);
+            if (current.part() != part) pool.add(part);
+            else if (current.rank() < Loadout.MAX_RANK) upgrades.add(part);
         }
         options = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
+            if (i==0 && !upgrades.isEmpty()) {
+                Part upgrade = upgrades.get(random.nextInt(upgrades.size()));
+                options.add(upgrade);
+                designs[i] = ship.loadout().upgrade(upgrade.slot);
+                continue;
+            }
             int sum = 0;
             Part pick = null;
             for (Part part : pool) {
@@ -63,11 +73,14 @@ public final class PartsMenu {
             var part = options.get(i);
             var next = designs[i];
             int y = 150 + 125*i;
-            UiTheme.drawButton(g, (i+1) + "   " + part.label, 200, y-31, 316, 34, i==selected, i==selected);
+            UiTheme.drawButton(g, (i+1) + "   " + next.at(part.slot).label(), 200, y-31, 316, 34, i==selected, i==selected);
             UiTheme.drawCenteredText(g, part.rarity + "   /   " + part.set + "   " + next.count(part.set) + " PCS",
                     200, y+5, UiTheme.LABEL_FONT, COLORS[part.rarity.ordinal()]);
-            UiTheme.drawCenteredText(g, "REPLACES " + player.progress().loadout().at(part.slot).part().label
-                    + "   /   " + part.slot, 200, y+25, UiTheme.LABEL_FONT, UiTheme.MUTED);
+            var current = player.progress().loadout().at(part.slot);
+            String change = current.part()==part
+                    ? (current.broken() ? "REPAIR + UPGRADE" : "UPGRADE") + (part.improvesThrust() ? " +3% THRUST" : " +3% DMG")
+                    : "REPLACES " + current.label();
+            UiTheme.drawCenteredText(g, change + "   /   " + part.slot, 200, y+25, UiTheme.LABEL_FONT, UiTheme.MUTED);
             UiTheme.drawCenteredText(g, String.format(Locale.ROOT, "DMG %d%%    LOAD %.1f KG    THRUST %.1f%%",
                     player.damagePercent(next), player.payloadKg(next), 100*player.thrustFactor(next)),
                     200, y+46, UiTheme.LABEL_FONT, UiTheme.TEXT);

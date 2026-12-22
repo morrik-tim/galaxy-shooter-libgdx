@@ -54,6 +54,7 @@ public final class Loadout {
         public final Rarity rarity;
         public final SetName set;
         private final int kg, damage, thrust;
+        public boolean improvesThrust() { return thrust > 0; }
 
         Part(Slot slot, String label, Rarity rarity, SetName set, int kg, int damage, int thrust) {
             this.slot = slot;
@@ -66,11 +67,17 @@ public final class Loadout {
         }
     }
 
+    public static final int MAX_RANK = 3;
     public record Module(Part part, int rank, boolean broken) {
         public Module(Part part, int rank) { this(part,rank,false); }
+        public String label() {
+            if (part == Part.STOCK) return part.label;
+            return part.label + switch (rank) { case 1 -> " I"; case 2 -> " II"; default -> " III"; };
+        }
         public Module {
             Objects.requireNonNull(part);
-            if (rank != 1) throw new IllegalArgumentException("Для прототипа доступен только первый ранг");
+            if (rank < 1 || rank > MAX_RANK || (part == Part.STOCK && rank != 1))
+                throw new IllegalArgumentException("Недопустимый ранг детали");
         }
     }
 
@@ -105,8 +112,10 @@ public final class Loadout {
             kg += module.part.kg;
             if (module.broken) continue;
             counts[module.part.set.ordinal()]++;
-            power += module.part.damage;
-            drive += module.part.thrust;
+            // У оружия с отрицательным базовым модификатором уменьшается штраф.
+            int bonus = 3 * (module.rank - 1);
+            power += module.part.damage + (module.part.improvesThrust() ? 0 : bonus);
+            drive += module.part.thrust + (module.part.improvesThrust() ? bonus : 0);
         }
         if (parts.values().stream().anyMatch(Module::broken)) {
             var working = new EnumMap<Slot, Module>(Slot.class);
@@ -150,6 +159,21 @@ public final class Loadout {
         return new Loadout(copy);
     }
 
+    public boolean ranked() {
+        for (Module module : parts.values()) if (module.rank > 1) return true;
+        return false;
+    }
+
+    /** Модернизация восстанавливает сломанную деталь и оставляет её в том же слоте. */
+    public Loadout upgrade(Slot slot) {
+        Module old = at(slot);
+        if (!installed(slot) || old.rank == MAX_RANK) throw new IllegalArgumentException("Улучшение недоступно");
+        var copy = new EnumMap<Slot, Module>(Slot.class);
+        copy.putAll(parts);
+        copy.put(slot, new Module(old.part, old.rank + 1));
+        return new Loadout(copy);
+    }
+
     public Loadout with(Slot slot, Part part) {
         if (at(slot).part == part) return this;
         var copy = new EnumMap<Slot, Module>(Slot.class);
@@ -176,11 +200,14 @@ public final class Loadout {
         Loadout result = STOCK;
         for (String token : value.split(",", -1)) {
             String[] fields = token.split(":", -1);
-            if ((fields.length != 3 && !(fields.length == 4 && fields[3].equals("OFF"))) || !fields[2].equals("1")) throw new IllegalArgumentException("Формат модуля");
+            if ((fields.length != 3 && !(fields.length == 4 && fields[3].equals("OFF"))) || fields[2].length()!=1 || !Character.isDigit(fields[2].charAt(0))) throw new IllegalArgumentException("Формат модуля");
             Slot slot = Slot.valueOf(fields[0]);
             Part part = Part.valueOf(fields[1]);
             if (part == Part.STOCK || result.parts.containsKey(slot)) throw new IllegalArgumentException("Слот");
+            int rank = Integer.parseInt(fields[2]);
+            if (rank<1 || rank>MAX_RANK) throw new IllegalArgumentException("Ранг детали");
             result = result.with(slot, part);
+            for (int i=1;i<rank;i++) result = result.upgrade(slot);
             if (fields.length == 4) result = result.damage(slot);
         }
         return result;

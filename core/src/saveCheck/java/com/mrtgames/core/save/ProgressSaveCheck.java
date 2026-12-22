@@ -103,6 +103,7 @@ public final class ProgressSaveCheck {
                         .with(Slot.LEFT_WING,Part.INFERNO_LEFT_WING).with(Slot.HULL,Part.INFERNO_HULL)
                         .with(Slot.RIGHT_WING,Part.INFERNO_RIGHT_WING).with(Slot.STERN,Part.INFERNO_STERN)
                         .with(Slot.LEFT_SIDE,Part.ARSENAL_LEFT_SIDE).with(Slot.RIGHT_SIDE,Part.ARSENAL_RIGHT_SIDE);
+                mixed = mixed.upgrade(Slot.LEFT_WING).upgrade(Slot.LEFT_WING);
                 upgraded.equip(mixed);
                 upgraded.damageModule(Slot.LEFT_WING);
                 upgraded.onKill(true);
@@ -116,8 +117,12 @@ public final class ProgressSaveCheck {
                 upgraded.repair();
                 check(upgraded.active().equals(mixed) && upgraded.active().fireTier()==4, "Ремонт комплекта");
                 var menu = new com.mrtgames.core.screens.menu.PartsMenu(loaded.runSeed(), upgraded);
+                var reward = menu.choice();
+                check(java.util.Arrays.stream(Slot.values()).anyMatch(slot -> reward.at(slot).rank()==2),
+                        "Улучшение редкой детали");
                 for (int i=0; i<3; i++) {
                     menu.select(i);
+                    check(!menu.choice().equals(mixed),"Награда должна менять сборку");
                     for (Slot slot : Slot.values()) if (!mixed.at(slot).equals(menu.choice().at(slot)))
                         check(menu.choice().at(slot).part().rarity.ordinal() >= Loadout.Rarity.RARE.ordinal(), "Редкость босса");
                 }
@@ -125,6 +130,13 @@ public final class ProgressSaveCheck {
                 if (flag == null) System.clearProperty("galaxy.experimental");
                 else System.setProperty("galaxy.experimental",flag);
             }
+            upgraded.choosePart(new com.mrtgames.core.screens.menu.PartsMenu(loaded.runSeed(),upgraded).choice());
+            int lives = (upgraded.hp()+ShipProgress.HIT-1)/ShipProgress.HIT;
+            var ranked = new Checkpoint(21,80,lives,3,1,5,GameMode.HARDCORE,1250,2,true,
+                    loaded.runSeed(),upgraded.snapshot(),loaded.fleet(),3);
+            new ProgressSave(file).save(ranked);
+            check(Files.readAllLines(file).get(1).startsWith("18|") && ranked.equals(new ProgressSave(file).checkpoint()),
+                    "Ранги после выдачи награды");
             upgraded.reset(GameMode.NORMAL);
             check(upgraded.loadout().equals(Loadout.STOCK), "Новый забег без старых модулей");
             new ProgressSave(file).save(stocked);
@@ -241,7 +253,7 @@ public final class ProgressSaveCheck {
 
     private static void checkProfileProtection(Path file, Checkpoint wave) throws IOException {
         String original = Files.readString(file);
-        for (String future : new String[]{"5|12345", "4|12345\n18|future"}) {
+        for (String future : new String[]{"5|12345", "4|12345\n19|future"}) {
             Files.writeString(file, future);
             var profile = new ProgressSave(file);
             check(!profile.ready(), "Новая версия должна блокировать запуск");

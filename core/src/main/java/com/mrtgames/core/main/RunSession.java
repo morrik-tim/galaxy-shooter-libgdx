@@ -35,6 +35,7 @@ final class RunSession {
         player.restoreFromCheckpoint(checkpoint.ship(), checkpoint.score(), checkpoint.powerLevel(),
                 checkpoint.power(), checkpoint.speed(), current, checkpoint.ammo(), checkpoint.armor());
         player.missiles = checkpoint.missiles();
+        player.progress().beginWave(checkpoint.waveNumber());
         simulation.resumeAtWave(checkpoint.waveNumber(), checkpoint.fleet(), checkpoint.runSeed());
     }
 

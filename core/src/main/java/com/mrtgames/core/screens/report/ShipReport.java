@@ -22,7 +22,9 @@ public final class ShipReport {
     private static final int PAGE_SIZE = 3;
     private GamePanel.STATES source;
     private int page;
-    private enum Page { BUILD, STATS, MODULES, REPORT, DOSSIER, GUIDE }
+    private int refitPage;
+    private static final int REFITS_PER_PAGE = 6;
+    private enum Page { REFITS, BUILD, STATS, MODULES, REPORT, DOSSIER, GUIDE }
     private Page section = Page.REPORT;
     private final EnemyGuide guide = new EnemyGuide();
     private int officer;
@@ -47,14 +49,15 @@ public final class ShipReport {
     }
 
     public void close() {
-        if (section == Page.BUILD) section = Page.STATS;
+        if (section == Page.BUILD || section == Page.REFITS) section = Page.STATS;
         else if (section != Page.REPORT) section = Page.REPORT;
         else GamePanel.states = source;
     }
 
     static final MenuButton PREV = new MenuButton(118, 485, 96, 32);
     static final MenuButton NEXT = new MenuButton(282, 485, 96, 32);
-    private static final MenuButton BUILD = new MenuButton(CENTER, 504, 240, 26);
+    private static final MenuButton BUILD = new MenuButton(126, 504, 140, 26);
+    private static final MenuButton REFITS = new MenuButton(274, 504, 140, 26);
     private static final MenuButton MODULES = new MenuButton(244, 485, 80, 32);
     private static final MenuButton STATS = new MenuButton(156, 485, 80, 32);
     private static final MenuButton OLDER = new MenuButton(74, 485, 64, 32);
@@ -94,6 +97,15 @@ public final class ShipReport {
             case STATS -> {
                 if (RETURN.clicked()) close();
                 else if (BUILD.clicked()) section = Page.BUILD;
+                else if (REFITS.clicked()) {
+                    refitPage = 0;
+                    section = Page.REFITS;
+                }
+            }
+            case REFITS -> {
+                if (RETURN.clicked()) close();
+                else if (PREV.clicked() && refitPage > 0) refitPage--;
+                else if (NEXT.clicked() && (refitPage + 1) * REFITS_PER_PAGE < GamePanel.player.progress().stats().refits()) refitPage++;
             }
             case BUILD -> { if (RETURN.clicked()) section = Page.STATS; }
             case MODULES -> {
@@ -129,6 +141,7 @@ public final class ShipReport {
     }
 
     public void draw(UiCanvas g) {
+        if (section == Page.REFITS) { drawRefits(g); return; }
         if (section == Page.BUILD) { drawBuild(g); return; }
         if (section == Page.STATS) { drawStats(g); return; }
         if (section == Page.MODULES) { drawModules(g); return; }
@@ -254,6 +267,31 @@ public final class ShipReport {
         RETURN.draw(g,"BACK TO STATS");
     }
 
+    private void drawRefits(UiCanvas g) {
+        var stats = GamePanel.player.progress().stats();
+        int start = refitPage * REFITS_PER_PAGE;
+        int total = stats.refits();
+        UiTheme.drawPanel(g, CENTER, 300, 360, 554);
+        UiTheme.drawTitle(g, "REFIT LOG", CENTER, 74, UiTheme.CYAN);
+        if (total == 0) {
+            line(g, stats.get(SWAPS) == 0 ? "NO REFITS YET" : "NO RECORDED DETAILS", 260);
+            line(g, "NEW CHANGES WILL APPEAR HERE", 290);
+        }
+        for (int i = start; i < Math.min(total, start + REFITS_PER_PAGE); i++) {
+            var entry = stats.refit(i);
+            int y = 116 + 56 * (i - start);
+            UiTheme.drawCenteredText(g, "WAVE " + entry.wave() + "   /   LV " + entry.level() + "   /   "
+                    + entry.slot().name().replace('_', ' '), CENTER, y, UiTheme.LABEL_FONT, UiTheme.GOLD);
+            UiTheme.drawCenteredText(g, entry.before().label() + (entry.before().broken() ? " OFF" : "")
+                    + "  >  " + entry.after().label() + (entry.after().broken() ? " OFF" : ""),
+                    CENTER, y + 22, UiTheme.LABEL_FONT, UiTheme.TEXT);
+        }
+        if (total > 0) line(g, (start + 1) + " - " + Math.min(total, start + REFITS_PER_PAGE) + " / " + total, 451);
+        if (start > 0) PREV.draw(g, "NEWER");
+        if (start + REFITS_PER_PAGE < total) NEXT.draw(g, "OLDER");
+        RETURN.draw(g, "BACK TO STATS");
+    }
+
     private void drawStats(UiCanvas g) {
         var ship = GamePanel.player.progress();
         var stats = ship.stats();
@@ -271,6 +309,7 @@ public final class ShipReport {
         line(g, "KILLS  " + ship.kills() + "     BOSSES  " + ship.bosses(), 439);
         if (!stats.cause().equals("-")) line(g, "DESTROYED BY  " + stats.cause(), 470);
         BUILD.draw(g, "LOADOUT");
+        REFITS.draw(g, "HISTORY");
         RETURN.draw(g, "BACK");
     }
 

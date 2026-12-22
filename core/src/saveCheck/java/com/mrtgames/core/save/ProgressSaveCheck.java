@@ -34,6 +34,19 @@ import java.util.EnumSet;
 
 /** Проверяет данные после повторной загрузки, не обращаясь к файлам игрока. */
 public final class ProgressSaveCheck {
+    private static void checkJournal(Path file, int legacy) throws IOException {
+        var original = Files.readString(file);
+        var lines = Files.readAllLines(file);
+        String[] parts = lines.get(1).split("\\|", -1);
+        check(parts.length == 42 && !parts[41].isEmpty(), "История сохранена");
+        parts[0] = Integer.toString(legacy);
+        Files.writeString(file, lines.get(0) + "\n" + String.join("|", Arrays.copyOf(parts, legacy == 16 ? 39 : 41)));
+        var prior = new ProgressSave(file).checkpoint();
+        check(prior != null && prior.ship().stats().history().isEmpty()
+                && prior.ship().stats().encode().equals(parts[38]), "Статистика старого формата " + legacy);
+        Files.writeString(file, original);
+    }
+
     public static void main(String[] args) throws IOException {
         checkHullDamage();
         ArenaCheck.run();
@@ -90,11 +103,16 @@ public final class ProgressSaveCheck {
             var parts = Loadout.STOCK.with(Slot.NOSE, Part.CANNON).with(Slot.STERN, Part.TURBINE);
             var upgraded = new ShipProgress();
             upgraded.restore(loaded.gameMode(), loaded.ship());
+            upgraded.beginWave(21);
             upgraded.equip(parts);
+            upgraded.equip(parts);
+            check(upgraded.stats().refits() == 2 && upgraded.stats().refit(0).wave() == 21,
+                    "Две детали, повторная установка без изменений");
             var custom = new Checkpoint(21, 80, 2, 3, 1, 5, GameMode.HARDCORE, 1250, 2, true,
                     loaded.runSeed(), upgraded.snapshot(), loaded.fleet(), 3);
             new ProgressSave(file).save(custom);
-            check(Files.readAllLines(file).get(1).startsWith("16|") && custom.equals(new ProgressSave(file).checkpoint()),
+            checkJournal(file, 16);
+            check(Files.readAllLines(file).get(1).startsWith("20|") && custom.equals(new ProgressSave(file).checkpoint()),
                     "Сохранение модулей и ракет");
             String flag = System.getProperty("galaxy.experimental");
             try {
@@ -135,15 +153,18 @@ public final class ProgressSaveCheck {
             var ranked = new Checkpoint(21,80,lives,3,1,5,GameMode.HARDCORE,1250,2,true,
                     loaded.runSeed(),upgraded.snapshot(),loaded.fleet(),3);
             new ProgressSave(file).save(ranked);
-            check(Files.readAllLines(file).get(1).startsWith("18|") && ranked.equals(new ProgressSave(file).checkpoint()),
+            checkJournal(file, 18);
+            check(Files.readAllLines(file).get(1).startsWith("20|") && ranked.equals(new ProgressSave(file).checkpoint()),
                     "Ранги после выдачи награды");
             upgraded.equip(Loadout.STOCK.with(Slot.HULL,Part.PLASMA_HULL).with(Slot.LEFT_SIDE,Part.PLASMA_LEFT_SIDE));
             var modern = new Checkpoint(21,80,lives,3,1,5,GameMode.HARDCORE,1250,2,true,
                     loaded.runSeed(),upgraded.snapshot(),loaded.fleet(),3);
             new ProgressSave(file).save(modern);
-            check(Files.readAllLines(file).get(1).startsWith("19|") && modern.equals(new ProgressSave(file).checkpoint()),
+            checkJournal(file, 19);
+            check(Files.readAllLines(file).get(1).startsWith("20|") && modern.equals(new ProgressSave(file).checkpoint()),
                     "Новые комплекты без улучшений");
             upgraded.reset(GameMode.NORMAL);
+            check(upgraded.stats().refits() == 0, "История нового забега");
             check(upgraded.loadout().equals(Loadout.STOCK), "Новый забег без старых модулей");
             new ProgressSave(file).save(stocked);
             var restored = new Player();
@@ -259,7 +280,7 @@ public final class ProgressSaveCheck {
 
     private static void checkProfileProtection(Path file, Checkpoint wave) throws IOException {
         String original = Files.readString(file);
-        for (String future : new String[]{"5|12345", "4|12345\n20|future"}) {
+        for (String future : new String[]{"5|12345", "4|12345\n21|future"}) {
             Files.writeString(file, future);
             var profile = new ProgressSave(file);
             check(!profile.ready(), "Новая версия должна блокировать запуск");

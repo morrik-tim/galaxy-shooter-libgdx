@@ -191,7 +191,7 @@ public final class InterfaceCheck {
                     .with(com.mrtgames.core.entities.player.progression.Loadout.Slot.LEFT_WING,
                             com.mrtgames.core.entities.player.progression.Loadout.Part.INFERNO_LEFT_WING);
             player.progress().equip(testGear.damage(com.mrtgames.core.entities.player.progression.Loadout.Slot.LEFT_WING));
-            mouseX = 200;
+            mouseX = 126;
             mouseY = 504;
             shipReport.update();
             capture("loadout");
@@ -200,6 +200,18 @@ public final class InterfaceCheck {
                     .with(Slot.LEFT_SIDE,Part.RICOCHET_LEFT_SIDE).with(Slot.RIGHT_SIDE,Part.RICOCHET_RIGHT_SIDE)
                     .with(Slot.COCKPIT,Part.PLASMA_COCKPIT).with(Slot.STERN,Part.PLASMA_STERN));
             capture("mixed-sets");
+            shipReport.close();
+            mouseX = 274;
+            shipReport.update();
+            capture("refits");
+            mouseY = 485;
+            mouseX = 282;
+            shipReport.update();
+            capture("refits-older");
+            shipReport.close();
+            mouseY = 504;
+            mouseX = 126;
+            shipReport.update();
             player.progress().equip(original);
             shipReport.close();
             mouseY = 485;

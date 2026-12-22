@@ -126,7 +126,9 @@ public final class ShipProgress {
         breachThroughWave = 0;
         leakTicks = 0;
     }
+    private int currentWave = 1;
     public void beginWave(int wave) {
+        currentWave = wave;
         if (wave > breachThroughWave) sealBreach();
         leakTicks = 0;
     }
@@ -163,8 +165,8 @@ public final class ShipProgress {
     public void damageModule(Loadout.Slot slot) { loadout = loadout.damage(slot); }
     public Loadout loadout() { return loadout; }
     public void equip(Loadout value) {
-        if (!loadout.equals(value)) stats.add(RunStats.Key.SWAPS, 1);
-        loadout = java.util.Objects.requireNonNull(value);
+        stats.refit(currentWave, level(), loadout, java.util.Objects.requireNonNull(value));
+        loadout = value;
     }
 
     private Evolution evolution;
@@ -183,6 +185,7 @@ public final class ShipProgress {
 
     public void reset(GameMode mode) {
         this.mode = mode;
+        currentWave = 1;
         loadout = Loadout.STOCK;
         stats.restore(RunStats.EMPTY);
         pending = elite = 0;

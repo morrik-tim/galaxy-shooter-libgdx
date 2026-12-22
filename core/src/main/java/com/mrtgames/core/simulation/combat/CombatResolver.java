@@ -83,6 +83,7 @@ public final class CombatResolver {
         stats.add(Key.HITS, 1);
         int before = enemy.remainingHealth();
         int damage = GamePanel.player.damagePercent(shot.firingParts) * (shot.missile ? shot.firingParts.missileFactor() : 1);
+        if (enemy.boss() != null) damage = GamePanel.player.progress().evolution().bossDamage(damage);
         if (shot.beforeBounce() > 0) {
             int rank = GamePanel.player.progress().synergy(PIERCE, BOUNCE);
             damage += damage * rank * Math.min(shot.beforeBounce(), 3) / 10;

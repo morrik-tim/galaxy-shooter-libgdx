@@ -49,6 +49,7 @@ public final class AssemblyCheck {
 
     public static void main(String[] args) throws Exception {
         sets();
+        HullAbilityCheck.run();
         for (SetName set : SetName.values()) {
             if (set==SetName.NONE) continue;
             Loadout gear=Loadout.STOCK;

@@ -17,6 +17,22 @@ public final class Evolution {
         GUARDIAN("ARMOR REGEN", "-15% FIRE RATE", 0x75f3df),
         SINGULARITY("PICKUP MAGNET", "-10% SPEED", 0xda91ff);
 
+        /** На MK IV работает только способность последнего выбранного корпуса. */
+        public String description() {
+            return switch (this) {
+                case INTERCEPTOR -> "STRAFE ACCEL +25%";
+                case DESTROYER -> "BOSS DAMAGE +15%";
+                case FORTRESS -> "HULL HIT 25 > 20";
+                case PHANTOM -> "FAULT DURATION -30%";
+                case VANGUARD -> "SUPPRESSION IMMUNITY";
+                case TITAN -> "HALF EXCESS MASS PENALTY";
+                case REAPER -> "+2 HP/KILL BELOW 50% HP";
+                case OVERDRIVE -> "BOOST ACCEL +15%";
+                case GUARDIAN -> "FIRST PLATE REGEN x2";
+                case SINGULARITY -> "PICKUP PULL SPEED x2";
+            };
+        }
+
         /** Специализация добавляет один эффективный уровень уже открытого бонуса. */
         public Perk affinity() {
             return switch (this) {
@@ -33,6 +49,14 @@ public final class Evolution {
             this.penalty = penalty;
             color = new Color(rgb);
         }
+    }
+
+    private final Hull ability;
+    public Hull ability() { return ability; }
+    public boolean hasAbility(Hull hull) { return ability != null && ability == hull; }
+
+    public int bossDamage(int damage) {
+        return hasAbility(Hull.DESTROYER) ? damage + (int) Math.round(damage * .15) : damage;
     }
 
     private final List<Hull> history;
@@ -71,6 +95,7 @@ public final class Evolution {
 
     public Evolution(List<Hull> hulls) {
         history = List.copyOf(hulls);
+        ability = mark() >= 4 && Boolean.getBoolean("galaxy.experimental") ? current() : null;
         for (Hull hull : history) {
             counts[hull.ordinal()]++;
             affinities.add(hull.affinity());

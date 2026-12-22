@@ -79,12 +79,15 @@ public final class EvolutionMenu {
         int armor = ship.previewArmor(next);
         UiTheme.drawCenteredText(g, "MAX HP  " + ship.maxHp() + " > " + hp + "     ARMOR  "
                 + ship.maxArmor() + " > " + armor + "     SIZE  " + Math.round(next.size() * 100) + "%",
-                200, 435, UiTheme.LABEL_FONT, UiTheme.GOLD);
+                200, 432, UiTheme.LABEL_FONT, UiTheme.GOLD);
         var perk = choice().affinity();
         int mastery = previews.get(selected).mastery(perk);
         String effect = mastery >= 3 ? "INNATE I   /   +2 ON PICKUP" : mastery == 2 ? "+2 WHEN UNLOCKED" : "+1 WHEN UNLOCKED";
-        UiTheme.drawCenteredText(g, perk.name() + " LINK  /  " + effect, 200, 458, UiTheme.LABEL_FONT, UiTheme.CYAN);
-        UiTheme.drawCenteredText(g, "1 / 2 / 3   SELECT      ENTER   CONFIRM", 200, 484, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, perk.name() + " LINK  /  " + effect, 200, 451, UiTheme.LABEL_FONT, UiTheme.CYAN);
+        if (next.ability() != null) {
+            UiTheme.drawCenteredText(g, "MK IV   /   " + next.ability().description(), 200, 470, UiTheme.LABEL_FONT, choice().color);
+        }
+        UiTheme.drawCenteredText(g, "1 / 2 / 3   SELECT      ENTER   CONFIRM", 200, 492, UiTheme.LABEL_FONT, UiTheme.MUTED);
         boolean apply = UiTheme.contains(mx, my, 200, 534, 306, 52);
         UiTheme.drawButton(g, "INSTALL " + choice().name(), 200, 534, 306, 52, apply, true);
     }

@@ -196,10 +196,14 @@ public class PowerUp {
 
     /** Магнит смещает центр покачивания только у ближайших бонусов. */
     public void attract(int px, int py, int strength) {
+        attract(px, py, strength, false);
+    }
+
+    public void attract(int px, int py, int strength, boolean doublePull) {
         if (strength == 0) return;
         double distance = Math.hypot(px - anchorX, py - anchorY);
         if (distance > Math.min(160, 60 + 20 * strength)) return;
-        double step = Math.min(1, 2.5 / Math.max(1, distance));
+        double step = Math.min(1, (doublePull ? 5 : 2.5) / Math.max(1, distance));
         anchorX += (px - anchorX) * step;
         anchorY += (py - anchorY) * step;
     }

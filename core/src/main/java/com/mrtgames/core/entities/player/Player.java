@@ -72,7 +72,7 @@ public class Player {
 
     private int suppression;
     public void suppress() { suppression = 2; }
-    public boolean suppressed() { return suppression > 0; }
+    public boolean suppressed() { return suppression > 0 && !progress.evolution().hasAbility(Evolution.Hull.VANGUARD); }
 
     private double fireDelay() {
         double rate = progress.evolution().rate() * (1 + .05 * Math.max(0, progress.upgrades(VOLLEY) - 4));
@@ -117,7 +117,8 @@ public class Player {
     private double thrustFactor(Loadout parts, double kg) {
         double startingKg = STARTING_MISSILES * MISSILE_KG + Math.max(0, gameMode.getStartingAmmo()) * ROUND_KG;
         double excessKg = kg - startingKg;
-        return parts.thrustFactor() * (1 - .30 * excessKg / (120 + Math.abs(excessKg)));
+        double penalty = excessKg > 0 && progress.evolution().hasAbility(Evolution.Hull.TITAN) ? .15 : .30;
+        return parts.thrustFactor() * (1 - penalty * excessKg / (120 + Math.abs(excessKg)));
     }
 
     public void launchMissile() {
@@ -259,7 +260,7 @@ public class Player {
         else if (incoming != null && fault == null) {
             fault = incoming;
             if (fault == ShipFault.EMP) flight.shifting = false;
-            faultTicks = incoming.duration;
+            faultTicks = progress.evolution().hasAbility(Evolution.Hull.PHANTOM) ? incoming.duration * 7 / 10 : incoming.duration;
         }
     }
 
@@ -432,7 +433,9 @@ public class Player {
         progress.tick();
         int guardians = progress.evolution().count(Evolution.Hull.GUARDIAN);
         if (guardians > 0 && armor < progress.maxArmor()) {
-            if (++regenTicks >= Math.max(300, 1200 / guardians)) {
+            int recharge = armor == 0 && progress.evolution().hasAbility(Evolution.Hull.GUARDIAN) ? 2 : 1;
+            regenTicks += recharge;
+            if (regenTicks >= Math.max(300, 1200 / guardians)) {
                 gainArmor(1);
                 regenTicks = 0;
             }

@@ -53,6 +53,7 @@ tasks.register('checkShips', JavaExec) {
 tasks.named('check') { dependsOn 'checkShips' }
 
 tasks.register('checkBuildBalance', JavaExec) {
+    systemProperty 'galaxy.experimental', 'true'
     group = 'verification'
     classpath = sourceSets.saveCheck.runtimeClasspath
     mainClass = 'com.mrtgames.core.main.BuildBalance'

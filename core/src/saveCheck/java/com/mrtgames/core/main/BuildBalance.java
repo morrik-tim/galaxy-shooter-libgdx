@@ -44,6 +44,8 @@ public final class BuildBalance {
                     }
                     ship.equip(gear);
                     player.restoreFromCheckpoint(ship.snapshot(),0,Math.min(5,wave/20),0,4,mode,500,ship.maxArmor());
+                    if ((wave > 120) != (ship.evolution().ability() != null))
+                        throw new AssertionError("Порог способности MK IV на волне " + wave);
                     while (ship.hp()<ship.maxHp()) player.gainLife();
                     if (mode!=getGameMode() || ship.hp()!=ship.maxHp()) throw new AssertionError("Начальные условия");
                     long baseline=ship.stats().get(REPAIRED);

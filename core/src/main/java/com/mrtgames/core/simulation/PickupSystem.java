@@ -50,11 +50,12 @@ final class PickupSystem {
 
     void move() {
         if (GamePanel.powerUps.isEmpty()) return;
-        int strength = GamePanel.player.progress().evolution().count(Evolution.Hull.SINGULARITY);
+        var evolution = GamePanel.player.progress().evolution();
+        int strength = evolution.count(Evolution.Hull.SINGULARITY);
         int px = GamePanel.player.getX(), py = GamePanel.player.getY();
         for (int powerUpIndex = 0; powerUpIndex < GamePanel.powerUps.size(); powerUpIndex++) {
             var pickup = GamePanel.powerUps.get(powerUpIndex);
-            pickup.attract(px, py, strength);
+            pickup.attract(px, py, strength, evolution.hasAbility(Evolution.Hull.SINGULARITY));
             pickup.update();
         }
     }

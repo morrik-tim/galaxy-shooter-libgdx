@@ -277,7 +277,8 @@ public final class ShipProgress {
             elite++;
         }
         if (boss && bosses < Integer.MAX_VALUE) bosses++;
-        heal(evolution.count(Evolution.Hull.REAPER) + (kills % 4 == 0 ? active().repairPulse() : 0));
+        int drain = evolution.hasAbility(Evolution.Hull.REAPER) && hp * 2 < maxHp() ? 2 : 0;
+        heal(drain + evolution.count(Evolution.Hull.REAPER) + (kills % 4 == 0 ? active().repairPulse() : 0));
     }
     public int rank(SystemType system) { return levels[system.ordinal()]; }
     public int xp() { return xp; }
@@ -286,8 +287,9 @@ public final class ShipProgress {
     public int maxHp() { return evolution.hp(capacity(mode, rank(SystemType.HULL))); }
     public int maxArmor() { return evolution.armor(mode.getMaxArmor() + rank(SystemType.ARMOR) - 1); }
     public void damage() {
-        stats.add(RunStats.Key.TAKEN, Math.min(hp, HIT));
-        hp = Math.max(0, hp - HIT);
+        int loss = evolution.hasAbility(Evolution.Hull.FORTRESS) ? HIT - 5 : HIT;
+        stats.add(RunStats.Key.TAKEN, Math.min(hp, loss));
+        hp = Math.max(0, hp - loss);
         scars = Math.min(MAX_SCARS, scars + 1);
     }
     public void repair() { loadout = loadout.repaired(); heal(HIT + 4 * loadout.tier(Loadout.SetName.BASTION)); }

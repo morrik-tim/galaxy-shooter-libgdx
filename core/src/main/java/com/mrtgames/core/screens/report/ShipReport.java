@@ -161,7 +161,9 @@ public final class ShipReport {
                     120 + 160 * (index % 2), 318 + 22 * (index / 2), UiTheme.BODY_FONT, perk.color);
         }
         if (ship.breachThroughWave() > 0) line(g, "HULL LEAK THROUGH WAVE " + ship.breachThroughWave(), 361);
-        line(g, "EVOLUTION HISTORY", 384);
+        var ability = ship.evolution().ability();
+        if (ability == null) line(g, "EVOLUTION HISTORY", 384);
+        else UiTheme.drawCenteredText(g, ability.name() + "   /   " + ability.description(), CENTER, 384, UiTheme.LABEL_FONT, ability.color);
         if (history.isEmpty()) line(g, "MK I   ·   ORIGINAL HULL", 416);
         int start = page * PAGE_SIZE;
         for (int i = start; i < Math.min(start + PAGE_SIZE, history.size()); i++) {

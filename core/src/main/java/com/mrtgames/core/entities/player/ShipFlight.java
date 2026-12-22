@@ -1,5 +1,7 @@
 package com.mrtgames.core.entities.player;
 
+import com.mrtgames.core.entities.player.progression.Evolution.Hull;
+
 import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.main.GamePanel;
 
@@ -88,11 +90,14 @@ final class ShipFlight {
 
         double inputLength = Math.hypot(horizontalInput, verticalInput);
         double acceleration = CLASSIC_ACCELERATION * (1 + handling) * response * boost * FIXED_STEP_SECONDS / inputLength;
+        var evolution = player.progress().evolution();
+        if (shifting && evolution.hasAbility(Hull.OVERDRIVE)) acceleration *= 1.15;
+        double lateral = evolution.hasAbility(Hull.INTERCEPTOR) ? horizontalInput * 1.25 : horizontalInput;
         double heading = Math.toRadians(headingDegrees);
         double cos = Math.cos(heading);
         double sin = Math.sin(heading);
-        velocityX += (horizontalInput * cos - verticalInput * sin) * acceleration;
-        velocityY += (horizontalInput * sin + verticalInput * cos) * acceleration;
+        velocityX += (lateral * cos - verticalInput * sin) * acceleration;
+        velocityY += (lateral * sin + verticalInput * cos) * acceleration;
 
         limitSpeed(player, boost);
     }

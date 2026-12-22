@@ -91,14 +91,59 @@ public final class CollisionCheck {
         var missile = new Bullet(0,0,0,ship,true);
         check(!missile.piercing() && !missile.canBounce(),"Свойства ракеты");
         var shot = new Bullet(225,1,1,ship);
-        check(!shot.update() && shot.velocityX()>0 && shot.velocityY()>0 && !shot.canBounce(),"Отскок в углу");
+        check(shot.update() && !shot.reflected() && shot.canBounce(),"Угол не отражает пулю");
     }
 
     private static Enemy at(double x, double y) {
         return new Enemy(ShipSpec.drone(1),1) {
             @Override public double getX() { return x; }
             @Override public double getY() { return y; }
+            @Override public BossEncounter.Part contact(double px,double py,double radius) {
+                return Math.hypot(px-x,py-y) <= 10 ? BossEncounter.Part.CORE : MISS;
+            }
         };
+    }
+
+    private static void ricochet() {
+        var ship = new ShipProgress();
+        ship.upgrade(Perk.BOUNCE);
+        var first = at(110,100);
+        enemies.add(first);
+        var alone = new Bullet(0,100,100,ship);
+        check(alone.registerHit(first) && alone.bounceFrom(first) && alone.velocityX()==-7,"Отражение от корпуса");
+        check(!alone.registerHit(first) && !alone.bounceFrom(first),"Повторный контакт");
+        var victim = at(100,135);
+        enemies.add(victim);
+        var combat = new CombatResolver();
+        var live = new Bullet(0,100,100,ship);
+        bullets.add(live);
+        int hp = victim.remainingHealth();
+        combat.resolve(RivalFleet.EMPTY,1,42);
+        check(live.reflected() && live.velocityY()==7 && victim.remainingHealth()==hp,"Смена курса после урона");
+        for (int step=1;step<=4;step++) {
+            check(!live.update(),"Пуля остаётся в поле");
+            combat.resolve(RivalFleet.EMPTY,1,42);
+            if (step<4) check(victim.remainingHealth()==hp,"Нет мгновенного урона");
+        }
+        check(bullets.isEmpty() && victim.remainingHealth()==hp-100,"Рикошет наносит один удар по второй цели");
+        enemies.clear();
+        first=at(110,100);
+        enemies.add(first);
+        var dead = at(100,103);
+        dead.hit(100000);
+        enemies.add(dead);
+        var next = at(100,135);
+        var last = at(170,135);
+        enemies.add(last);
+        enemies.add(next);
+        ship.upgrade(Perk.BOUNCE);
+        var shot = new Bullet(0,100,100,ship);
+        check(shot.registerHit(first) && shot.bounceFrom(first) && shot.velocityY()==7,"К ближайшей живой цели");
+        for (int i=0;i<5;i++) check(!shot.update(),"Полёт до второй цели");
+        check(shot.registerHit(next) && shot.bounceFrom(next) && shot.velocityX()==7,"Исключение первой цели");
+        check(!shot.registerHit(first) && !shot.registerHit(next) && !shot.canBounce(),"История попаданий");
+        check(shot.registerHit(last) && shot.isConsumed() && shot.contacts()==3,"Два отскока и три попадания");
+        enemies.clear();
     }
 
     private static void guidance() {
@@ -157,6 +202,7 @@ public final class CollisionCheck {
         a_hit.setLevel(0);
         grid();
         penetration();
+        ricochet();
         guidance();
         order();
         System.out.println("Collision checks passed");

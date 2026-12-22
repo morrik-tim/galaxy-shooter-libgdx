@@ -14,10 +14,10 @@ public class Bullet {
     private double dx;
     private double dy;
     private int bounces;
-    private final int penetration;
+    private int penetration;
+    private static final double SPEED = 7;
     private Enemy firstHit;
     private Enemy[] otherHits;
-    private int hits;
     private int contacts, contactsAtBounce, kills;
     private boolean reflected, waveSpent, scrapSpent;
     public boolean reflected() { return reflected; }
@@ -59,25 +59,72 @@ public class Bullet {
         this.x = x;
         this.y = y;
         double rad = Math.toRadians(angle);
-        double speed = 7.0;
-        this.dx = Math.cos(rad) * speed;
-        this.dy = Math.sin(rad) * speed;
+        this.dx = Math.cos(rad) * SPEED;
+        this.dy = Math.sin(rad) * SPEED;
     }
 
-    /** Одна цель получает урон только раз, даже при возврате через тот же корабль. */
+    private boolean alreadyHit(Enemy enemy) {
+        if (enemy == firstHit) return true;
+        for (int i = 1; i < contacts; i++) if (otherHits[i-1] == enemy) return true;
+        return false;
+    }
+
+    /** На каждом попадании тратим либо отскок, либо пробитие. */
     public boolean registerHit(Enemy enemy) {
-        if (consumed || enemy == firstHit) return false;
-        for (int i = 1; i < hits; i++) if (otherHits[i-1] == enemy) return false;
-        contacts++;
-        if (hits == penetration) consume();
+        if (consumed || alreadyHit(enemy)) return false;
+        if (bounces == 0 && penetration == 0) {
+            contacts++;
+            consume();
+            return true;
+        }
+        if (contacts == 0) firstHit = enemy;
         else {
-            // До второго пробития массив не нужен. Рикошет не даёт повторно поразить ту же цель.
-            if (hits == 0) firstHit = enemy;
-            else {
-                if (otherHits == null) otherHits = new Enemy[penetration - 1];
-                otherHits[hits-1] = enemy;
+            if (otherHits == null) otherHits = new Enemy[penetration + bounces];
+            otherHits[contacts-1] = enemy;
+        }
+        contacts++;
+        if (bounces == 0) penetration--;
+        return true;
+    }
+
+    /** Вызывается после урона и взрывов, чтобы выбрать выжившую цель.
+     * Направление задаём один раз, движения врага пуля не отслеживает. */
+    public boolean bounceFrom(Enemy source) {
+        if (consumed || bounces == 0 || contactsAtBounce == contacts) return false;
+        bounces--;
+        reflected = true;
+        contactsAtBounce = contacts;
+        double nearest = Double.POSITIVE_INFINITY;
+        double vx = 0, vy = 0;
+        for (int i = 0; i < GamePanel.enemies.size(); i++) {
+            Enemy next = GamePanel.enemies.get(i);
+            if (next.isDead() || alreadyHit(next)) continue;
+            double tx = next.getX(), ty = next.getY();
+            if (tx < 0 || tx > GamePanel.fieldWidth() || ty < 0 || ty > GamePanel.HEIGHT) continue;
+            double sx = tx - x, sy = ty - y;
+            double distance = sx*sx + sy*sy;
+            if (distance > 0 && distance < nearest) {
+                nearest = distance;
+                vx = sx;
+                vy = sy;
             }
-            hits++;
+        }
+        if (nearest < Double.POSITIVE_INFINITY) {
+            double scale = SPEED / Math.sqrt(nearest);
+            dx = vx * scale;
+            dy = vy * scale;
+        } else {
+            // Отражение от касательной к корпусу. В центре нормаль не определена.
+            double nx = x - source.getX(), ny = y - source.getY();
+            double norm = nx*nx + ny*ny;
+            if (norm < 1e-8) {
+                dx = -dx;
+                dy = -dy;
+            } else {
+                double factor = 2 * (dx*nx + dy*ny) / norm;
+                dx -= factor*nx;
+                dy -= factor*ny;
+            }
         }
         return true;
     }
@@ -123,26 +170,8 @@ public class Bullet {
         }
         this.x += this.dx;
         this.y += this.dy;
-        boolean wallX = x < 0 || x > GamePanel.fieldWidth();
-        boolean wallY = y < 0 || y > GamePanel.HEIGHT;
-        if (!wallX && !wallY) return false;
-        if (bounces == 0) {
-            double r = radius();
-            return x < -r || x > GamePanel.fieldWidth() + r || y < -r || y > GamePanel.HEIGHT + r;
-        }
-        // В углу отражаем обе координаты, сохраняя остаток шага и списывая один отскок.
-        bounces--;
-        reflected = true;
-        contactsAtBounce = contacts;
-        if (wallX) {
-            x = x < 0 ? -x : 2 * GamePanel.fieldWidth() - x;
-            dx = -dx;
-        }
-        if (wallY) {
-            y = y < 0 ? -y : 2 * GamePanel.HEIGHT - y;
-            dy = -dy;
-        }
-        return false;
+        double r = radius();
+        return x < -r || x > GamePanel.fieldWidth() + r || y < -r || y > GamePanel.HEIGHT + r;
     }
 
     /** Направление после наведения или отскока нужно для ориентации следа. */

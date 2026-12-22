@@ -593,8 +593,9 @@ public final class ProgressSaveCheck {
         var first = new Enemy(ShipSpec.drone(100), 1);
         var second = new Enemy(ShipSpec.drone(200), 1);
         check(shot.registerHit(first) && !shot.isConsumed(), "Пробитие");
-        check(!shot.update() && shot.getX() < 399 && !shot.registerHit(first), "Повтор после отскока");
-        check(shot.registerHit(second) && shot.isConsumed(), "Вторая цель");
+        check(shot.bounceFrom(first) && !shot.registerHit(first), "Повтор после отскока");
+        check(shot.registerHit(second) && !shot.isConsumed(), "Пробитие после отскока");
+        check(shot.registerHit(new Enemy(ShipSpec.drone(300),1)) && shot.isConsumed(), "Третья цель");
         for (var perk : Perk.ALL) {
             for (int i = ship.perk(perk); i < Perk.LIMIT; i++) check(ship.upgrade(perk), "Улучшение");
             check(!ship.upgrade(perk), "Лимит бонуса");

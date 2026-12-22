@@ -72,7 +72,7 @@ public final class CombatResolver {
         GamePanel.bullets.removeIf(CONSUMED_BULLET);
     }
 
-    /** Возвращает true только если после попадания снаряд больше не летит. */
+    /** После рикошета новая траектория проверяется со следующего шага симуляции. */
     private static boolean hit(Bullet shot, Enemy enemy) {
         var part = enemy.contact(shot.getX(), shot.getY(), shot.getR());
         if (part == BossEncounter.Part.MISS || !shot.registerHit(enemy)) return false;
@@ -106,7 +106,7 @@ public final class CombatResolver {
         stats.add(shot.missile ? Key.MISSILE : Key.GUN, dealt);
         if (part == BossEncounter.Part.ENGINE) stats.add(Key.ENGINE, dealt);
         if (part == BossEncounter.Part.REACTOR) stats.add(Key.REACTOR, dealt);
-        return shot.isConsumed();
+        return shot.isConsumed() || shot.bounceFrom(enemy);
     }
 
     /** На один снаряд разрешена одна вторичная волна и одна дополнительная деталь.

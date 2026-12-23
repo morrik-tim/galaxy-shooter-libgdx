@@ -34,7 +34,7 @@ public final class ProgressSave {
     private static final long RETRY_INTERVAL_NANOS = 500_000_000L;
 
     public ProgressSave() {
-        this(GameDataDirectory.resolve("progress.sav"));
+        this(GameDataDirectory.resolve(GameDataDirectory.profileName()));
     }
 
     ProgressSave(Path file) {
@@ -321,6 +321,8 @@ public final class ProgressSave {
     }
 
     /** Последняя попытка перед закрытием, даже если задержка после ошибки ещё не истекла. */
+    public boolean pendingWrite() { return pending != Pending.NONE; }
+
     public void flushPendingWrite() {
         if (pending != Pending.NONE) write();
     }

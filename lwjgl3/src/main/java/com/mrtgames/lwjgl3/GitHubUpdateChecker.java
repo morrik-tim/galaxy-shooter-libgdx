@@ -3,6 +3,10 @@ package com.mrtgames.lwjgl3;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.mrtgames.core.main.GameVersion;
+import com.mrtgames.core.main.GameDataDirectory;
+import com.mrtgames.core.screens.settings.VersionMenu;
+import java.util.ArrayList;
+import java.util.List;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,7 +28,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Проверяет публичный GitHub-релиз и при согласии устанавливает новую версию. */
-final class GitHubUpdateChecker {
+final class GitHubUpdateChecker implements VersionMenu.Source {
     private static final URI LATEST_RELEASE_URI = URI.create(
             "https://api.github.com/repos/morrik-tim/galaxy-shooter-libgdx/releases/latest");
     private static final String RELEASE_DOWNLOAD_BASE =
@@ -39,8 +43,6 @@ final class GitHubUpdateChecker {
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
-    private GitHubUpdateChecker() {
-    }
 
     /**
      * Возвращает true, если нужно продолжить обычный запуск игры.
@@ -48,7 +50,7 @@ final class GitHubUpdateChecker {
      */
     static boolean checkAndUpdate() {
         // Переносная тестовая сборка не должна запускать установщик стабильной версии.
-        if (Boolean.getBoolean("galaxy.experimental") || !isInstalledApplication()) return true;
+        if (!new GitHubUpdateChecker().installed()) return true;
 
         Release release;
         try {
@@ -123,11 +125,74 @@ final class GitHubUpdateChecker {
                 .directory(cache.toFile()).start();
     }
 
-    /** Читает стабильный релиз и находит установщик текущего формата. */
+    @Override public boolean installed() {
+        return !GameDataDirectory.labPackage() && isInstalledApplication()
+                && Files.isRegularFile(GameDataDirectory.resolve("Galaxy Shooter.exe"))
+                && Files.isRegularFile(GameDataDirectory.resolve("app/UpdateInstaller.exe"));
+    }
+
+    private static List<Release> catalog(boolean experimental) throws IOException, InterruptedException {
+        var result = new ArrayList<Release>();
+        for (int page = 1; page <= 20; page++) {
+            URI uri = LATEST_RELEASE_URI.resolve("../releases?per_page=50&page=" + page);
+            var query = request(uri, Duration.ofSeconds(12), "application/vnd.github+json");
+            var list = new JsonReader().parse(readText(query, 4 * 1024 * 1024));
+            if (!list.isArray()) throw new IOException("Некорректный ответ GitHub");
+            for (var item = list.child; item != null; item = item.next) {
+                var release = parseRelease(item, experimental);
+                if (release != null && compare(release.version(), "1.4.1") >= 0) result.add(release);
+            }
+            if (list.size < 50) break;
+        }
+        result.sort((a, b) -> compare(b.version(), a.version()));
+        return result;
+    }
+
+    @Override public List<VersionMenu.Build> releases() throws Exception {
+        return UpdateRetry.run(2, () -> catalog(Boolean.getBoolean("galaxy.experimental")), n -> {}).stream()
+                .filter(r -> compareVersions(r.version()) != 0)
+                .map(r -> new VersionMenu.Build(r.version(), r.experimental(), progress -> install(r, progress)))
+                .toList();
+    }
+
+    private void install(Release release, IntConsumer progress) throws Exception {
+
+        String digest = UpdateRetry.run(3, () -> readExpectedDigest(release), n -> {});
+        Path installer = UpdateRetry.run(3, () -> downloadInstaller(release, digest, progress), n -> {});
+        try {
+            if (!installed()) {
+                // У переносной копии нет собственного MSI. Показываем обычное окно установки Windows.
+                if (!calculateSha256(installer).equalsIgnoreCase(digest)) throw new IOException("SHA-256");
+                new ProcessBuilder(installer.toString()).directory(installer.getParent().toFile()).start();
+                return;
+            }
+            // Отдельная долговременная копия на случай несовместимого формата старой игры.
+            var folder = Files.createDirectories(GameDataDirectory.resolve("backups"));
+            var backup = Files.createTempDirectory(folder, GameVersion.VERSION + "-");
+            for (String name : List.of("progress.sav", "experimental.sav", "rec.score", "rec.txt")) {
+                Path file = GameDataDirectory.resolve(name);
+                if (!Files.notExists(file)) Files.copy(file, backup.resolve(name));
+            }
+            rememberIgnoredVersion("");
+            startUpdateInstaller(installer, release.version(), digest);
+        } catch (Exception e) {
+            Files.deleteIfExists(installer);
+            throw e;
+        }
+    }
+
+    /** Экспериментальный канал включает также предварительные выпуски. */
     private static Release fetchLatestRelease() throws IOException, InterruptedException {
+        if (Boolean.getBoolean("galaxy.experimental"))
+            return catalog(true).stream().findFirst().orElse(null);
         HttpRequest request = request(LATEST_RELEASE_URI, CHECK_TIMEOUT, "application/vnd.github+json");
         JsonValue root = new JsonReader().parse(readText(request, 2 * 1024 * 1024));
-        if (root.getBoolean("draft", false) || root.getBoolean("prerelease", false)) return null;
+        return parseRelease(root, false);
+    }
+
+    static Release parseRelease(JsonValue root, boolean experimental) throws IOException {
+        boolean preview = root.getBoolean("prerelease", false);
+        if (root.getBoolean("draft", false) || (preview && !experimental)) return null;
 
         String tag = root.getString("tag_name", "");
         String version = tag.replaceFirst("(?i)^v", "");
@@ -145,8 +210,8 @@ final class GitHubUpdateChecker {
                 if (checksumName.equals(name)) checksum = readAsset(asset, tag, name);
             }
         }
-        if (installer == null) throw new IOException("В релизе нет установщика " + installerName);
-        return new Release(version, tag, installer, checksum, root.getString("body", ""));
+        if (installer == null || installer.size() <= 0 || installer.size() > MAX_INSTALLER_SIZE) return null;
+        return new Release(version, tag, installer, checksum, root.getString("body", ""), preview);
     }
 
     private static Asset readAsset(JsonValue json, String tag, String name) throws IOException {
@@ -180,7 +245,7 @@ final class GitHubUpdateChecker {
     private static String readText(HttpRequest request, int limit) throws IOException, InterruptedException {
         var response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
         try (InputStream input = response.body()) {
-            boolean valid = request.uri().equals(LATEST_RELEASE_URI)
+            boolean valid = "api.github.com".equalsIgnoreCase(request.uri().getHost())
                     ? "api.github.com".equalsIgnoreCase(response.uri().getHost())
                     : !isUntrustedGitHubHost(response.uri().getHost());
             UpdateRetry.validate(valid, response.statusCode());
@@ -328,9 +393,11 @@ final class GitHubUpdateChecker {
     }
 
     /** Сравнивает три числовые части версии, а не строки лексикографически. */
-    private static int compareVersions(String first) {
+    private static int compareVersions(String first) { return compare(first, GameVersion.VERSION); }
+
+    static int compare(String first, String second) {
         String[] firstParts = first.split("\\.");
-        String[] secondParts = GameVersion.VERSION.split("\\.");
+        String[] secondParts = second.split("\\.");
         for (int index = 0; index < 3; index++) {
             int comparison = Long.compare(Long.parseLong(firstParts[index]), Long.parseLong(secondParts[index]));
             if (comparison != 0) return comparison;
@@ -338,7 +405,7 @@ final class GitHubUpdateChecker {
         return 0;
     }
 
-    private record Release(String version, String tag, Asset installer, Asset checksum, String notes) {
+    record Release(String version, String tag, Asset installer, Asset checksum, String notes, boolean experimental) {
     }
 
     private record Asset(String name, URI downloadUri, long size, String digest) {

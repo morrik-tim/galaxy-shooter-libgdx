@@ -25,7 +25,7 @@ public final class GameSettings {
 
     /** Отпускание Esc после выхода из привязок не должно закрыть и настройки. */
     public static void onKeyReleased(int keycode) {
-        if (keycode == com.badlogic.gdx.Input.Keys.ESCAPE && !ignoreEscapeRelease) open = false;
+        if (keycode == com.badlogic.gdx.Input.Keys.ESCAPE && !ignoreEscapeRelease && !VersionMenu.back()) open = false;
         ignoreEscapeRelease = false;
     }
 
@@ -58,9 +58,10 @@ public final class GameSettings {
     private static final MenuButton DISPLAY = new MenuButton(200, 260, 270, 38);
     private static final MenuButton SYNC = new MenuButton(200, 313, 270, 38);
     private static final MenuButton QUALITY = new MenuButton(200, 366, 270, 38);
-    private static final MenuButton BINDINGS = new MenuButton(200, 434, 270, 38);
-    private static final MenuButton BACK = new MenuButton(281, 505, 110, 38);
-    private static final MenuButton REPORT = new MenuButton(139, 505, 150, 38);
+    private static final MenuButton BINDINGS = new MenuButton(200, 431, 270, 32);
+    private static final MenuButton VERSIONS = new MenuButton(200, 471, 270, 32);
+    private static final MenuButton BACK = new MenuButton(281, 515, 110, 38);
+    private static final MenuButton REPORT = new MenuButton(139, 515, 150, 38);
     private static boolean reportRequested;
 
     public static boolean takeReportRequest() {
@@ -92,6 +93,8 @@ public final class GameSettings {
     public static void update() {
         if (!GamePanel.leftMouse) return;
         Sfx.CLICK.play();
+        if (VersionMenu.open) { VersionMenu.update(); return; }
+        if (VERSIONS.clicked()) { VersionMenu.show(); return; }
         int nextMusic = MUSIC.update(music);
         int nextEffects = EFFECTS.update(effects);
         if (music != nextMusic || effects != nextEffects) {
@@ -124,6 +127,7 @@ public final class GameSettings {
     }
 
     public static void draw(UiCanvas g) {
+        if (VersionMenu.open) { VersionMenu.draw(g); return; }
         UiTheme.drawPanel(g, 200, 300, 360, 530);
         UiTheme.drawTitle(g, "SETTINGS", 200, 99, UiTheme.CYAN);
         MUSIC.draw(g, "MUSIC", music);
@@ -139,6 +143,7 @@ public final class GameSettings {
         };
         UiTheme.drawCenteredText(g, materials, 200, 404, UiTheme.LABEL_FONT, UiTheme.MUTED);
         BINDINGS.draw(g, "CONTROLS");
+        VERSIONS.draw(g, "VERSIONS");
         REPORT.draw(g, "REPORT BUG");
         BACK.draw(g, "BACK");
     }

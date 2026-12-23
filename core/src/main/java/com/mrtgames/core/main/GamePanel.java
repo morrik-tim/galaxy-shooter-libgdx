@@ -119,7 +119,25 @@ public class GamePanel
     /** Создаёт игрока, списки объектов, экраны и заранее загружает звуки. */
     public void initialize() {
         initializeRun(new ProgressSave());
+        com.mrtgames.core.screens.settings.VersionMenu.onSwitch(this::switchChannel);
         initializeAudio();
+    }
+
+    /** Меняем профиль только в главном меню, после записи отложенного рекорда. */
+    private void switchChannel() {
+        if (states != STATES.MENUDEF) throw new IllegalStateException();
+        flushProfile();
+        if (session.profile.pendingWrite()) throw new IllegalStateException();
+        boolean lab = Boolean.getBoolean("galaxy.experimental");
+        System.setProperty("galaxy.experimental", Boolean.toString(!lab));
+        try {
+            var next = new ProgressSave();
+            java.nio.file.Files.writeString(GameDataDirectory.resolve("channel.txt"), lab ? "stable" : "experimental");
+            initializeRun(next);
+        } catch (java.io.IOException | RuntimeException e) {
+            System.setProperty("galaxy.experimental", Boolean.toString(lab));
+            throw new IllegalStateException(e);
+        }
     }
 
     GameSimulation initializeRun(ProgressSave savedProfile) {

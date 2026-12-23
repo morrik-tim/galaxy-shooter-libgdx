@@ -140,6 +140,14 @@ public final class InterfaceCheck {
         GameSettings.load();
         if (!GameSettings.detail().name().equals("HIGH")) throw new AssertionError("Default quality");
         capture("settings");
+        mouseX = 200;
+        mouseY = 471;
+        leftMouse = true;
+        GameSettings.update();
+        leftMouse = false;
+        capture("versions");
+        GameSettings.onKeyReleased(com.badlogic.gdx.Input.Keys.ESCAPE);
+        if (!GameSettings.open) throw new AssertionError("Versions back navigation");
         for (String expected : new String[]{"AUTO","LOW","MEDIUM","HIGH"}) {
             mouseX=200;
             mouseY=366;
@@ -200,6 +208,16 @@ public final class InterfaceCheck {
                     .with(Slot.LEFT_SIDE,Part.RICOCHET_LEFT_SIDE).with(Slot.RIGHT_SIDE,Part.RICOCHET_RIGHT_SIDE)
                     .with(Slot.COCKPIT,Part.PLASMA_COCKPIT).with(Slot.STERN,Part.PLASMA_STERN));
             capture("mixed-sets");
+            mouseX = 319;
+            mouseY = 243;
+            shipReport.update();
+            capture("hull-slot");
+            mouseX = 200;
+            mouseY = 495;
+            shipReport.update();
+            capture("set-links");
+            shipReport.close();
+            mouseY = 504;
             shipReport.close();
             mouseX = 274;
             shipReport.update();
@@ -269,6 +287,17 @@ public final class InterfaceCheck {
         evolutionMenu=null;
         states=STATES.GAMEOVER;
         capture("game-over");
+        mouseX = 200;
+        mouseY = 494;
+        leftMouse = true;
+        if (!shipReport.openIfClicked(494)) throw new AssertionError("Final report");
+        mouseY = 485;
+        shipReport.update();
+        capture("final-build");
+        shipReport.close();
+        shipReport.close();
+        leftMouse = false;
+        if (states != STATES.GAMEOVER) throw new AssertionError("Final build navigation");
         states=STATES.CONFIRM_RESTART;
         capture("confirm");
         states=STATES.PLAY;

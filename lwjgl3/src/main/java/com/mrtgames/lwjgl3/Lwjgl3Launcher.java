@@ -21,6 +21,10 @@ public final class Lwjgl3Launcher {
 
     /** Настраивает размер и частоту кадров окна, затем передаёт управление LibGDX. */
     public static void main(String[] args) {
+        if (System.getProperty("java.net.useSystemProxies") == null)
+            System.setProperty("java.net.useSystemProxies", "true");
+        GameDataDirectory.loadChannel();
+        com.mrtgames.core.screens.settings.VersionMenu.configure(new GitHubUpdateChecker());
         // Игра и помощник Windows по очереди владеют одним профилем. Другие установки независимы.
         try (var channel = openSession(sessionId()); var lock = channel.tryLock(0, 1, false)) {
             if (lock == null) {
@@ -29,7 +33,7 @@ public final class Lwjgl3Launcher {
             }
             if (GitHubUpdateChecker.checkAndUpdate()) runGame();
         } catch (RuntimeException | LinkageError failure) {
-            failure.ввввввprintStackTrace();
+            failure.printStackTrace();
             try {
                 showLaunchError("Игра остановлена. Диагностика сохранена в\n" + Diagnostics.crash(failure));
             } catch (IOException | RuntimeException | LinkageError unavailable) {

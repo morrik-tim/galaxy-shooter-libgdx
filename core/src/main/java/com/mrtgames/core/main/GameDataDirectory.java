@@ -8,6 +8,22 @@ import java.nio.file.Path;
 public final class GameDataDirectory {
     private static final Path DIRECTORY = locateDirectory();
 
+    private static final boolean LAB_PACKAGE = Boolean.getBoolean("galaxy.experimental");
+
+    public static boolean labPackage() { return LAB_PACKAGE; }
+    public static String profileName() {
+        if (Boolean.getBoolean("galaxy.experimental") == LAB_PACKAGE) return "progress.sav";
+        return LAB_PACKAGE ? "stable.sav" : "experimental.sav";
+    }
+
+    public static void loadChannel() {
+        try {
+            String name = Files.readString(resolve("channel.txt")).trim();
+            if (name.equals("experimental") || name.equals("stable"))
+                System.setProperty("galaxy.experimental", Boolean.toString(name.equals("experimental")));
+        } catch (java.io.IOException ignored) { /* Первый запуск использует канал сборки. */ }
+    }
+
     private GameDataDirectory() {
     }
 

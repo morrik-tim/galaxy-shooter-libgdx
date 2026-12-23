@@ -110,6 +110,18 @@ public final class UpdateCheck {
 
     public static void main(String[] args) throws Exception {
         retryChecks();
+        var sample = new com.badlogic.gdx.utils.JsonReader().parse("""
+            {"tag_name":"v2.10.0","prerelease":true,"assets":[{"name":"Galaxy-Shooter-2.10.0-Setup.exe",
+            "size":123,"browser_download_url":"https://github.com/morrik-tim/galaxy-shooter-libgdx/releases/download/v2.10.0/Galaxy-Shooter-2.10.0-Setup.exe"}]}
+            """);
+        if (GitHubUpdateChecker.parseRelease(sample,false) != null ||
+                !GitHubUpdateChecker.parseRelease(sample,true).experimental() ||
+                GitHubUpdateChecker.compare("2.10.0","2.9.9") <= 0) throw new AssertionError("Channel filter");
+        sample.get("assets").child.get("browser_download_url").set("https://example.org/setup.exe");
+        try {
+            GitHubUpdateChecker.parseRelease(sample,true);
+            throw new AssertionError("Unexpected download host accepted");
+        } catch (IOException expected) { }
         transfer("abc", HASH, true);
         transfer("ab", HASH, false);
         transfer("abcd", HASH, false);

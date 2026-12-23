@@ -142,20 +142,30 @@ public final class Loadout {
     public int frost() { return tier(SetName.CRYO); }
     private static String seconds(int halves) { return halves/2 + (halves%2==0 ? "S" : ".5S"); }
 
+    /** Подпись текущей или следующей ступени. Неработающие детали не идут в зачёт. */
+    public static String effect(SetName set, int tier) {
+        if (tier <= 0) return "INACTIVE";
+        return switch (set) {
+            case BASTION -> "REPAIR +" + 4 * tier;
+            case ARSENAL -> "MSL x" + (4 + tier);
+            case DEADEYE -> "DMG +" + 3 * tier + "%";
+            case INFERNO -> "BURN +" + tier * 5 + "%";
+            case PLASMA -> "EMP +" + seconds(tier);
+            case RICOCHET -> "BNC +" + tier + " / " + BANK_RANGE + " U";
+            case REAPER -> "+" + tier + "HP/4K";
+            case VELOCITY -> "THR +" + 3 * tier + "%";
+            case CRYO -> "ICE +" + seconds(tier);
+            case DEMOLITION -> "AOE " + 10 * tier + "%";
+            case NONE -> "";
+        };
+    }
+
     public String bonuses() {
         var summary = new StringJoiner("   ");
-        if (fireTier() > 0) summary.add("BURN +" + fireTier()*5 + "%");
-        if (missileFactor() > 4) summary.add("MSL x" + missileFactor());
-        if (tier(SetName.BASTION) > 0) summary.add("FIX +" + 4*tier(SetName.BASTION));
-        if (tier(SetName.DEADEYE) > 0) summary.add("DMG +" + precisionBonus() + "%");
-        if (ricochets()>0) summary.add("BNC +" + ricochets() + " / " + BANK_RANGE + " U");
-        if (blastPercent()>0) summary.add("AOE " + blastPercent() + "%");
-        if (repairPulse()>0) summary.add("+" + repairPulse() + "HP/4K");
-        if (boost()>0) summary.add("THR +" + boost() + "%");
-        if (plasma()>0) summary.add("EMP +" + seconds(plasma()));
-        if (frost()>0) summary.add("ICE +" + seconds(frost()));
+        for (var set : SetName.values()) if (tier(set) > 0) summary.add(effect(set, tier(set)));
         return summary.length() == 0 ? "SET BONUS AT 2 PARTS" : summary.toString();
     }
+
     private final int mass;
     private final Loadout active;
     public Loadout active() { return active; }

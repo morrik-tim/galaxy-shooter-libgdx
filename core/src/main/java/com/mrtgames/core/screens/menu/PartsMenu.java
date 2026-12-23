@@ -91,15 +91,30 @@ public final class PartsMenu {
             UiTheme.drawCenteredText(g, part.rarity + "   /   " + part.set + "   " + next.count(part.set) + " PCS",
                     200, y+5, UiTheme.LABEL_FONT, COLORS[part.rarity.ordinal()]);
             var current = player.progress().loadout().at(part.slot);
-            String change = current.part()==part
-                    ? (current.broken() ? "REPAIR + UPGRADE" : "UPGRADE") + (part.improvesThrust() ? " +3% THRUST" : " +3% DMG")
+            String change = current.part() == part ? (current.broken() ? "REPAIR + UPGRADE" : "UPGRADE")
                     : "REPLACES " + current.label();
-            UiTheme.drawCenteredText(g, change + "   /   " + part.slot, 200, y+25, UiTheme.LABEL_FONT, UiTheme.MUTED);
-            UiTheme.drawCenteredText(g, String.format(Locale.ROOT, "DMG %d%%    LOAD %.1f KG    THRUST %.1f%%",
-                    player.damagePercent(next), player.payloadKg(next), 100*player.thrustFactor(next)),
+            UiTheme.drawCenteredText(g, change + "   /   " + part.slot.name().replace('_', ' '),
+                    200, y+25, UiTheme.LABEL_FONT, UiTheme.MUTED);
+            UiTheme.drawCenteredText(g, String.format(Locale.ROOT, "DMG %+d pp    LOAD %+.1f KG    THRUST %+.1f pp",
+                    player.damagePercent(next) - player.damagePercent(), player.payloadKg(next) - player.payloadKg(),
+                    100 * (player.thrustFactor(next) - player.thrustFactor())),
                     200, y+46, UiTheme.LABEL_FONT, UiTheme.TEXT);
         }
-        UiTheme.drawCenteredText(g, choice().bonuses(), 200, 482, UiTheme.LABEL_FONT, UiTheme.GOLD);
+        var gear = player.progress().loadout();
+        var pick = options.get(selected);
+        var previous = gear.at(pick.slot).part().set;
+        var next = choice();
+        String gain = pick.set + "   /   " + (next.tier(pick.set) == 0 ? "1 MORE TO ACTIVATE" :
+                Loadout.effect(pick.set, next.tier(pick.set)));
+        UiTheme.drawCenteredText(g, gain, 200, 470, UiTheme.LABEL_FONT, UiTheme.GOLD);
+        if (previous != pick.set && gear.tier(previous) > next.tier(previous)) {
+            UiTheme.drawCenteredText(g, previous + "   " + Loadout.effect(previous, gear.tier(previous)) +
+                    "  >  " + Loadout.effect(previous, next.tier(previous)), 200, 490, UiTheme.LABEL_FONT, UiTheme.DANGER);
+        } else {
+            UiTheme.drawCenteredText(g, String.format(Locale.ROOT, "RESULT   %d%% DMG   %.1f KG   %.1f%% THRUST",
+                    player.damagePercent(next), player.payloadKg(next), 100 * player.thrustFactor(next)),
+                    200, 490, UiTheme.LABEL_FONT, UiTheme.CYAN);
+        }
         UiTheme.drawButton(g, "INSTALL", 200, 525, 285, 42, false, true);
     }
 }

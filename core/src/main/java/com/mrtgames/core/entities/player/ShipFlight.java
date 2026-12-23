@@ -76,9 +76,8 @@ final class ShipFlight {
         double boost = this.shifting ? BOOST_MULTIPLIER : 1.0;
         int horizontalInput = (this.right ? 1 : 0) - (this.left ? 1 : 0);
         int verticalInput = (this.down ? 1 : 0) - (this.up ? 1 : 0);
-        double handling = Player.softLimit((1 + player.progress().upgrades(HANDLING) * .10)
-                * player.progress().evolution().handling(), 1.65, 2.2) - 1;
-        double response = player.thrustFactor() * (player.fault() == ShipFault.MANEUVER ? .75 : 1);
+        double handling = handling(player);
+        double response = response(player);
         // Плавное зажигание и затухание, дрейф без тяги не разжигает сопло.
         float demand=verticalInput<0 ? (float)Math.min(1,.78*response*boost/Math.hypot(horizontalInput,1)) : 0;
         exhaust+=(demand-exhaust)*(demand>exhaust ? .34f : .19f);
@@ -91,10 +90,8 @@ final class ShipFlight {
         }
 
         double inputLength = Math.hypot(horizontalInput, verticalInput);
-        double acceleration = CLASSIC_ACCELERATION * (1 + handling) * response * boost * FIXED_STEP_SECONDS / inputLength;
-        var evolution = player.progress().evolution();
-        if (shifting && evolution.hasAbility(Hull.OVERDRIVE)) acceleration *= 1.15;
-        double lateral = evolution.hasAbility(Hull.INTERCEPTOR) ? horizontalInput * 1.25 : horizontalInput;
+        double acceleration = acceleration(player, handling, response, boost) * FIXED_STEP_SECONDS / inputLength;
+        double lateral = horizontalInput * lateralFactor(player);
         double heading = Math.toRadians(headingDegrees);
         double cos = Math.cos(heading);
         double sin = Math.sin(heading);
@@ -102,6 +99,32 @@ final class ShipFlight {
         velocityY += (lateral * sin + verticalInput * cos) * acceleration;
 
         limitSpeed(player, boost);
+    }
+
+    private static double handling(Player player) {
+        return Player.softLimit((1 + player.progress().upgrades(HANDLING) * .10)
+                * player.progress().evolution().handling(), 1.65, 2.2) - 1;
+    }
+
+    private static double response(Player player) {
+        return player.thrustFactor() * (player.fault() == ShipFault.MANEUVER ? .75 : 1);
+    }
+
+    private double acceleration(Player player, double handling, double response, double boost) {
+        double base = CLASSIC_ACCELERATION * (1 + handling) * response * boost;
+        return shifting && player.progress().evolution().hasAbility(Hull.OVERDRIVE) ? base * 1.15 : base;
+    }
+
+    private static double lateralFactor(Player player) {
+        return player.progress().evolution().hasAbility(Hull.INTERCEPTOR) ? 1.25 : 1;
+    }
+
+    double forwardAcceleration(Player player) {
+        return acceleration(player, handling(player), response(player), shifting ? BOOST_MULTIPLIER : 1);
+    }
+
+    double lateralAcceleration(Player player) {
+        return forwardAcceleration(player) * lateralFactor(player);
     }
 
     double cruiseSpeed(Player player) {

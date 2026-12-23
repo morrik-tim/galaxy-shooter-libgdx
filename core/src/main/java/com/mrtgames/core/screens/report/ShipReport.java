@@ -24,10 +24,20 @@ public final class ShipReport {
     private int page;
     private int refitPage;
     private static final int REFITS_PER_PAGE = 6;
-    private enum Page { REFITS, BUILD, STATS, MODULES, REPORT, DOSSIER, GUIDE }
+    private enum Page { REFITS, LINKS, BUILD, STATS, MODULES, REPORT, DOSSIER, GUIDE }
     private Page section = Page.REPORT;
     private final EnemyGuide guide = new EnemyGuide();
     private int officer;
+    private final BuildView build = new BuildView();
+    private Page buildSource;
+    private static final MenuButton MAP = new MenuButton(201, 485, 66, 32);
+    private static final MenuButton LINKS = new MenuButton(CENTER, 495, 270, 32);
+
+    private void openBuild() {
+        buildSource = section;
+        build.reset(GamePanel.player.progress().loadout());
+        section = Page.BUILD;
+    }
 
     private static boolean hover(int x, int y, int width) {
         return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, x, y, width, 32);
@@ -49,7 +59,9 @@ public final class ShipReport {
     }
 
     public void close() {
-        if (section == Page.BUILD || section == Page.REFITS) section = Page.STATS;
+        if (section == Page.BUILD) section = buildSource;
+        else if (section == Page.LINKS) section = Page.BUILD;
+        else if (section == Page.REFITS) section = Page.STATS;
         else if (section != Page.REPORT) section = Page.REPORT;
         else GamePanel.states = source;
     }
@@ -58,10 +70,10 @@ public final class ShipReport {
     static final MenuButton NEXT = new MenuButton(282, 485, 96, 32);
     private static final MenuButton BUILD = new MenuButton(126, 504, 140, 26);
     private static final MenuButton REFITS = new MenuButton(274, 504, 140, 26);
-    private static final MenuButton MODULES = new MenuButton(244, 485, 80, 32);
-    private static final MenuButton STATS = new MenuButton(156, 485, 80, 32);
-    private static final MenuButton OLDER = new MenuButton(74, 485, 64, 32);
-    private static final MenuButton NEWER = new MenuButton(326, 485, 64, 32);
+    private static final MenuButton MODULES = new MenuButton(277, 485, 78, 32);
+    private static final MenuButton STATS = new MenuButton(124, 485, 80, 32);
+    private static final MenuButton OLDER = new MenuButton(55, 485, 42, 32);
+    private static final MenuButton NEWER = new MenuButton(345, 485, 42, 32);
     private static final MenuButton NOSE = new MenuButton(CENTER, 250, 280, 38);
     private static final MenuButton STERN = new MenuButton(CENTER, 300, 280, 38);
     private static final MenuButton APPLY = new MenuButton(CENTER, 470, 240, 38);
@@ -96,7 +108,7 @@ public final class ShipReport {
         switch (section) {
             case STATS -> {
                 if (RETURN.clicked()) close();
-                else if (BUILD.clicked()) section = Page.BUILD;
+                else if (BUILD.clicked()) openBuild();
                 else if (REFITS.clicked()) {
                     refitPage = 0;
                     section = Page.REFITS;
@@ -107,7 +119,12 @@ public final class ShipReport {
                 else if (PREV.clicked() && refitPage > 0) refitPage--;
                 else if (NEXT.clicked() && (refitPage + 1) * REFITS_PER_PAGE < GamePanel.player.progress().stats().refits()) refitPage++;
             }
-            case BUILD -> { if (RETURN.clicked()) section = Page.STATS; }
+            case BUILD -> {
+                if (RETURN.clicked()) close();
+                else if (LINKS.clicked()) section = Page.LINKS;
+                else build.select();
+            }
+            case LINKS -> { if (RETURN.clicked()) close(); }
             case MODULES -> {
                 if (RETURN.clicked()) close();
                 else if (NOSE.clicked()) nextNose();
@@ -128,6 +145,7 @@ public final class ShipReport {
             }
             case REPORT -> {
                 if (STATS.clicked()) section = Page.STATS;
+                else if (MAP.clicked()) openBuild();
                 else if (MODULES.clicked() && workshop()) {
                     candidate = GamePanel.player.progress().loadout();
                     section = Page.MODULES;
@@ -142,7 +160,14 @@ public final class ShipReport {
 
     public void draw(UiCanvas g) {
         if (section == Page.REFITS) { drawRefits(g); return; }
-        if (section == Page.BUILD) { drawBuild(g); return; }
+        if (section == Page.BUILD || section == Page.LINKS) {
+            if (section == Page.BUILD) {
+                build.draw(g, GamePanel.player);
+                LINKS.draw(g, "SETS + SYNERGIES");
+            } else build.drawLinks(g, GamePanel.player.progress());
+            RETURN.draw(g, "BACK");
+            return;
+        }
         if (section == Page.STATS) { drawStats(g); return; }
         if (section == Page.MODULES) { drawModules(g); return; }
         if (section == Page.DOSSIER) { drawDossier(g); return; }
@@ -160,7 +185,7 @@ public final class ShipReport {
         line(g, "KILLS " + ship.kills() + "    BOSSES " + ship.bosses() + "    SCORE " + player.getScore(), 126);
         line(g, "HULL " + ship.hp() + "/" + ship.maxHp() + "    ARMOR " + player.getArmor() + "/" + ship.maxArmor(), 150);
         line(g, "DAMAGE " + player.damagePercent() + "%    VOLLEY " + player.volleySize(), 177);
-        line(g, String.format(Locale.ROOT, "%.1f VOLLEYS/S    SPEED %.0f UNITS/S", player.volleysPerSecond(), player.cruiseSpeed()), 201);
+        line(g, String.format(Locale.ROOT, "%.2f VOLLEYS/S    SPEED %.0f UNITS/S", player.volleysPerSecond(), player.cruiseSpeed()), 201);
         line(g, String.format(Locale.ROOT, "LOAD %.1f KG    THRUST %+.1f%%",
                 player.payloadKg(), (player.thrustFactor() - 1) * 100), 222);
         for (var system : ShipProgress.SYSTEMS) {
@@ -182,6 +207,7 @@ public final class ShipReport {
         for (int i = start; i < Math.min(start + PAGE_SIZE, history.size()); i++) {
             line(g, "MK " + (i + 2) + "   ·   " + history.get(i).name(), 407 + 21 * (i - start));
         }
+        MAP.draw(g, "MAP");
         STATS.draw(g, "STATS");
         if (page > 0) OLDER.draw(g, "<");
         if (start + PAGE_SIZE < history.size()) NEWER.draw(g, ">");
@@ -234,48 +260,6 @@ public final class ShipReport {
         RETURN.draw(g, "BACK");
     }
 
-    /** Показываем фактическую сборку и повреждения, не меняя выбранные детали. */
-    private void drawBuild(UiCanvas g) {
-        var player = GamePanel.player;
-        var ship = player.progress();
-        var gear = ship.loadout();
-        UiTheme.drawPanel(g, CENTER, 300, 372, 560);
-        UiTheme.drawTitle(g, "LOADOUT", CENTER, 65, UiTheme.CYAN);
-        var design = PlayerDesign.preview(player, gear);
-        g.preview(new Preview(design,100), CENTER, 128, 100, brush -> {
-            brush.translate(50,50);
-            brush.scale(3.1,3.1);
-            PlayerArt.drawPreview(brush,design);
-        });
-        int y = 194;
-        for (Slot slot : Slot.values()) {
-            var module = gear.at(slot);
-            Color tint = module.broken() ? UiTheme.DANGER : UiTheme.TEXT;
-            UiTheme.drawCenteredText(g, slot.name().replace('_',' '), 91, y, UiTheme.LABEL_FONT, UiTheme.MUTED);
-            UiTheme.drawCenteredText(g, module.label() + (module.broken() ? " / OFF" : ""),
-                    260, y, UiTheme.LABEL_FONT, tint);
-            y += 22;
-        }
-        UiTheme.drawCenteredText(g, gear.bonuses(), CENTER, 380, UiTheme.LABEL_FONT, UiTheme.GOLD);
-        int x=114;
-        y=400;
-        for (var set : SetName.values()) {
-            if (set==SetName.NONE) continue;
-            int n=gear.count(set);
-            if (n==0) continue;
-            String next = n>=5 ? "MAX" : "NEXT " + Math.max(2,n+1);
-            UiTheme.drawCenteredText(g, set + " " + n + " / " + next, x, y, UiTheme.LABEL_FONT,
-                    n>=2 ? UiTheme.CYAN : UiTheme.MUTED);
-            if (x==286) y+=16;
-            x=400-x;
-        }
-        UiTheme.drawCenteredText(g, String.format(Locale.ROOT,"DMG %d%%   x%d    %.2f VOLLEYS/S",
-                player.damagePercent(),player.volleySize(),player.volleysPerSecond()),CENTER,473,UiTheme.BODY_FONT,UiTheme.TEXT);
-        UiTheme.drawCenteredText(g, String.format(Locale.ROOT,"LOAD %.1f KG   /   THRUST %.1f%%",
-                player.payloadKg(),player.thrustFactor()*100),CENTER,492,UiTheme.LABEL_FONT,UiTheme.TEXT);
-        RETURN.draw(g,"BACK TO STATS");
-    }
-
     private void drawRefits(UiCanvas g) {
         var stats = GamePanel.player.progress().stats();
         int start = refitPage * REFITS_PER_PAGE;
@@ -308,11 +292,24 @@ public final class ShipReport {
         UiTheme.drawTitle(g, "RUN STATS", CENTER, 74, UiTheme.CYAN);
         line(g, "SHOTS  " + stats.get(FIRED) + "     HITS  " + stats.get(HITS), 114);
         line(g, String.format(Locale.ROOT, "ACCURACY   %.1f%%", stats.accuracy()), 141);
-        int y = 181;
+        // Повреждение модулей босса уже входит в урон оружия.
+        double total = 0;
+        for (var key : DAMAGE_ROWS) total += stats.get(key);
+        int y = 178;
         for (var key : DAMAGE_ROWS) {
-            line(g, String.format(Locale.ROOT, "%s    %.2f", key, stats.get(key) / 100.0), y);
-            y += 26;
+            double share = total == 0 ? 0 : stats.get(key) / total;
+            UiTheme.drawCenteredText(g, key.name(), 79, y, UiTheme.LABEL_FONT, UiTheme.TEXT);
+            UiTheme.drawProgressBar(g, 121, y - 9, 91, 8, share, UiTheme.CYAN);
+            UiTheme.drawCenteredText(g, String.format(Locale.ROOT, "%.0f%%", share * 100), 239, y,
+                    UiTheme.LABEL_FONT, UiTheme.CYAN);
+            UiTheme.drawCenteredText(g, String.format(Locale.ROOT, "%.2f", stats.get(key) / 100.0),
+                    312, y, UiTheme.LABEL_FONT, UiTheme.TEXT);
+            y += 27;
         }
+        UiTheme.drawCenteredText(g, String.format(Locale.ROOT, "TOTAL DAMAGE   %.2f", total / 100),
+                CENTER, 322, UiTheme.BODY_FONT, UiTheme.GOLD);
+        UiTheme.drawCenteredText(g, String.format(Locale.ROOT, "BOSS PARTS    ENGINE %.2f   /   REACTOR %.2f",
+                stats.get(ENGINE) / 100.0, stats.get(REACTOR) / 100.0), CENTER, 351, UiTheme.LABEL_FONT, UiTheme.MUTED);
         line(g, "HULL LOST  " + stats.get(TAKEN) + "     REPAIRED  " + stats.get(REPAIRED), 383);
         line(g, "BLOCKED  " + stats.get(BLOCKED) + "     REFITS  " + stats.get(SWAPS), 411);
         line(g, "KILLS  " + ship.kills() + "     BOSSES  " + ship.bosses(), 439);
@@ -323,7 +320,7 @@ public final class ShipReport {
     }
 
     private static final java.util.List<com.mrtgames.core.entities.player.progression.RunStats.Key> DAMAGE_ROWS =
-            java.util.List.of(GUN, MISSILE, RAM, FIRE, BLAST, ENGINE, REACTOR);
+            java.util.List.of(GUN, MISSILE, RAM, FIRE, BLAST);
 
     private record Preview(PlayerDesign design, int size) {}
 

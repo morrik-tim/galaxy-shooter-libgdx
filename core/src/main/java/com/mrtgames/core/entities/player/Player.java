@@ -68,7 +68,15 @@ public class Player {
         return start + (limit - start) * extra / (limit - start + extra);
     }
 
-    public double volleysPerSecond() { return 1000 / fireDelay(); }
+    /** Выстрел разрешён строго после задержки в целых миллисекундах, на ближайшем такте. */
+    public double volleysPerSecond() {
+        if (volleySize() == 0) return 0;
+        double ticks = Math.ceil((Math.floor(fireDelay()) + 1) * CombatClock.TICKS_PER_SECOND / 1000.0);
+        return CombatClock.TICKS_PER_SECOND / ticks;
+    }
+
+    public double forwardAcceleration() { return flight.forwardAcceleration(this); }
+    public double lateralAcceleration() { return flight.lateralAcceleration(this); }
 
     private int suppression;
     public void suppress() { suppression = 2; }

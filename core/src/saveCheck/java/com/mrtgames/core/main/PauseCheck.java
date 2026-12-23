@@ -172,6 +172,14 @@ public final class PauseCheck {
             checkCombat(panel, step);
             checkScreens(panel, step);
             WaveEventCheck.run(sim, temporary);
+            restartRun();
+            double rate = player.volleysPerSecond();
+            player.setFiring(true);
+            for (int tick = 0; tick < 130; tick++) sim.update();
+            player.setFiring(false);
+            check(Math.abs(rate * 130 / 60 - player.progress().stats().get(
+                    com.mrtgames.core.entities.player.progression.RunStats.Key.FIRED)) < .001,
+                    "Отображаемая скорострельность отличается от фактической");
         } finally {
             resizeArena(400, 768);
             panel.dispose();

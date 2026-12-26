@@ -123,6 +123,15 @@ public class Enemy {
         resolveShot(damage, part, Part.STOCK, Loadout.STOCK, true);
     }
 
+    /** Поле боеголовки не наносит повторный урон и не запускает цепочки попаданий. */
+    public void missileField(boolean emp) {
+        if (dead) return;
+        int duration = 3 * SECOND / (boss != null || has(Mod.RESIST) ? 2 : 1);
+        if (emp) {
+            if (shielded() && !overloaded()) overloadTicks = duration;
+        } else if (!shielded()) chillTicks = Math.max(chillTicks, duration);
+    }
+
     public void restoreRival(RivalFleet.Entry entry) {
         dossier = entry;
         callsign = entry.rival().name();

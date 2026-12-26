@@ -6,6 +6,7 @@ import com.mrtgames.core.entities.player.progression.Loadout.Part;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiCanvas;
+import com.mrtgames.core.entities.player.progression.MissileSpec;
 import com.mrtgames.core.ui.UiTheme;
 import java.awt.Color;
 import java.util.ArrayList;
@@ -88,7 +89,9 @@ public final class PartsMenu {
             var next = designs[i];
             int y = 150 + 125*i;
             UiTheme.drawButton(g, (i+1) + "   " + next.at(part.slot).label(), 200, y-31, 316, 34, i==selected, i==selected);
-            UiTheme.drawCenteredText(g, part.rarity + "   /   " + part.set + "   " + next.count(part.set) + " PCS",
+            boolean pod = part.slot == Loadout.Slot.LEFT_SIDE || part.slot == Loadout.Slot.RIGHT_SIDE;
+            String detail = pod ? "MK III " + MissileSpec.head(part) : next.count(part.set) + " PCS";
+            UiTheme.drawCenteredText(g, part.rarity + " / " + part.set + " / " + detail,
                     200, y+5, UiTheme.LABEL_FONT, COLORS[part.rarity.ordinal()]);
             var current = player.progress().loadout().at(part.slot);
             String change = current.part() == part ? (current.integrity() < 2 ? "REPAIR + UPGRADE" : "UPGRADE")

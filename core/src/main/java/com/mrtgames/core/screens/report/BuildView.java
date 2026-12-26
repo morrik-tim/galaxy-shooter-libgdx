@@ -10,6 +10,8 @@ import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiCanvas;
+import com.mrtgames.core.entities.player.progression.MissileSpec;
+import com.mrtgames.core.entities.player.progression.RunStats;
 import com.mrtgames.core.ui.UiTheme;
 
 import java.awt.Color;
@@ -86,6 +88,33 @@ final class BuildView {
                 gear.needsRepair() ? "DAMAGED PARTS   /   REPAIR REQUIRED" : "ALL MODULES ONLINE");
         g.setColor(MUTED);
         g.drawLine(41, 343, 359, 343);
+        if (selected == LEFT_SIDE || selected == RIGHT_SIDE) {
+            var spec = MissileSpec.forShip(player.progress(), selected);
+            var active = player.progress().active();
+            String title = spec.level() == 0 ? "STANDARD   /   SPECIALIZE AT MK III"
+                    : spec.head() + "   /   MISSILE LV " + spec.level();
+            label(g, 200, 367, CYAN, title);
+            label(g, 200, 393, TEXT, String.format(Locale.ROOT, "SPEED %.0f U/S   /   TURN %.0f DEG/S",
+                    spec.speed() * GamePanel.UPDATE_RATE, Math.toDegrees(spec.turn()) * GamePanel.UPDATE_RATE));
+            label(g, 200, 419, TEXT, "DIRECT " + player.damagePercent() * active.missileFactor() + "%   /   " +
+                    (spec.head() == MissileSpec.Head.STANDARD && active.blastPercent()==0 ? "NO BLAST" : "RADIUS " + spec.radius()));
+            long xp = player.progress().stats().get(RunStats.Key.MISSILE);
+            String next = spec.level() >= 3 ? "MAX" : Long.toString(spec.level() < 2 ? MissileSpec.SECOND : MissileSpec.THIRD);
+            label(g, 200, 437, GOLD, "MISSILE XP " + xp + " / " + next);
+        } else {
+            drawFlight(g, player);
+        }
+        label(g, 200, 454, player.reservePower() ? DANGER : CYAN, String.format(Locale.ROOT,
+                "ENERGY %d%%   /   FULL CHARGE %.1f S", player.energyPercent(), player.rechargeSeconds()));
+        String vent = player.ventCooldown() > 0 ? player.ventCooldown() + " S" :
+                player.fault() == com.mrtgames.core.entities.player.progression.ShipFault.EMP
+                        || player.energyPercent() < 60 || player.progress().breachThroughWave() > 0 ? "WAIT" : "READY";
+        label(g, 200, 471, player.overheated() ? DANGER : TEXT, String.format(Locale.ROOT,
+                "HEAT %d%%  /  COOL %d%%/S  /  VENT %s", player.heatPercent(), player.coolingRate(), vent));
+    }
+
+    private static void drawFlight(UiCanvas g, Player player) {
+        var gear = player.progress().active();
         label(g, 112, 367, CYAN, "DAMAGE " + player.damagePercent() + "%   x" + player.volleySize());
         label(g, 285, 367, CYAN, String.format(Locale.ROOT, "%.2f VOLLEYS/S", player.volleysPerSecond()));
         label(g, 112, 393, TEXT, String.format(Locale.ROOT, "LOAD %.1f KG", player.payloadKg()));
@@ -94,13 +123,6 @@ final class BuildView {
         label(g, 285, 419, TEXT, String.format(Locale.ROOT, "STRAFE %.1f U/S/S", player.lateralAcceleration()));
         label(g, 200, 437, GOLD, String.format(Locale.ROOT, "CRUISE %.1f U/S    /    MISSILES x%d",
                 player.cruiseSpeed(), gear.missileFactor()));
-        label(g, 200, 454, player.reservePower() ? DANGER : CYAN, String.format(Locale.ROOT,
-                "ENERGY %d%%   /   FULL CHARGE %.1f S", player.energyPercent(), player.rechargeSeconds()));
-        String vent = player.ventCooldown() > 0 ? player.ventCooldown() + " S" :
-                player.fault() == com.mrtgames.core.entities.player.progression.ShipFault.EMP
-                        || player.energyPercent() < 60 || player.progress().breachThroughWave() > 0 ? "WAIT" : "READY";
-        label(g, 200, 471, player.overheated() ? DANGER : TEXT, String.format(Locale.ROOT,
-                "HEAT %d%%  /  COOL %d%%/S  /  VENT %s", player.heatPercent(), player.coolingRate(), vent));
     }
 
     void drawLinks(UiCanvas g, ShipProgress ship) {

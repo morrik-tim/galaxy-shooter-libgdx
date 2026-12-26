@@ -7,6 +7,9 @@ import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.entities.player.Player;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Perk;
+import com.mrtgames.core.entities.player.progression.MissileSpec;
+import com.mrtgames.core.entities.player.progression.RunStats;
+import com.mrtgames.core.main.GameMode;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.spawning.rivals.RivalFleet;
@@ -229,6 +232,74 @@ public final class CollisionCheck {
         check(token.isDestroyed() && bullets.size()==29 && pickupEffects.size()==1,"Три пули уничтожают бонус");
     }
 
+    private static Enemy missileTarget(int x, ShipSpec.Boss boss, boolean shield) {
+        return new Enemy(new ShipSpec(ShipSpec.Role.TANK,3,shield ? ShipSpec.Rarity.ENHANCED : ShipSpec.Rarity.COMMON,
+                shield ? Set.of(ShipSpec.Mod.SHIELD) : Set.of(),boss,0,9),100) {
+            @Override public double getX() { return x; }
+            @Override public double getY() { return 100; }
+            @Override public BossEncounter.Part contact(double px,double py,double radius) {
+                return Math.hypot(px-x,py-100) <= 10 ? BossEncounter.Part.CORE : MISS;
+            }
+        };
+    }
+
+    private static void missiles() {
+        player = new Player() { @Override public boolean isVulnerable() { return false; } };
+        var ship = player.progress();
+        var slot = Loadout.Slot.LEFT_SIDE;
+        var gear = Loadout.STOCK.with(slot, Loadout.Part.ARSENAL_LEFT_SIDE);
+        ship.equip(gear);
+        check(MissileSpec.forShip(ship,slot).level()==0, "Базовая ракета");
+        for (int i=0; i<2; i++) {
+            ship.earn(ship.xpToEvolution(),42);
+            ship.evolve(ship.evolution().choices(42).get(0),42);
+        }
+        var first = MissileSpec.forShip(ship,slot);
+        check(first.level()==1 && first.head()==MissileSpec.Head.CLUSTER, "Открытие кассеты");
+        ship.stats().add(RunStats.Key.MISSILE, MissileSpec.SECOND);
+        check(MissileSpec.forShip(ship,slot).level()==2, "Второй уровень");
+        ship.stats().add(RunStats.Key.MISSILE, MissileSpec.THIRD-MissileSpec.SECOND);
+        var last = MissileSpec.forShip(ship,slot);
+        check(last.level()==3 && last.speed()>first.speed() && last.turn()>first.turn()
+                && last.radius()>first.radius(), "Рост характеристик ракет");
+        var restored = new ShipProgress();
+        restored.restore(GameMode.NORMAL,ship.snapshot());
+        check(last.equals(MissileSpec.forShip(restored,slot)), "Восстановление ракет");
+        bullets.clear();
+        player.launchMissile();
+        check(player.missiles==0 && bullets.size()==1 && bullets.get(0).guidance.equals(last),"Один пуск");
+        ship.damageModule(slot);
+        ship.damageModule(slot);
+        check(MissileSpec.forShip(ship,slot).head()==MissileSpec.Head.STANDARD
+                && bullets.get(0).guidance.equals(last), "Отказ установки после пуска");
+        explosions = new ArrayList<>();
+        for (var part : new Loadout.Part[]{Loadout.Part.ARSENAL_LEFT_SIDE, Loadout.Part.INFERNO_LEFT_SIDE,
+                Loadout.Part.PLASMA_LEFT_SIDE, Loadout.Part.CRYO_LEFT_SIDE}) {
+            enemies.clear();
+            bullets.clear();
+            ship.equip(Loadout.STOCK.with(slot,part));
+            boolean emp = part == Loadout.Part.PLASMA_LEFT_SIDE;
+            var boss = missileTarget(100,ShipSpec.Boss.FLAGSHIP,emp);
+            enemies.add(boss);
+            for (int i=0;i<4;i++) enemies.add(missileTarget(130+i,ShipSpec.Boss.NONE,emp));
+            var far = missileTarget(350,ShipSpec.Boss.NONE,false);
+            enemies.add(far);
+            int before = boss.remainingHealth(), nearby = far.remainingHealth();
+            bullets.add(new Bullet(0,100,100,ship,true,slot));
+            new CombatResolver().resolve(RivalFleet.EMPTY,100,9);
+            check(far.remainingHealth()==nearby && !far.chilled(), "Граница взрыва");
+            if (emp) check(boss.overloaded() && enemies.get(1).overloaded(), "ЭМИ");
+            if (part==Loadout.Part.CRYO_LEFT_SIDE) check(boss.chilled() && enemies.get(1).chilled(), "Криополе");
+            if (part==Loadout.Part.INFERNO_LEFT_SIDE) check(enemies.get(4).remainingHealth()<nearby,"Термобарическая волна");
+            if (part==Loadout.Part.ARSENAL_LEFT_SIDE) {
+                check(enemies.get(3).remainingHealth()<nearby && enemies.get(4).remainingHealth()==nearby,"Три фрагмента");
+                check(before-boss.remainingHealth()==ship.evolution().bossDamage(player.damagePercent()*ship.active().missileFactor()),
+                        "Один прямой удар по боссу");
+            }
+        }
+        enemies.clear();
+    }
+
     private static void enemyFire() {
         var fire = new EnemyFire();
         player = new Player() {
@@ -296,6 +367,7 @@ public final class CollisionCheck {
         guidance();
         order();
         enemyFire();
+        missiles();
         System.out.println("Collision checks passed");
     }
 }

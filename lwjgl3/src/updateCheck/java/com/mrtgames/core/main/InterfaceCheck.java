@@ -221,6 +221,10 @@ public final class InterfaceCheck {
                     .with(Slot.LEFT_SIDE,Part.RICOCHET_LEFT_SIDE).with(Slot.RIGHT_SIDE,Part.RICOCHET_RIGHT_SIDE)
                     .with(Slot.COCKPIT,Part.PLASMA_COCKPIT).with(Slot.STERN,Part.PLASMA_STERN));
             capture("mixed-sets");
+            mouseX = 81;
+            mouseY = 196;
+            shipReport.update();
+            capture("missile-pod");
             mouseX = 319;
             mouseY = 243;
             shipReport.update();

@@ -20,21 +20,24 @@ import static com.mrtgames.core.ui.UiTheme.*;
 
 /** Интерактивная схема текущей сборки. Выбор зоны только меняет подпись под кораблём. */
 final class BuildView {
-    private record Node(Slot slot, int x, int y, int endX, int endY) {
+    private record Node(Slot slot, int x, int y) {
         boolean hovered() { return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, x, y, 108, 40); }
     }
 
     private static final Node[] NODES = {
-            new Node(NOSE, 81, 102, 200, 136), new Node(COCKPIT, 319, 102, 200, 155),
-            new Node(LEFT_WING, 81, 149, 167, 193), new Node(RIGHT_WING, 319, 149, 233, 193),
-            new Node(LEFT_SIDE, 81, 196, 179, 202), new Node(RIGHT_SIDE, 319, 196, 221, 202),
-            new Node(STERN, 81, 243, 200, 215), new Node(HULL, 319, 243, 200, 181)
+            new Node(NOSE, 81, 102), new Node(COCKPIT, 319, 102),
+            new Node(LEFT_WING, 81, 149), new Node(RIGHT_WING, 319, 149),
+            new Node(LEFT_SIDE, 81, 196), new Node(RIGHT_SIDE, 319, 196),
+            new Node(STERN, 81, 243), new Node(HULL, 319, 243)
     };
     private Slot selected;
 
     void reset(Loadout gear) {
         selected = NOSE;
-        for (var n : NODES) if (gear.at(n.slot).broken()) { selected = n.slot; break; }
+        for (var n : NODES) {
+            if (gear.at(n.slot).broken()) { selected = n.slot; break; }
+            if (gear.at(n.slot).worn()) selected = n.slot;
+        }
     }
 
     void select() {
@@ -61,8 +64,11 @@ final class BuildView {
             Color accent = module.broken() ? DANGER : module.worn() ? GOLD : focus || n.hovered() ? CYAN : MUTED;
             int edge = n.x < 200 ? n.x + 54 : n.x - 54;
             g.setColor(accent);
-            g.drawLine(edge, n.y, n.endX, n.endY);
-            g.fillRect(n.endX - 2, n.endY - 2, 4, 4);
+            var point = design.mount(n.slot);
+            int endX = 200 + (int)Math.round(point.x()*3.6);
+            int endY = 175 + (int)Math.round(point.y()*3.6);
+            g.drawLine(edge, n.y, endX, endY);
+            if (module.integrity() == 2) g.fillRect(endX - 2, endY - 2, 4, 4);
             g.drawRoundRect(n.x - 54, n.y - 20, 108, 40, 10, 10);
             label(g, n.x, n.y - 3, focus ? CYAN : TEXT, n.slot.name().replace('_', ' '));
             String state = module.broken() ? "OFFLINE" : gear.installed(n.slot) ? "R" + module.rank() + "  HP " + module.integrity() + "/2" : "STOCK";

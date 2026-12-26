@@ -26,6 +26,52 @@ public final class AssemblyCheck {
         return Arrays.hashCode(image.getRGB(0,0,128,128,null,0,128));
     }
 
+    /** Все восемь отсеков в боевом масштабе модели и после открытия бортовых установок. */
+    private static void moduleDamage() throws Exception {
+        var pilot = new Player();
+        var ship = pilot.progress();
+        var gear = Loadout.STOCK;
+        for (Part part : Part.values()) if (part != Part.STOCK && !gear.installed(part.slot))
+            gear = gear.with(part.slot,part);
+        var sheet = new BufferedImage(8*128,6*128,BufferedImage.TYPE_INT_RGB);
+        var g = sheet.createGraphics();
+        g.setColor(new Color(0x051428));
+        g.fillRect(0,0,sheet.getWidth(),sheet.getHeight());
+        for (int row=0; row<2; row++) {
+            if (row==1) for (int i=0;i<2;i++) {
+                ship.earn(ship.xpToEvolution(),42);
+                ship.evolve(ship.evolution().choices(42).get(0),42);
+            }
+            for (Slot slot : Slot.values()) {
+                ship.equip(gear);
+                var clean = PlayerArt.sprite(pilot,false,0);
+                ship.damageModule(slot);
+                var worn = PlayerArt.sprite(pilot,false,0);
+                ship.damageModule(slot);
+                var broken = PlayerArt.sprite(pilot,false,0);
+                check(hash(worn)!=hash(clean) && hash(broken)!=hash(worn) && hash(broken)!=hash(clean),
+                        "Стадии износа " + slot);
+                check(PlayerDesign.preview(pilot,ship.loadout()).loadout().at(slot).broken(),"Схема "+slot);
+                check(broken == PlayerArt.sprite(pilot,false,0),"Кэш " + slot);
+                for (int y=0;y<128;y++) for (int x=0;x<128;x++) {
+                    int alpha = clean.getRGB(x,y) >>> 24;
+                    // SrcAtop округляет полупрозрачную кромку. Прозрачный фон должен оставаться пустым.
+                    int a = worn.getRGB(x,y) >>> 24, b = broken.getRGB(x,y) >>> 24;
+                    if ((alpha==0)!=(a==0) || (alpha==0)!=(b==0) || Math.abs(alpha-a)>2 || Math.abs(alpha-b)>2)
+                        throw new AssertionError("Силуэт " + slot + " " + x + "," + y + " " + alpha + "/" + a + "/" + b);
+                }
+                ship.repair();
+                check(hash(clean)==hash(PlayerArt.sprite(pilot,false,0)),"След после ремонта "+slot);
+                int x = slot.ordinal()*128, y = row*384;
+                g.drawImage(clean,x,y,null);
+                g.drawImage(worn,x,y+128,null);
+                g.drawImage(broken,x,y+256,null);
+            }
+        }
+        g.dispose();
+        ImageIO.write(sheet,"png",new File("module-damage.png"));
+    }
+
     private static void sets() {
         var cannon = Loadout.STOCK.with(Slot.NOSE, Part.CANNON);
         var wornGun = cannon.damage(Slot.NOSE);
@@ -62,6 +108,7 @@ public final class AssemblyCheck {
     public static void main(String[] args) throws Exception {
         sets();
         HullAbilityCheck.run();
+        moduleDamage();
         for (SetName set : SetName.values()) {
             if (set==SetName.NONE) continue;
             Loadout gear=Loadout.STOCK;

@@ -74,6 +74,8 @@ public final class PlayerArt {
                 ships.playerLights(flight.exhaust,flash);
                 if (stage >= 3) HullDamage.plume(fx.at(drawCenterX,drawCenterY,scale*Player.SPRITE_HEIGHT/100,heading,1),stage,0);
                 fx.at(drawCenterX,drawCenterY,scale,heading,1);
+                if (ships.detail() != Detail.LOW && design.loadout().needsRepair())
+                    ModuleDamage.sparks(fx, design, CombatClock.nanos());
                 if (progress.breachThroughWave()>0) {
                     int drift=(int)(flight.flamePhase*2)%7;
                     fx.line(-7.5-drift,4+drift,4,1,146,UiTheme.CYAN,1);
@@ -138,13 +140,13 @@ public final class PlayerArt {
 
     static BufferedImage sprite(Player player, boolean hit, int stage) {
         var ship = player.progress();
-        if (design == null || design.loadout() != ship.active() || lastEvolution != ship.evolution() || lastLevel != ship.level()
+        if (design == null || design.loadout() != ship.loadout() || lastEvolution != ship.evolution() || lastLevel != ship.level()
                 || lastArmor != player.getArmor() || lastPower != player.getPowerLevel()) {
             lastEvolution = ship.evolution();
             lastLevel = ship.level();
             lastArmor = player.getArmor();
             lastPower = player.getPowerLevel();
-            design = PlayerDesign.of(ship,lastArmor,lastPower,ship.active());
+            design = PlayerDesign.of(ship,lastArmor,lastPower,ship.loadout());
             current = MODELS.computeIfAbsent(design, k -> new BufferedImage[2]);
             if (MODELS.size()>32) MODELS.remove(MODELS.keySet().iterator().next());
         }

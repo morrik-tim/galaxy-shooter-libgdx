@@ -202,7 +202,7 @@ public final class GameRenderer {
                 UiTheme.drawCenteredText(g, system.label, x, labelY, UiTheme.LABEL_FONT, UiTheme.DANGER);
                 UiTheme.drawCenteredText(g, seconds + "s", x, labelY + 15, UiTheme.LABEL_FONT, UiTheme.DANGER);
                 UiTheme.drawProgressBar(g, x - 20, labelY + 18, 40, 4,
-                        player.faultTicks() / (double) fault.duration, UiTheme.DANGER);
+                        player.faultTicks() / (double) player.faultDuration(), UiTheme.DANGER);
                 continue;
             }
             boolean highlight = notice != null && notice.system() == system;
@@ -228,7 +228,7 @@ public final class GameRenderer {
             boolean warning = simulation.stormWarning();
             String pulse = warning ? "SOLAR PULSE IN 1S" : player.suppressed() ? "FIRE RATE -20%" : "PULSE BLOCKED";
             UiTheme.drawCenteredText(g, pulse, statusX, statusY + 4, UiTheme.LABEL_FONT, warning ? UiTheme.GOLD : UiTheme.DANGER);
-        } else if (fault != null && fault.duration - player.faultTicks() < 90) {
+        } else if (fault != null && player.faultDuration() - player.faultTicks() < 90) {
             UiTheme.drawCenteredText(g, "DAMAGE   /   " + fault.label, statusX, statusY + 4,
                     UiTheme.LABEL_FONT, UiTheme.DANGER);
         } else if (notice != null) {
@@ -239,7 +239,7 @@ public final class GameRenderer {
         }
 
         boolean emp = fault == ShipFault.EMP;
-        String power = emp ? "EMP" : player.getShifting() ? "BOOST" :
+        String power = emp ? "EMP" : player.sealing() ? "SEAL" : player.getShifting() ? "BOOST" :
                 player.energyPercent() < 10 ? "CHARGE" : player.reservePower() ? "RESERVE" : "ENERGY";
         drawStatusBar(g, power, 100 - player.energyPercent(), 100, statusX + 128, statusY,
                 emp || player.reservePower() ? UiTheme.DANGER : player.getShifting() ? UiTheme.GOLD : UiTheme.CYAN);
@@ -256,7 +256,7 @@ public final class GameRenderer {
     private void drawFlightBar(UiCanvas g, int width) {
         var player = GamePanel.player;
         var ship = player.progress();
-        int columns = GamePanel.isHardcoreRun() ? 8 : 7;
+        int columns = GamePanel.isHardcoreRun() ? 9 : 8;
         int column = 0;
         boolean leak = ship.breachThroughWave() > 0;
         drawMetric(g, width, columns, column++, leak ? "LEAK" : "HULL", readouts.hull,
@@ -271,6 +271,7 @@ public final class GameRenderer {
                     player.getAmmo() == 0 ? UiTheme.DANGER : UiTheme.TEXT, -1);
         }
         drawMetric(g, width, columns, column++, "MISSILES", readouts.missiles, UiTheme.TEXT, -1);
+        drawMetric(g, width, columns, column++, readouts.thermal, readouts.heat, heatColor(), player.heatPercent()/100.0);
         drawMetric(g, width, columns, column, "LOAD", readouts.weight,
                 player.thrustFactor() < 1 ? UiTheme.GOLD : UiTheme.CYAN, -1);
     }
@@ -289,6 +290,11 @@ public final class GameRenderer {
         if (progress >= 0) UiTheme.drawProgressBar(g, x - 42, 46, 84, 4, progress, accent);
     }
 
+    private static Color heatColor() {
+        var player = GamePanel.player;
+        return player.overheated() ? UiTheme.DANGER : player.heatPercent() >= 75 ? UiTheme.GOLD : UiTheme.CYAN;
+    }
+
     private void drawCompactBar(UiCanvas g, int wave, int bottomCenterY) {
         var player = GamePanel.player;
         var ship = player.progress();
@@ -299,7 +305,9 @@ public final class GameRenderer {
         UiTheme.drawCenteredText(g, hullLabel, 74, 21, UiTheme.LABEL_FONT, leaking ? UiTheme.DANGER : LIFE_COLOR);
         UiTheme.drawProgressBar(g, 17, 28, 114, 7, ship.hp() / (double) ship.maxHp(), LIFE_COLOR);
         UiTheme.drawCenteredText(g, readouts.armor,
-                74, 55, UiTheme.LABEL_FONT, UiTheme.GOLD);
+                74, 48, UiTheme.LABEL_FONT, UiTheme.GOLD);
+        UiTheme.drawCenteredText(g, readouts.thermal, 39, 62, UiTheme.SMALL_FONT, heatColor());
+        UiTheme.drawProgressBar(g, 67, 55, 64, 5, player.heatPercent()/100.0, heatColor());
         UiTheme.drawCenteredText(g, "WAVE", 200, 18, UiTheme.LABEL_FONT, UiTheme.MUTED);
         UiTheme.drawCenteredText(g, readouts.wave, 200, 42,
                 wave < 100000 ? UiTheme.VALUE_FONT : UiTheme.SMALL_FONT, UiTheme.CYAN);

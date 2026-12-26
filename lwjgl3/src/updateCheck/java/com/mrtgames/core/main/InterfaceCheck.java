@@ -83,14 +83,15 @@ public final class InterfaceCheck {
             if (bright<100) throw new AssertionError("Empty UI: "+name);
             if (name.equals("hud") || name.equals("score")) {
                 int w=pixels.getWidth(), h=pixels.getHeight();
-                int center=w*7/(isHardcoreRun()?16:14);
+                int columns = isHardcoreRun() ? 9 : 8;
+                int center=w*7/(2*columns);
                 int hash=1;
                 for (int y=24*h/frameHeight(); y<44*h/frameHeight(); y++)
                     for (int x=center-30; x<center+30; x++)
                         hash=31*hash+(pixels.getPixel(x,h-1-y)>>>31);
                 if (name.equals("score") && hash==scoreHash) throw new AssertionError("Stale score");
                 scoreHash=hash;
-                int hull=pixels.getPixel(w/(isHardcoreRun()?16:14),h-1-48*h/frameHeight());
+                int hull=pixels.getPixel(w/(2*columns),h-1-48*h/frameHeight());
                 if ((hull>>>24)<150) throw new AssertionError("Hull progress missing");
             }
             PixmapIO.writePNG(Gdx.files.local("ui/"+name+".png"),pixels,2,true);

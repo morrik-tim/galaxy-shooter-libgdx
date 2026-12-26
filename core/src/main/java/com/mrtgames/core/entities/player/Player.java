@@ -37,7 +37,14 @@ public class Player {
     public int energyPercent() { return reactor.percent(); }
     public boolean reservePower() { return reactor.reserve(); }
     public double rechargeSeconds() { return reactor.recoverySeconds(progress.loadout()); }
-    public void rechargeForWave() { reactor.fill(); }
+    private final ShipEngineering engineering = new ShipEngineering();
+    public void rechargeForWave() { reactor.fill(); engineering.reset(); }
+    public int heatPercent() { return engineering.percent(); }
+    public int coolingRate() { return ShipEngineering.cooling(progress.loadout()); }
+    public boolean overheated() { return engineering.hot() || fault == ShipFault.OVERHEAT; }
+    public boolean venting() { return engineering.venting(); }
+    public int ventCooldown() { return engineering.cooldownSeconds(); }
+    public boolean sealing() { return engineering.sealing(); }
 
     private int wingGuns() {
         if (reactor.reserve() || fault == ShipFault.EMP) return 0;
@@ -93,7 +100,7 @@ public class Player {
         double rate = progress.evolution().rate() * (1 + .05 * Math.max(0, progress.upgrades(VOLLEY) - 4));
         double shotsPerInterval = softLimit(rate, 1.5, 2.5);
         if (suppressed()) shotsPerInterval *= .8;
-        if (fault == ShipFault.OVERHEAT) shotsPerInterval *= .60;
+        if (overheated()) shotsPerInterval *= .60;
         return (200 - 10 * powerLevel) / shotsPerInterval;
     }
 
@@ -155,7 +162,7 @@ public class Player {
     /** В Easy и Normal значение -1 означает бесконечный боезапас. */
     private int ammo = GameMode.NORMAL.getStartingAmmo();
     private ShipFault fault;
-    private int faultTicks;
+    private int faultTicks, faultDuration;
     private int regenTicks;
     private int armor = GameMode.NORMAL.getStartingArmor();
 
@@ -207,6 +214,7 @@ public class Player {
 
     public void gainLife() {
         progress.repair();
+        engineering.repair();
         progress.sealBreach();
         clearFault();
     }
@@ -237,6 +245,7 @@ public class Player {
 
     public ShipFault fault() { return fault; }
     public int faultTicks() { return faultTicks; }
+    public int faultDuration() { return faultDuration; }
 
     /** Угол контакта переводится в локальные координаты корабля. */
     public void takeImpact(ShipSpec enemy, int wave, double x, double y) {
@@ -262,7 +271,7 @@ public class Player {
     public void clearFault() {
         suppression = 0;
         fault = null;
-        faultTicks = 0;
+        faultTicks = faultDuration = 0;
     }
 
     /** Броня поглощает и удар, и неисправность. Повторный удар не продлевает таймер. */
@@ -284,6 +293,9 @@ public class Player {
                 reactor.emp();
             }
             faultTicks = progress.evolution().hasAbility(Evolution.Hull.PHANTOM) ? incoming.duration * 7 / 10 : incoming.duration;
+            if (fault == ShipFault.EMP || fault == ShipFault.MANEUVER)
+                faultTicks = ShipEngineering.stabilizedDuration(progress.loadout(), faultTicks);
+            faultDuration = faultTicks;
         }
     }
 
@@ -411,7 +423,7 @@ public class Player {
     /** Сбрасывает забег и выдаёт стартовые ресурсы выбранного режима. */
     public void resetForNewRun(GameMode mode) {
         flight.reset();
-        reactor.fill();
+        rechargeForWave();
         speed = 3;
         this.firing = false;
         this.firingTimer = CombatClock.nanos();
@@ -456,6 +468,7 @@ public class Player {
     public void update() {
         if (suppression > 0) suppression--;
         progress.tick();
+        engineering.tick(progress, reactor, fault);
         int guardians = progress.evolution().count(Evolution.Hull.GUARDIAN);
         if (guardians > 0 && armor < progress.maxArmor()) {
             int recharge = armor == 0 && progress.evolution().hasAbility(Evolution.Hull.GUARDIAN) ? 2 : 1;
@@ -493,6 +506,7 @@ public class Player {
             }
             // Учитываем только реально выпущенные боковые снаряды, включая неполный залп в Hardcore.
             reactor.fire(projectileCount - central);
+            engineering.volley(projectileCount, progress, reactor, fault);
             if (this.gameMode.hasLimitedAmmo()) this.ammo -= projectileCount;
             if (projectileCount > 0) {
                 progress.stats().add(Key.FIRED, projectileCount);

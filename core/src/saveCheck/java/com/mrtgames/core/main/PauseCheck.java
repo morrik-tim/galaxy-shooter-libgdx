@@ -34,10 +34,17 @@ public final class PauseCheck {
             player.restoreFromCheckpoint(snapshot,0,0,0,3,GameMode.HARDCORE,center+wings,0);
             player.setFiring(true);
             for (int i=0;i<20 && bullets.isEmpty();i++) panel.advanceFrame(step);
-            check(player.getAmmo()==0 && bullets.size()==center+wings && player.energyPercent()==100-wings,
+            check(player.getAmmo()==0 && bullets.size()==center+wings && player.energyPercent()==100-wings
+                    && player.heatPercent()==(90 + 12*(center+wings-1))/60,
                     "Расход энергии за фактический залп " + wings + " / " + bullets.size() + " / " + player.energyPercent());
         }
+        int heat = player.heatPercent();
+        states = STATES.MENU;
+        for (int i=0;i<60;i++) panel.advanceFrame(step);
+        check(heat>0 && player.heatPercent()==heat, "На паузе тепло не меняется");
+        states = STATES.PLAY;
         player.restoreFromCheckpoint(snapshot,0,0,0,3,GameMode.NORMAL,0,0);
+        check(player.heatPercent()==0, "Контрольная точка с холодными орудиями");
         player.setShifting(true);
         for (int i=0;i<384;i++) player.update();
         check(player.reservePower() && player.volleySize()==center,"Основное орудие в резерве");

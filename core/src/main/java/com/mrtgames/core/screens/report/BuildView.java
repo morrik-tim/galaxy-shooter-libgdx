@@ -92,10 +92,15 @@ final class BuildView {
         label(g, 285, 393, TEXT, String.format(Locale.ROOT, "THRUST %.1f%%", player.thrustFactor() * 100));
         label(g, 112, 419, TEXT, String.format(Locale.ROOT, "FORWARD %.1f U/S/S", player.forwardAcceleration()));
         label(g, 285, 419, TEXT, String.format(Locale.ROOT, "STRAFE %.1f U/S/S", player.lateralAcceleration()));
-        label(g, 200, 440, GOLD, String.format(Locale.ROOT, "CRUISE %.1f U/S    /    MISSILES x%d",
+        label(g, 200, 437, GOLD, String.format(Locale.ROOT, "CRUISE %.1f U/S    /    MISSILES x%d",
                 player.cruiseSpeed(), gear.missileFactor()));
-        label(g, 200, 460, player.reservePower() ? DANGER : CYAN, String.format(Locale.ROOT,
+        label(g, 200, 454, player.reservePower() ? DANGER : CYAN, String.format(Locale.ROOT,
                 "ENERGY %d%%   /   FULL CHARGE %.1f S", player.energyPercent(), player.rechargeSeconds()));
+        String vent = player.ventCooldown() > 0 ? player.ventCooldown() + " S" :
+                player.fault() == com.mrtgames.core.entities.player.progression.ShipFault.EMP
+                        || player.energyPercent() < 60 || player.progress().breachThroughWave() > 0 ? "WAIT" : "READY";
+        label(g, 200, 471, player.overheated() ? DANGER : TEXT, String.format(Locale.ROOT,
+                "HEAT %d%%  /  COOL %d%%/S  /  VENT %s", player.heatPercent(), player.coolingRate(), vent));
     }
 
     void drawLinks(UiCanvas g, ShipProgress ship) {

@@ -70,7 +70,7 @@ public final class PlayerArt {
                 }
             }
             if (ships.hull(sprite,
-                    drawCenterX,drawCenterY,16*scale,heading,1,stage,fault==ShipFault.OVERHEAT)) {
+                    drawCenterX,drawCenterY,16*scale,heading,1,stage,player.overheated())) {
                 ships.playerLights(flight.exhaust,flash);
                 if (stage >= 3) HullDamage.plume(fx.at(drawCenterX,drawCenterY,scale*Player.SPRITE_HEIGHT/100,heading,1),stage,0);
                 fx.at(drawCenterX,drawCenterY,scale,heading,1);
@@ -89,7 +89,7 @@ public final class PlayerArt {
                         case EMP -> 0;
                     };
                     for (int i=0; i<3; i++) {
-                        int age=(fault.duration-faultTicks+5*i)%15;
+                        int age=(player.faultDuration()-faultTicks+5*i)%15;
                         fx.line(side*9+(side+i-1)*age/4,y+age/2,2,1,90,i==0 ? UiTheme.GOLD : UiTheme.DANGER,1);
                     }
                 }
@@ -118,7 +118,7 @@ public final class PlayerArt {
                 case EMP -> 0;
             };
             for (int i = 0; i < 3; i++) {
-                int age = (fault.duration - faultTicks + 5 * i) % 15;
+                int age = (player.faultDuration() - faultTicks + 5 * i) % 15;
                 shipGraphics.setColor(i == 0 ? UiTheme.GOLD : UiTheme.DANGER);
                 shipGraphics.fillRect(x0 + (side + i - 1) * age / 4, y0 + age / 2, 1, 2);
             }

@@ -38,6 +38,13 @@ final class Reactor {
         if (charge <= CAPACITY / 5) reserve = true;
     }
 
+    // После аварийного сброса оставляем минимум 40% для форсажа и крыльев.
+    boolean canSupplyEmergency() { return charge >= CAPACITY * 3 / 5; }
+    void supplyEmergency() {
+        if (!canSupplyEmergency()) throw new IllegalStateException("Недостаточно энергии для аварийного контура");
+        drain(CAPACITY / 5);
+    }
+
     void emp() { drain(CAPACITY / 4); }
     void fire(int wings) { if (wings > 0) drain(wings * WING_COST); }
 

@@ -4,6 +4,8 @@ import com.mrtgames.core.main.GamePanel;
 
 /** Кэшируем только видимые значения. Таймеры, анимации и наведение обновляются независимо. */
 final class HudReadouts {
+    String heat, thermal;
+    private int temperature;
     String hull, armor, wave, score, mark, level, ammo, missiles, weight;
     private int hp, plates, capacity, number, points, generation, rank, bullets, rockets;
     private long kg;
@@ -15,6 +17,11 @@ final class HudReadouts {
         boolean limited = GamePanel.getGameMode().hasLimitedAmmo();
         boolean leak = ship.breachThroughWave() > 0;
         boolean reset = hull == null || this.wide != wide || this.limited != limited;
+        thermal = player.overheated() ? "HOT" : player.venting() ? "VENT" : "HEAT";
+        if (reset || temperature != player.heatPercent()) {
+            temperature = player.heatPercent();
+            heat = temperature + "%";
+        }
         if (reset || hp != percent || this.leak != leak) {
             hp = percent;
             this.leak = leak;

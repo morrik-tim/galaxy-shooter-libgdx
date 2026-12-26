@@ -127,6 +127,51 @@ public final class AssemblyCheck {
         }
     }
 
+    private static void engineering() {
+        var thermal = new ShipEngineering();
+        var ship = new ShipProgress();
+        var power = new Reactor();
+        var emp = com.mrtgames.core.entities.player.progression.ShipFault.EMP;
+        thermal.volley(0, ship, power, null);
+        check(thermal.percent()==0, "Холостой спуск");
+        for (int i=0;i<60;i++) thermal.volley(1,ship,power,null);
+        check(thermal.percent()==55 && thermal.venting() && power.percent()==80, "Аварийная продувка");
+        for (int i=0;i<30;i++) thermal.volley(1,ship,power,null);
+        check(thermal.hot() && power.percent()==80, "Повторная продувка запрещена");
+        for (int i=0;i<100;i++) thermal.tick(ship,power,null);
+        check(!thermal.hot() && thermal.percent()==35, "Остывание до 35%");
+        thermal.repair();
+        check(thermal.percent()==0 && thermal.cooldownSeconds()>0, "Ремонт не сбрасывает таймер продувки");
+        var gear = Loadout.STOCK.with(Slot.STERN,Part.INFERNO_STERN).with(Slot.COCKPIT,Part.PLASMA_COCKPIT)
+                .with(Slot.HULL,Part.BASTION_HULL);
+        check(ShipEngineering.cooling(gear)==9 && ShipEngineering.cooling(gear.damage(Slot.STERN))==8
+                && ShipEngineering.cooling(gear.damage(Slot.STERN).damage(Slot.STERN))==5,"Повреждение охлаждения");
+        check(ShipEngineering.stabilizedDuration(gear,300)==270 && ShipEngineering.stabilizedDuration(gear.upgrade(Slot.COCKPIT),300)==240,
+                "Защита кабины от ЭМИ");
+        ship.equip(gear);
+        ship.breach(1);
+        thermal.reset();
+        for (int i=0;i<360;i++) thermal.tick(ship,power,emp);
+        check(ship.breachThroughWave()>0 && !thermal.sealing(),"ЭМИ блокирует герметизацию");
+        for (int i=0;i<360;i++) thermal.tick(ship,power,null);
+        check(ship.breachThroughWave()==0 && power.percent()==60,"Герметизация за счёт реактора");
+        power.emp();
+        for (int i=0;i<70;i++) thermal.volley(1,ship,power,null);
+        check(thermal.hot() && power.percent()==35, "Недостаточно энергии для продувки");
+        thermal.reset();
+        var pilot = new Player();
+        pilot.resetForNewRun(GameMode.NORMAL);
+        pilot.progress().equip(gear.upgrade(Slot.COCKPIT));
+        while (pilot.getArmor()>0) pilot.takeDamage();
+        pilot.takeDamage(emp);
+        check(pilot.faultTicks()==240 && pilot.faultDuration()==240, "Защита кабины в бою");
+        pilot.gainLife();
+        pilot.takeDamage(com.mrtgames.core.entities.player.progression.ShipFault.MANEUVER);
+        check(pilot.faultDuration()==com.mrtgames.core.entities.player.progression.ShipFault.MANEUVER.duration*8/10,
+                "Стабилизатор маневровых двигателей");
+        check(!thermal.hot() && thermal.cooldownSeconds()==0 && thermal.percent()==0, "Сброс тепла");
+    }
+
     private static void reactor() {
         var reactor = new Reactor();
         var gear = Loadout.STOCK;
@@ -196,6 +241,7 @@ public final class AssemblyCheck {
         HullAbilityCheck.run();
         moduleDamage();
         reactor();
+        engineering();
         movement();
         for (SetName set : SetName.values()) {
             if (set==SetName.NONE) continue;

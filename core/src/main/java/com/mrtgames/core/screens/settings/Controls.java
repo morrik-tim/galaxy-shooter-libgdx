@@ -2,6 +2,7 @@ package com.mrtgames.core.screens.settings;
 
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
+import com.mrtgames.core.ui.MenuButton;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
 import com.mrtgames.core.main.GamePanel;
@@ -17,10 +18,20 @@ public enum Controls {
     private static int column;
     public static boolean open;
     private static boolean loaded, skipClick;
+    private static final MenuButton MOVEMENT = new MenuButton(200, 115, 286, 32);
+    private static boolean cursorRelative;
+
+    public static boolean cursorRelative() {
+        load();
+        return cursorRelative;
+    }
+
+    private int rowY() { return 158 + 45 * ordinal(); }
     Controls(int first, int second) { slots = new int[]{first, second}; }
     private static void load() {
         if (loaded) return;
         var prefs = Gdx.app.getPreferences("GalaxyShooterControls");
+        cursorRelative = prefs.getBoolean("cursorRelative", false);
         for (var action : values()) for (int i=0;i<2;i++)
             action.slots[i] = prefs.getInteger(action.name()+i, action.slots[i]);
         loaded = true;
@@ -60,6 +71,11 @@ public enum Controls {
         skipClick = false;
         if (!click) return;
         Sfx.CLICK.play();
+        if (MOVEMENT.clicked()) {
+            cursorRelative = !cursorRelative;
+            Gdx.app.getPreferences("GalaxyShooterControls").putBoolean("cursorRelative", cursorRelative).flush();
+            return;
+        }
         if (UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 200, 524, 180, 36)) {
             waiting = null;
             open = false;
@@ -77,14 +93,16 @@ public enum Controls {
     }
 
     private boolean hovered(int i) {
-        return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 175 + i * 114, 146 + 47 * ordinal(), 108, 34);
+        return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 175 + i * 114, rowY(), 108, 34);
     }
 
     public static void draw(UiCanvas g) {
         UiTheme.drawPanel(g,200,300,370,540);
-        UiTheme.drawTitle(g,"CONTROLS",200,90,UiTheme.CYAN);
+        load();
+        UiTheme.drawTitle(g,"CONTROLS",200,79,UiTheme.CYAN);
+        MOVEMENT.draw(g, cursorRelative ? "MOVEMENT: CURSOR" : "MOVEMENT: SHIP");
         for(var action:values()) {
-            int y=146+47*action.ordinal();
+            int y=action.rowY();
             UiTheme.drawCenteredText(g,action.name(),72,y+5,UiTheme.BODY_FONT,UiTheme.TEXT);
             for(int i=0;i<2;i++) {
                 int x=175+i*114, code=action.slots[i];
@@ -93,7 +111,9 @@ public enum Controls {
                 UiTheme.drawButton(g,waiting==action && column==i?"PRESS...":label,x,y,108,34,hover,false);
             }
         }
-        UiTheme.drawCenteredText(g,"Select a slot, then press a key or mouse button.",200,480,UiTheme.SMALL_FONT,UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, cursorRelative ? "Thrust follows the cursor while the ship turns."
+                : "Thrust follows the nose. Aim turns instantly.",200,465,UiTheme.SMALL_FONT,UiTheme.CYAN);
+        UiTheme.drawCenteredText(g,"Select a slot, then press a key or mouse button.",200,485,UiTheme.SMALL_FONT,UiTheme.MUTED);
         boolean back=UiTheme.contains(GamePanel.mouseX,GamePanel.mouseY,200,524,180,36);
         UiTheme.drawButton(g,"BACK",200,524,180,36,back,false);
     }

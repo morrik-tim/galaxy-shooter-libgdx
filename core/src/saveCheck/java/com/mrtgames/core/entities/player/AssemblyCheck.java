@@ -7,6 +7,7 @@ import com.mrtgames.core.entities.enemy.EnemySprites;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GameMode;
+import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.spawning.ShipSpec;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
@@ -70,6 +71,50 @@ public final class AssemblyCheck {
         }
         g.dispose();
         ImageIO.write(sheet,"png",new File("module-damage.png"));
+    }
+
+    private static void movement() {
+        var pilot = new Player();
+        var flight = pilot.flight;
+        var oldX = GamePanel.mouseX;
+        var oldY = GamePanel.mouseY;
+        try {
+            double x = flight.x, y = flight.y;
+            GamePanel.mouseX = (int)x;
+            GamePanel.mouseY = (int)y+80;
+            pilot.setUp(true);
+            flight.advance(pilot);
+            check(Math.abs(flight.headingDegrees)==180 && flight.y>y, "Мгновенный разворот");
+            pilot.setCursorRelative(true);
+            for (int i=0;i<4;i++) {
+                flight.reset();
+                flight.up=i==0;
+                flight.down=i==1;
+                flight.left=i==2;
+                flight.right=i==3;
+                flight.advance(pilot);
+                check(Math.abs(flight.headingDegrees)==12, "Доворот за такт");
+                check(switch(i) {
+                    case 0 -> flight.y>y && flight.forwardJet<0;
+                    case 1 -> flight.y<y && flight.forwardJet>0;
+                    case 2 -> flight.x>x;
+                    default -> flight.x<x;
+                }, "Тяга относительно прицела " + i);
+            }
+            flight.reset();
+            flight.headingDegrees=179;
+            GamePanel.mouseX--;
+            flight.advance(pilot);
+            check(flight.headingDegrees < -178, "Короткий путь через границу угла");
+            GamePanel.mouseX=(int)x;
+            GamePanel.mouseY=(int)(y+Player.SPRITE_CENTER_OFFSET_Y);
+            double angle = flight.headingDegrees;
+            flight.advance(pilot);
+            check(Math.abs(flight.headingDegrees-angle)<1e-8, "Центр прицела");
+        } finally {
+            GamePanel.mouseX=oldX;
+            GamePanel.mouseY=oldY;
+        }
     }
 
     private static void reactor() {
@@ -141,6 +186,7 @@ public final class AssemblyCheck {
         HullAbilityCheck.run();
         moduleDamage();
         reactor();
+        movement();
         for (SetName set : SetName.values()) {
             if (set==SetName.NONE) continue;
             Loadout gear=Loadout.STOCK;

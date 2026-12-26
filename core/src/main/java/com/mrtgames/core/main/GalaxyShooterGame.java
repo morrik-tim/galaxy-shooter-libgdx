@@ -356,6 +356,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         if (GamePanel.player != null) {
             boolean mouse = overField && (!leftDown || firingWithMouse);
             GamePanel.player.setFiring(playing && Controls.FIRE.held(mouse));
+            GamePanel.player.setCursorRelative(Controls.cursorRelative());
             GamePanel.player.setUp(playing && Controls.UP.held(mouse));
             GamePanel.player.setDown(playing && Controls.DOWN.held(mouse));
             GamePanel.player.setLeft(playing && Controls.LEFT.held(mouse));

@@ -161,24 +161,24 @@ public final class PlayerArt {
     private static final Color BLUE = new Color(136,215,255), WHITE = new Color(239,249,255);
 
     private static void engines(CombatFx fx, ShipFlight f, int thrust) {
-        if (f.up && !f.down) {
+        if (f.forwardJet > .2) {
             double length=9+thrust*.7+2*Math.sin(f.flamePhase);
             fx.fire(0,10,5+thrust*.6,length,OUTER,.82);
             fx.fire(0,10,3.3,length*.72,INNER,.92);
             fx.fire(0,10,1.6,length*.43,UiTheme.GOLD,1);
         }
-        if (f.down && !f.up) {
+        if (f.forwardJet < -.2) {
             double step=2+.2*Math.sin(f.flamePhase*1.4);
             for (int side=-1; side<=1; side+=2) for (int i=0; i<3; i++) {
                 double d=1.5+i*step;
                 puff(fx,side*(3+d*.35),-9-d,4-i/2,205-i*48);
             }
         }
-        if (f.left != f.right) {
+        if (Math.abs(f.lateralJet) > .2) {
             double step=1.95+.25*Math.sin(f.flamePhase*1.7+.8);
             for (int i=0; i<4; i++) {
                 double d=1.5+i*step;
-                puff(fx,(f.left ? 1 : -1)*(9+d),1+d*.45,4-i/2,205-i*38);
+                puff(fx,(f.lateralJet < 0 ? 1 : -1)*(9+d),1+d*.45,4-i/2,205-i*38);
             }
         }
     }

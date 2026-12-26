@@ -180,6 +180,18 @@ public final class InterfaceCheck {
         }
         Controls.open=true;
         capture("controls");
+        var bindings = com.badlogic.gdx.Gdx.app.getPreferences("GalaxyShooterControls");
+        boolean initialMovement = Controls.cursorRelative();
+        for (boolean choice : new boolean[]{!initialMovement, initialMovement}) {
+            mouseX=200;
+            mouseY=115;
+            leftMouse=true;
+            Controls.update();
+            leftMouse=false;
+            if (Controls.cursorRelative()!=choice || bindings.getBoolean("cursorRelative",!choice)!=choice)
+                throw new AssertionError("Movement mode");
+            if (choice) capture("controls-cursor");
+        }
         Controls.open=GameSettings.open=false;
         states=STATES.MENU;
         capture("pause");

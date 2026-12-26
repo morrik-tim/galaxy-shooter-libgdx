@@ -24,6 +24,10 @@ final class ShipFlight {
     private double velocityX;
     private double velocityY;
     double headingDegrees;
+    boolean cursorRelative;
+    private double aimDegrees;
+    private static final double TURN_STEP = 720 * FIXED_STEP_SECONDS;
+    double forwardJet, lateralJet;
     double flamePhase;
     float exhaust;
     long firedAt;
@@ -53,7 +57,7 @@ final class ShipFlight {
         this.y = (double) GamePanel.HEIGHT / 2 + 200;
         this.velocityX = 0.0;
         this.velocityY = 0.0;
-        this.headingDegrees = 0.0;
+        this.headingDegrees = aimDegrees = forwardJet = lateralJet = 0.0;
         this.flamePhase = 0.0;
         exhaust=0;
         firedBarrels=0;
@@ -65,13 +69,19 @@ final class ShipFlight {
     }
 
     void advance(Player player) {
+        aimDegrees = bearing();
+        if (cursorRelative) {
+            // Кратчайшая дуга, в том числе при переходе через ±180°. Один поворот за такт.
+            double delta = Math.IEEEremainder(aimDegrees - headingDegrees, 360);
+            headingDegrees = Math.IEEEremainder(headingDegrees + Math.max(-TURN_STEP, Math.min(TURN_STEP, delta)), 360);
+        } else headingDegrees = aimDegrees;
         updateVelocity(player);
         updatePosition(player);
-        aim();
+        if (!cursorRelative) headingDegrees = aimDegrees = bearing();
         flamePhase += 0.47;
     }
 
-    /** Тяга задаётся относительно носа. Поворот меняет направление ускорения, накопленная скорость сохраняется. */
+    /** Тяга задаётся относительно носа или прицела. Поворот меняет направление ускорения, накопленная скорость сохраняется. */
     private void updateVelocity(Player player) {
         double boost = this.shifting ? BOOST_MULTIPLIER : 1.0;
         int horizontalInput = (this.right ? 1 : 0) - (this.left ? 1 : 0);
@@ -79,7 +89,12 @@ final class ShipFlight {
         double handling = handling(player);
         double response = response(player);
         // Плавное зажигание и затухание, дрейф без тяги не разжигает сопло.
-        float demand=verticalInput<0 ? (float)Math.min(1,.78*response*boost/Math.hypot(horizontalInput,1)) : 0;
+        // Переводим команду тяги в систему корпуса для корректного выбора сопел при довороте.
+        double offset = Math.toRadians(aimDegrees - headingDegrees);
+        double lateral = horizontalInput * lateralFactor(player);
+        forwardJet = -verticalInput * Math.cos(offset) - lateral * Math.sin(offset);
+        lateralJet = lateral * Math.cos(offset) - verticalInput * Math.sin(offset);
+        float demand = forwardJet > 0 ? (float)Math.min(1,.78*forwardJet*response*boost/Math.hypot(horizontalInput,1)) : 0;
         exhaust+=(demand-exhaust)*(demand>exhaust ? .34f : .19f);
         if (horizontalInput == 0 && verticalInput == 0) {
             double drag = Math.exp(-3 * Math.max(0, handling) * response * FIXED_STEP_SECONDS);
@@ -91,8 +106,7 @@ final class ShipFlight {
 
         double inputLength = Math.hypot(horizontalInput, verticalInput);
         double acceleration = acceleration(player, handling, response, boost) * FIXED_STEP_SECONDS / inputLength;
-        double lateral = horizontalInput * lateralFactor(player);
-        double heading = Math.toRadians(headingDegrees);
+        double heading = Math.toRadians(aimDegrees);
         double cos = Math.cos(heading);
         double sin = Math.sin(heading);
         velocityX += (lateral * cos - verticalInput * sin) * acceleration;
@@ -145,12 +159,10 @@ final class ShipFlight {
     }
 
     /** Нос корабля следует за прицелом в координатах игрового поля. */
-    void aim() {
+    private double bearing() {
         double dx = GamePanel.mouseX - this.x;
         double dy = GamePanel.mouseY - (this.y + Player.SPRITE_CENTER_OFFSET_Y);
-        if (dx * dx + dy * dy >= 1.0) {
-            this.headingDegrees = Math.toDegrees(Math.atan2(dx, -dy));
-        }
+        return dx * dx + dy * dy >= 1.0 ? Math.toDegrees(Math.atan2(dx, -dy)) : aimDegrees;
     }
 
     /** Поле притяжения сдвигает корабль плавно, оставляя возможность выйти из зоны. */

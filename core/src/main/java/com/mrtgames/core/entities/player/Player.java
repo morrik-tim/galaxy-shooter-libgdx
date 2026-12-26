@@ -364,6 +364,8 @@ public class Player {
         this.firing = b;
     }
 
+    public void setCursorRelative(boolean enabled) { flight.cursorRelative = enabled; }
+
     public void setShifting(boolean b) {
         flight.shifting = b && fault != ShipFault.EMP && (flight.shifting || reactor.canBoost());
     }
@@ -453,7 +455,6 @@ public class Player {
     /** Обновляет движение и стрельбу; этот метод вызывается фиксированным шагом симуляции. */
     public void update() {
         if (suppression > 0) suppression--;
-        flight.aim();
         progress.tick();
         int guardians = progress.evolution().count(Evolution.Hull.GUARDIAN);
         if (guardians > 0 && armor < progress.maxArmor()) {

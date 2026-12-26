@@ -555,7 +555,7 @@ public final class ProgressSaveCheck {
         player.setShifting(true);
         player.takeDamage(ShipFault.from(Role.PHANTOM));
         player.setShifting(true);
-        check(!player.getShifting(), "ЭМИ отключает текущий и новый рывок");
+        check(!player.getShifting() && player.energyPercent()==75, "ЭМИ разряжает накопитель и отключает рывок");
         for (int i = 0; i < ShipFault.EMP.duration; i++) player.update();
         player.setShifting(true);
         check(player.getShifting(), "Рывок доступен после ЭМИ");

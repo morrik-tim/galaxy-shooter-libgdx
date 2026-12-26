@@ -33,7 +33,14 @@ public class Player {
 
     public ShipProgress progress() { return progress; }
 
+    private final Reactor reactor = new Reactor();
+    public int energyPercent() { return reactor.percent(); }
+    public boolean reservePower() { return reactor.reserve(); }
+    public double rechargeSeconds() { return reactor.recoverySeconds(progress.loadout()); }
+    public void rechargeForWave() { reactor.fill(); }
+
     private int wingGuns() {
+        if (reactor.reserve() || fault == ShipFault.EMP) return 0;
         if (progress.single() || progress.evolution().mark() < 2) return 0;
         return (progress.active().installed(Slot.LEFT_WING) ? 1 : 0)
                 + (progress.active().installed(Slot.RIGHT_WING) ? 1 : 0);
@@ -272,7 +279,10 @@ public class Player {
         if (isDead()) clearFault();
         else if (incoming != null && fault == null) {
             fault = incoming;
-            if (fault == ShipFault.EMP) flight.shifting = false;
+            if (fault == ShipFault.EMP) {
+                flight.shifting = false;
+                reactor.emp();
+            }
             faultTicks = progress.evolution().hasAbility(Evolution.Hull.PHANTOM) ? incoming.duration * 7 / 10 : incoming.duration;
         }
     }
@@ -355,7 +365,7 @@ public class Player {
     }
 
     public void setShifting(boolean b) {
-        flight.shifting = b && fault != ShipFault.EMP;
+        flight.shifting = b && fault != ShipFault.EMP && (flight.shifting || reactor.canBoost());
     }
 
     public float engineDemand() {
@@ -399,6 +409,7 @@ public class Player {
     /** Сбрасывает забег и выдаёт стартовые ресурсы выбранного режима. */
     public void resetForNewRun(GameMode mode) {
         flight.reset();
+        reactor.fill();
         speed = 3;
         this.firing = false;
         this.firingTimer = CombatClock.nanos();
@@ -454,6 +465,7 @@ public class Player {
             }
         } else regenTicks = 0;
         flight.advance(this);
+        flight.shifting = reactor.tick(progress.loadout(), flight.shifting, fault == ShipFault.EMP);
 
         if (this.firing && ((CombatClock.nanos() - this.firingTimer) / 1000000L) > fireDelay()
                 && (!this.gameMode.hasLimitedAmmo() || this.ammo > 0)) {
@@ -478,6 +490,8 @@ public class Player {
                 GamePanel.bullets.add(new Bullet(270.0 + 5 * offset + flight.headingDegrees,
                         spawnX, spawnY, progress, false, mount));
             }
+            // Учитываем только реально выпущенные боковые снаряды, включая неполный залп в Hardcore.
+            reactor.fire(projectileCount - central);
             if (this.gameMode.hasLimitedAmmo()) this.ammo -= projectileCount;
             if (projectileCount > 0) {
                 progress.stats().add(Key.FIRED, projectileCount);

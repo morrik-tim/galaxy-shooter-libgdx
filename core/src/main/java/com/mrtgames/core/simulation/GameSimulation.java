@@ -45,9 +45,6 @@ public final class GameSimulation {
     private static final int CARRIED_PICKUPS = 12;
     // Таймер рывка сохраняется, пока игрок удерживает кнопку.
     private boolean boostHeld;
-    private long shiftTimer;
-    private long shiftDiffTimer;
-    private static final int SHIFT_LENGTH = 8000;
     // Удаления в ArrayList выполняются пакетно, чтобы не сдвигать хвост списка для каждой сущности.
     private static final Predicate<Bullet> OUT_OF_BOUNDS_BULLET = Bullet::update;
     private static final Predicate<Explosion> FINISHED_EXPLOSION = Explosion::update;
@@ -65,8 +62,6 @@ public final class GameSimulation {
         boostHeld = false;
         pickups.reset();
         waveStart = true;
-        shiftTimer = 0L;
-        shiftDiffTimer = 0L;
     }
 
     /** Подготавливает новый забег так, чтобы первый шаг начался с указанной сохранённой волны. */
@@ -87,6 +82,7 @@ public final class GameSimulation {
         int excess = GamePanel.powerUps.size() - CARRIED_PICKUPS;
         if (excess > 0) GamePanel.powerUps.subList(0, excess).clear();
         GamePanel.player.clearFault();
+        GamePanel.player.rechargeForWave();
         GamePanel.player.progress().beginWave(number);
         waveNumber = number;
         if (number>1) (number%10==0 || number%25==0 ? Sfx.BOSS : Sfx.WAVE).play();
@@ -107,8 +103,6 @@ public final class GameSimulation {
         if (boostHeld == held) return;
         boostHeld = held;
         GamePanel.player.setShifting(held);
-        shiftTimer = GamePanel.player.getShifting() ? CombatClock.nanos() : 0L;
-        shiftDiffTimer = 0L;
     }
 
     public long getWaveStartTimer() {
@@ -133,18 +127,6 @@ public final class GameSimulation {
 
     public int getSlowDownLength() {
         return PickupSystem.SLOW_DOWN_LENGTH;
-    }
-
-    public boolean isShiftActive() {
-        return shiftTimer != 0L;
-    }
-
-    public long getShiftDiffTimer() {
-        return shiftDiffTimer;
-    }
-
-    public int getShiftLength() {
-        return SHIFT_LENGTH;
     }
 
     /** Выполняет один шаг симуляции: волны, движение, столкновения, бонусы и таймеры эффектов. */
@@ -176,14 +158,6 @@ public final class GameSimulation {
         GamePanel.pickupEffects.removeIf(FINISHED_PICKUP_EFFECT);
         GamePanel.texts.removeIf(FINISHED_TEXT);
         pickups.updateSlowDown();
-        if (shiftTimer != 0L) {
-            this.shiftDiffTimer = (CombatClock.nanos() - shiftTimer) / 1000000L;
-            if (this.shiftDiffTimer >= SHIFT_LENGTH || !GamePanel.player.getShifting()) {
-                shiftTimer = 0L;
-                shiftDiffTimer = 0L;
-                GamePanel.player.setShifting(false);
-            }
-        }
         GamePanel.updateBestScore();
     }
 

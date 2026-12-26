@@ -9,7 +9,7 @@ public enum ShipFault {
     MANEUVER(ShipProgress.SystemType.HANDLING, 10, "AGILITY -25%"),
     OVERHEAT(ShipProgress.SystemType.POWER, 6, "OVERHEAT / RATE -40%"),
     GUN_JAM(ShipProgress.SystemType.VOLLEY, 8, "GUN JAM"),
-    EMP(ShipProgress.SystemType.THRUST, 5, "EMP / BOOST OFF");
+    EMP(ShipProgress.SystemType.THRUST, 5, "EMP / AUX OFF");
 
     public final ShipProgress.SystemType system;
     public final int duration;

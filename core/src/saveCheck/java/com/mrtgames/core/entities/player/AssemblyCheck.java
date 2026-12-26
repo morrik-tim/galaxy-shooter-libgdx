@@ -72,6 +72,37 @@ public final class AssemblyCheck {
         ImageIO.write(sheet,"png",new File("module-damage.png"));
     }
 
+    private static void reactor() {
+        var reactor = new Reactor();
+        var gear = Loadout.STOCK;
+        for (int i=1;i<480;i++) check(reactor.tick(gear,true,false), "Форсаж закончился раньше срока");
+        check(!reactor.tick(gear,true,false) && reactor.percent()==0 && reactor.reserve(), "Разряд");
+        for (int i=0;i<47;i++) reactor.tick(gear,false,false);
+        check(!reactor.canBoost(),"Ранний запуск");
+        reactor.tick(gear,false,false);
+        check(reactor.canBoost() && reactor.percent()==10,"Минимальный заряд форсажа");
+        for (int i=0;i<119;i++) reactor.tick(gear,false,false);
+        check(reactor.reserve(),"Ранний выход из резерва");
+        reactor.tick(gear,false,false);
+        check(!reactor.reserve() && reactor.percent()==35,"Выход из резерва");
+        reactor.fill();
+        for (int i=0;i<40;i++) reactor.fire(2);
+        check(reactor.percent()==20 && reactor.reserve(),"Отключение крыльев");
+        var core = gear.with(Slot.HULL, Part.PLASMA_HULL);
+        var worn = core.damage(Slot.HULL);
+        var broken = worn.damage(Slot.HULL);
+        check(reactor.recoverySeconds(core.upgrade(Slot.HULL)) < reactor.recoverySeconds(core)
+                && reactor.recoverySeconds(core) < reactor.recoverySeconds(worn)
+                && reactor.recoverySeconds(worn) < reactor.recoverySeconds(gear)
+                && reactor.recoverySeconds(broken)==16, "Выработка и резервная шина");
+        reactor.fill();
+        reactor.emp();
+        for (int i=0;i<300;i++) reactor.tick(gear,false,true);
+        check(reactor.percent()==75, "Остановка генерации при ЭМИ");
+        for (int i=0;i<240;i++) reactor.tick(broken,false,false);
+        check(reactor.percent()==100, "Аварийное питание");
+    }
+
     private static void sets() {
         var cannon = Loadout.STOCK.with(Slot.NOSE, Part.CANNON);
         var wornGun = cannon.damage(Slot.NOSE);
@@ -109,6 +140,7 @@ public final class AssemblyCheck {
         sets();
         HullAbilityCheck.run();
         moduleDamage();
+        reactor();
         for (SetName set : SetName.values()) {
             if (set==SetName.NONE) continue;
             Loadout gear=Loadout.STOCK;

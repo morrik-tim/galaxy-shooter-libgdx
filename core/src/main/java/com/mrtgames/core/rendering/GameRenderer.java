@@ -3,6 +3,7 @@ package com.mrtgames.core.rendering;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.entities.player.PlayerArt;
 import com.mrtgames.core.entities.player.progression.Perk;
+import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.simulation.GameSimulation;
@@ -237,6 +238,11 @@ public final class GameRenderer {
             drawRunStatus(g, simulation, statusX, statusY);
         }
 
+        boolean emp = fault == ShipFault.EMP;
+        String power = emp ? "EMP" : player.getShifting() ? "BOOST" :
+                player.energyPercent() < 10 ? "CHARGE" : player.reservePower() ? "RESERVE" : "ENERGY";
+        drawStatusBar(g, power, 100 - player.energyPercent(), 100, statusX + 128, statusY,
+                emp || player.reservePower() ? UiTheme.DANGER : player.getShifting() ? UiTheme.GOLD : UiTheme.CYAN);
         g.translate(-inset, 0);
         int pauseX = width - 24;
         UiTheme.drawButton(g, "", pauseX, bottomCenterY, PAUSE_BUTTON_WIDTH, PAUSE_BUTTON_HEIGHT,
@@ -313,8 +319,6 @@ public final class GameRenderer {
         var ship = player.progress();
         if (simulation.isSlowDownActive()) drawStatusBar(g, "SLOW", simulation.getSlowDownTimerDiff(),
                 simulation.getSlowDownLength(), statusX - 128, statusY, UiTheme.BLUE);
-        if (simulation.isShiftActive()) drawStatusBar(g, "DASH", simulation.getShiftDiffTimer(),
-                simulation.getShiftLength(), statusX + 128, statusY, UiTheme.GOLD);
         var rival = simulation.rival();
         String status = GamePanel.isHardcoreRun() ? "F   /   " + (ship.single() ? "SINGLE" : "VOLLEY")
                 : "DMG  " + player.damagePercent() + "%   /   x" + player.volleySize();

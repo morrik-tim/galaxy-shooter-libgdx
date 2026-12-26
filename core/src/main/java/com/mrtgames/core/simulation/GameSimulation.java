@@ -7,6 +7,7 @@ import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.simulation.combat.CombatResolver;
+import com.mrtgames.core.simulation.combat.EnemyFire;
 import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.spawning.WaveEvent;
 import com.mrtgames.core.entities.PowerUp;
@@ -36,6 +37,9 @@ public final class GameSimulation {
     private long runSeed;
     public long runSeed() { return runSeed; }
     private final PickupSystem pickups = new PickupSystem();
+    private final EnemyFire fire = new EnemyFire();
+    public EnemyFire fire() { return fire; }
+
     private final CombatResolver combat = new CombatResolver();
 
     public Rival rival() { return fleet.leader(); }
@@ -60,6 +64,7 @@ public final class GameSimulation {
         runSeed = ThreadLocalRandom.current().nextLong();
         fleet = RivalFleet.EMPTY;
         boostHeld = false;
+        fire.reset();
         pickups.reset();
         waveStart = true;
     }
@@ -84,6 +89,7 @@ public final class GameSimulation {
         GamePanel.player.clearFault();
         GamePanel.player.rechargeForWave();
         GamePanel.player.progress().beginWave(number);
+        fire.reset();
         waveNumber = number;
         if (number>1) (number%10==0 || number%25==0 ? Sfx.BOSS : Sfx.WAVE).play();
         event = WaveEvent.at(number,runSeed);
@@ -145,6 +151,7 @@ public final class GameSimulation {
         }
         pickups.move();
         fleet = combat.resolve(fleet, waveNumber, runSeed);
+        fire.update(waveNumber, pickups.slowActive());
         pickups.collect();
         // После разрушения корпуса ремонт уже не может вернуть корабль в бой.
         if (GamePanel.player.isDead()) {

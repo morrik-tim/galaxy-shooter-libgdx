@@ -229,6 +229,59 @@ public final class CollisionCheck {
         check(token.isDestroyed() && bullets.size()==29 && pickupEffects.size()==1,"Три пули уничтожают бонус");
     }
 
+    private static void enemyFire() {
+        var fire = new EnemyFire();
+        player = new Player() {
+            @Override public int getX() { return 200; }
+            @Override public int getY() { return 460; }
+        };
+        int hull = player.progress().hp();
+        var scout = new Enemy(new ShipSpec(ShipSpec.Role.SCOUT, 1, ShipSpec.Rarity.COMMON,
+                Set.of(), ShipSpec.Boss.NONE, 0, 7), 3);
+        enemies.add(scout);
+        for (int i=0; i<100 && !scout.canShoot(); i++) scout.update();
+        for (int i=0; i<360; i++) fire.update(2,false);
+        check(fire.shooter()==null && fire.size()==0, "Ранний огонь");
+        for (int i=0; i<150; i++) fire.update(3,false);
+        check(fire.shooter()==scout && fire.size()==0, "Предупреждение разведчика");
+        enemies.clear();
+        fire.update(3,false);
+        check(fire.shooter()==null, "Отмена выстрела");
+        enemies.add(scout);
+        for (int i=0; i<198; i++) fire.update(3,false);
+        check(fire.size()==1, "Одиночный выстрел");
+        var shot = fire.shot(0);
+        double x = shot.x(), y = shot.y();
+        fire.update(3,true);
+        check(Math.abs(Math.hypot(shot.x()-x,shot.y()-y)-.96)<.001, "Замедление выстрела");
+        for (int i=0; i<200; i++) fire.update(3,false);
+        check(player.getArmor()==0 && hull==player.progress().hp() && fire.size()==0, "Броня поглощает выстрел");
+        player.takeEnemyShot(scout.spec(),3,0,0);
+        check(hull-player.progress().hp()==10, "Лёгкое попадание");
+        for (var type : ShipSpec.Boss.values()) {
+            if (type==ShipSpec.Boss.NONE) continue;
+            fire.reset();
+            enemies.clear();
+            var boss = new Enemy(new ShipSpec(ShipSpec.Role.FIGHTER,1,ShipSpec.Rarity.COMMON,
+                    Set.of(),type,0,9),100);
+            enemies.add(boss);
+            for (int i=0; i<400 && boss.boss().clock()<BossEncounter.WARNING; i++) {
+                boss.update();
+                fire.update(100,false);
+            }
+            check(fire.shooter()==boss && fire.size()==0, "Подготовка залпа " + type);
+            boss.update();
+            fire.update(100,false);
+            check(fire.size()==1+2*type.ordinal(), "Размер залпа " + type);
+            for (int i=0; i<40; i++) boss.update();
+            check(boss.boss().exposed(), "Окно контратаки " + type);
+            int before = boss.remainingHealth();
+            boss.hit(100);
+            check(before-boss.remainingHealth()==150, "Уязвимое ядро");
+        }
+        enemies.clear();
+    }
+
     public static void main(String[] args) {
         player = new Player() { @Override public boolean isVulnerable() { return false; } };
         enemies=new ArrayList<>();
@@ -242,6 +295,7 @@ public final class CollisionCheck {
         ricochet();
         guidance();
         order();
+        enemyFire();
         System.out.println("Collision checks passed");
     }
 }

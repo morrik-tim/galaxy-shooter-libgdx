@@ -72,14 +72,23 @@ public final class BossEncounter {
             case GRAVITY -> reactor > 0;
             default -> signatureEnabled();
         }; }
+    /** После завершения атаки ядро открыто на 0,75 секунды. */
+    public boolean exposed() {
+        int end = WARNING + duration();
+        return clock > end && clock <= end + 45;
+    }
+
     public boolean warning() { return enabled() && clock > 0 && clock <= WARNING; }
     public boolean active() {
-        int duration = switch (move()) {
+        return enabled() && clock > WARNING && clock <= WARNING + duration();
+    }
+
+    private int duration() {
+        return switch (move()) {
             case RUSH -> 32;
             case NOVA, HANGAR, BARRIER -> 14;
             case GRAVITY, OVERDRIVE -> 90;
         };
-        return enabled() && clock > WARNING && clock <= WARNING + duration;
     }
 
     /** Даже при очень сильном попадании новая фаза начинает с полного предупреждения. */

@@ -292,7 +292,13 @@ public final class ShipProgress {
     public int maxHp() { return evolution.hp(capacity(mode, rank(SystemType.HULL))); }
     public int maxArmor() { return evolution.armor(mode.getMaxArmor() + rank(SystemType.ARMOR) - 1); }
     public void damage() {
-        int loss = evolution.hasAbility(Evolution.Hull.FORTRESS) ? HIT - 5 : HIT;
+        damageHull(HIT);
+    }
+
+    public void lightShot() { damageHull(10); }
+
+    private void damageHull(int base) {
+        int loss = evolution.hasAbility(Evolution.Hull.FORTRESS) ? base * 4 / 5 : base;
         stats.add(RunStats.Key.TAKEN, Math.min(hp, loss));
         hp = Math.max(0, hp - loss);
         scars = Math.min(MAX_SCARS, scars + 1);

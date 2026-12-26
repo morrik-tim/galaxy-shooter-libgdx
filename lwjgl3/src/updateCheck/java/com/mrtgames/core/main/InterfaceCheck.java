@@ -323,10 +323,23 @@ public final class InterfaceCheck {
                 com.mrtgames.core.spawning.ShipSpec.Rarity.COMMON,java.util.Set.of(),
                 com.mrtgames.core.spawning.ShipSpec.Boss.FLAGSHIP,0,33);
         var boss = new com.mrtgames.core.entities.enemy.Enemy(model,100);
-        for (int i=0;i<180;i++) boss.update();
+        int originalSize = enemies.size();
         enemies.add(boss);
+        var fire = activeSimulation().fire();
+        fire.reset();
+        for (int i=0; i<500 && boss.boss().clock()<80; i++) {
+            boss.update();
+            fire.update(100,false);
+            if (boss.boss().clock()==51) {
+                if (fire.rays()!=7) throw new AssertionError("Flagship aim");
+                capture("boss-aim");
+            }
+        }
+        if (fire.size()==0) throw new AssertionError("Flagship shots");
         capture("boss");
-        enemies.remove(boss);
+        fire.reset();
+        // Флагман во время залпа также выпускает дронов.
+        enemies.subList(originalSize, enemies.size()).clear();
         game.resize(480,900);
         capture("compact");
         game.resize(1920,1080);

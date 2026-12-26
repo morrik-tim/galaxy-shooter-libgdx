@@ -41,6 +41,12 @@ public class Enemy {
     private int burnTicks, burnClock, burnDamage, chillTicks, overloadTicks;
     private static final int SECOND = CombatClock.TICKS_PER_SECOND;
     private static final Color FLAME = new Color(0xff7936);
+    /** Снайпер и лидер уже стреляют по области. Скрытый корабль не выдаёт себя выстрелом. */
+    public boolean canShoot() {
+        return ready && !dead && !cloaked && !chilled() && !overloaded()
+                && spec.role() != Role.SNIPER && !(huntLeader && rivalLevel >= 2);
+    }
+
     public boolean burning() { return burnTicks > 0; }
     public boolean chilled() { return chillTicks > 0; }
     public boolean overloaded() { return overloadTicks > 0; }
@@ -335,6 +341,10 @@ public class Enemy {
         else if (!overloaded() && protection > 0) protection = 0;
         else if (armor > 0) armor--;
         else {
+            if (boss != null && part == BossEncounter.Part.CORE) {
+                if (boss.exposed()) damagePercent += damagePercent / 2;
+                else if (boss.warning()) damagePercent = Math.max(1, damagePercent * 2 / 3);
+            }
             health -= damagePercent;
             if (boss != null) {
                 boss.damage(part, damagePercent);

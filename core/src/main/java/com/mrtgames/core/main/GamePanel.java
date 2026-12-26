@@ -61,6 +61,7 @@ public class GamePanel
         bossScale = 1 + .15 * wide;
         shotScale = 1 + .50 * wide;
         if (player == null) return;
+        if (session != null) activeSimulation().fire().resize(ratio);
         player.resizeField(ratio);
         bullets.forEach(b -> b.resizeField(ratio));
         enemies.forEach(e -> e.resizeField(ratio));
@@ -355,6 +356,8 @@ public class GamePanel
 
     /** Методы ниже сохраняют старый интерфейс для экранов и обработчиков ввода. */
     public static RivalFleet rivalFleet() { return session == null ? RivalFleet.EMPTY : session.simulation.fleet(); }
+
+    static GameSimulation activeSimulation() { return session.simulation; }
 
     public static int getWaveNumber() {
         return session == null ? 0 : session.simulation.getWaveNumber();

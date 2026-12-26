@@ -7,6 +7,7 @@ import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.simulation.GameSimulation;
+import com.mrtgames.core.simulation.combat.EnemyFire;
 import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.spawning.WaveEvent;
 import com.mrtgames.core.ui.UiTheme;
@@ -117,6 +118,40 @@ public final class GameRenderer {
         }
     }
 
+    private static final Color AIM = new Color(255, 88, 82, 145);
+    private static final Color HOT = new Color(255, 54, 72);
+    private static final Color TRAIL = new Color(255, 80, 46, 105);
+
+    private static void drawEnemyFire(UiCanvas g, EnemyFire fire) {
+        var enemy = fire.shooter();
+        if (enemy != null) {
+            int x = (int)Math.round(enemy.getX()), y = (int)Math.round(enemy.getY());
+            int length = GamePanel.fieldWidth() + GamePanel.HEIGHT;
+            g.setColor(fire.progress() > .8 ? HOT : AIM);
+            for (int i = 0; i < fire.rays(); i++) {
+                double a = fire.direction(i);
+                g.drawLine(x, y, x + (int)(length * Math.cos(a)), y + (int)(length * Math.sin(a)));
+            }
+            int r = 3 + (int)(fire.progress() * 5);
+            g.setColor(HOT);
+            g.fillOval(x-r, y-r, 2*r, 2*r);
+            g.setColor(Color.WHITE);
+            g.fillOval(x-2, y-2, 4, 4);
+        }
+        for (int i = 0; i < fire.size(); i++) {
+            var shot = fire.shot(i);
+            int x = (int)Math.round(shot.x()), y = (int)Math.round(shot.y());
+            int r = EnemyFire.RADIUS;
+            g.setColor(TRAIL);
+            g.drawLine(x, y, x-(int)(shot.dx()*4), y-(int)(shot.dy()*4));
+            g.fillOval(x-r-3,y-r-3,2*r+6,2*r+6);
+            g.setColor(HOT);
+            g.fillOval(x-r,y-r,2*r,2*r);
+            g.setColor(Color.WHITE);
+            g.fillOval(x-2,y-2,4,4);
+        }
+    }
+
     public void renderLabels(UiCanvas g, GameSimulation simulation) {
         boolean clipped = false;
         try {
@@ -128,6 +163,19 @@ public final class GameRenderer {
                     clipped = true;
                 }
                 enemy.drawLabels(g);
+                if (enemy.boss() != null && enemy.boss().exposed()) {
+                    int r = enemy.getR()/3;
+                    g.setColor(UiTheme.GOLD);
+                    g.drawOval((int)enemy.getX()-r, (int)enemy.getY()-r, 2*r, 2*r);
+                }
+            }
+            var fire = simulation.fire();
+            if (fire.shooter() != null || fire.size() > 0) {
+                if (!clipped) {
+                    g.beginLabels(GamePanel.hudTop(), GamePanel.hudBottom());
+                    clipped = true;
+                }
+                drawEnemyFire(g, fire);
             }
         } finally {
             if (clipped) g.endLabels();

@@ -268,6 +268,23 @@ public class Player {
         } else takeImpact(enemy, wave);
     }
 
+    /** Лёгкий выстрел не ломает модули. Залп босса действует как прямое попадание. */
+    public void takeEnemyShot(ShipSpec source, int wave, double x, double y) {
+        if (source.boss() != ShipSpec.Boss.NONE) {
+            takeImpact(source, wave, x, y);
+        } else if (armor > 0) {
+            takeDamage();
+        } else {
+            Sfx.DAMAGE.play();
+            progress.lightShot();
+            startDamageRecovery();
+            if (isDead()) {
+                clearFault();
+                progress.stats().destroyedBy(source.role().name());
+            }
+        }
+    }
+
     public void clearFault() {
         suppression = 0;
         fault = null;

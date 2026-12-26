@@ -1,0 +1,151 @@
+package com.mrtgames.core.simulation.combat;
+
+import com.mrtgames.core.entities.enemy.BossEncounter;
+import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.spawning.ShipSpec;
+
+import java.util.ArrayList;
+
+import static com.mrtgames.core.main.GamePanel.*;
+
+/** Один канал наведения на весь отряд. Снаряд после запуска независим от стрелка. */
+public final class EnemyFire {
+    public static final int RADIUS = 5;
+    private static final int WINDUP = 48;
+    private final ArrayList<Shot> shots = new ArrayList<>();
+    private Enemy shooter;
+    private int cooldown = 150, charge, next, count;
+    private double angle;
+
+    public static final class Shot {
+        private final ShipSpec source;
+        private double x, y, dx, dy;
+        private int life = 600;
+
+        Shot(Enemy enemy, double angle, double speed) {
+            source = enemy.spec();
+            x = enemy.getX();
+            y = enemy.getY();
+            dx = speed * Math.cos(angle);
+            dy = speed * Math.sin(angle);
+        }
+
+        public double x() { return x; }
+        public double y() { return y; }
+        public double dx() { return dx; }
+        public double dy() { return dy; }
+    }
+
+    public int size() { return shots.size(); }
+    public Shot shot(int i) { return shots.get(i); }
+    public Enemy shooter() { return shooter; }
+    public int rays() { return count; }
+    public double direction(int i) { return angle + (i - count / 2) * Math.toRadians(13); }
+    public double progress() { return charge / (double)(count == 1 ? WINDUP : BossEncounter.WARNING); }
+
+    public void reset() {
+        shots.clear();
+        cancel();
+        cooldown = 150;
+        next = 0;
+    }
+
+    private void cancel() {
+        shooter = null;
+        charge = count = 0;
+    }
+
+    public void resize(double ratio) {
+        for (Shot shot : shots) shot.x *= ratio;
+    }
+
+    public void update(int wave, boolean slow) {
+        if (enemies.isEmpty() || player.isDead()) {
+            reset();
+            return;
+        }
+        advance(wave, slow ? .3 : 1);
+        for (int i = 0; i < enemies.size(); i++) {
+            Enemy enemy = enemies.get(i);
+            if (enemy.boss() != null && !enemy.isDead()) {
+                bossAttack(enemy);
+                return;
+            }
+        }
+        if (wave < 3) return;
+        if (shooter != null) {
+            if (shooter.boss() != null || !shooter.canShoot() || !enemies.contains(shooter)) {
+                cancel();
+                cooldown = 30;
+            } else if (++charge > WINDUP) {
+                if (Math.hypot(player.getX()-shooter.getX(), player.getY()-shooter.getY()) < 70) {
+                    cancel();
+                    cooldown = 30;
+                    return;
+                }
+                launch(3.2);
+                cooldown = Math.max(115, 210 - Math.min(wave, 95));
+                if (wave < 10) cooldown += 90;
+                cooldown += switch (getGameMode()) {
+                    case EASY -> 75;
+                    case NORMAL -> 0;
+                    case HARDCORE -> -25;
+                };
+            }
+            return;
+        }
+        if (--cooldown > 0) return;
+        cooldown = 15;
+        for (int i = 0; i < enemies.size(); i++) {
+            next %= enemies.size();
+            Enemy candidate = enemies.get(next++);
+            if (!candidate.canShoot()) continue;
+            double dx = player.getX() - candidate.getX(), dy = player.getY() - candidate.getY();
+            if (dx * dx + dy * dy < 140 * 140) continue;
+            shooter = candidate;
+            angle = Math.atan2(dy, dx);
+            count = charge = 1;
+            return;
+        }
+    }
+
+    private void bossAttack(Enemy enemy) {
+        BossEncounter boss = enemy.boss();
+        // Запуск допустим только после полного предупреждения той же фазы.
+        if (boss.clock() == 1) {
+            cancel();
+            if (!boss.enabled() || boss.reactor() <= 0) return;
+            shooter = enemy;
+            angle = boss.angle();
+            count = 1 + 2 * enemy.spec().boss().ordinal();
+        }
+        if (shooter != enemy || !boss.enabled() || boss.reactor() <= 0 ||
+                (enemy.spec().boss() == ShipSpec.Boss.DREADNOUGHT && boss.turret() <= 0)) {
+            cancel();
+            return;
+        }
+        charge = boss.clock();
+        if (charge == BossEncounter.WARNING + 1) launch(4.1);
+    }
+
+    private void launch(double speed) {
+        for (int i = 0; i < count; i++) shots.add(new Shot(shooter, direction(i), speed));
+        cancel();
+    }
+
+    private void advance(int wave, double scale) {
+        double reach = player.getR() + RADIUS;
+        for (int i = shots.size() - 1; i >= 0; i--) {
+            Shot shot = shots.get(i);
+            shot.x += scale * shot.dx;
+            shot.y += scale * shot.dy;
+            double dx = shot.x - player.getX(), dy = shot.y - player.getY();
+            if (dx * dx + dy * dy <= reach * reach) {
+                shots.remove(i);
+                if (player.isVulnerable() && !player.isDead())
+                    player.takeEnemyShot(shot.source, wave, shot.x, shot.y);
+            } else if (--shot.life <= 0 || shot.x < -RADIUS || shot.x > fieldWidth() + RADIUS
+                    || shot.y < -RADIUS || shot.y > HEIGHT + RADIUS) shots.remove(i);
+        }
+    }
+}

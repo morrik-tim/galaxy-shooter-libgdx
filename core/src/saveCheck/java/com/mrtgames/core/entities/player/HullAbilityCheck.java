@@ -19,9 +19,9 @@ final class HullAbilityCheck {
         String old = System.getProperty(key);
         try {
             System.setProperty(key, "false");
-            check(ship(Hull.TITAN).progress().evolution().ability() == null, "Способность вне Lab");
-            double strafe = step(Hull.INTERCEPTOR);
-            double boost = step(Hull.OVERDRIVE);
+            check(ship(Hull.TITAN).progress().evolution().ability() == Hull.TITAN, "Способность в стабильной версии");
+            double strafe = ship(Hull.INTERCEPTOR).forwardAcceleration() / 3600;
+            double boost = ship(Hull.OVERDRIVE).forwardAcceleration() * 1.25 / 3600;
             System.setProperty(key, "true");
             checkLevelReward();
             for (var hull : Hull.values()) {

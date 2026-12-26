@@ -63,7 +63,8 @@ tasks.register('checkBuildBalance', JavaExec) {
 
 tasks.register('checkRuns', JavaExec) {
     group = 'verification'
-    systemProperty 'galaxy.experimental', 'true'
+    systemProperty 'galaxy.lastWave', providers.gradleProperty('lastWave').getOrElse('400')
+    systemProperty 'galaxy.samples', providers.gradleProperty('samples').getOrElse('4')
     classpath = sourceSets.saveCheck.runtimeClasspath
     mainClass = 'com.mrtgames.core.main.RunBalance'
     workingDir layout.buildDirectory.dir('run-balance').get().asFile

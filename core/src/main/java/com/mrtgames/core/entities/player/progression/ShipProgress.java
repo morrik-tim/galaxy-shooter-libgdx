@@ -151,7 +151,7 @@ public final class ShipProgress {
     public int pending() { return pending; }
     public boolean awaitingPart() {
         // Приоритет эволюции нужен только при полном опыте. Сам уровень 35 не блокирует награду.
-        return pending > 0 && !ready() && Boolean.getBoolean("galaxy.experimental");
+        return pending > 0 && !ready();
     }
     public void choosePart(Loadout choice) {
         if (pending <= 0) throw new IllegalStateException("Нет награды");
@@ -277,7 +277,7 @@ public final class ShipProgress {
 
     public void onKill(boolean boss) {
         if (kills < Integer.MAX_VALUE) kills++;
-        if (boss && Boolean.getBoolean("galaxy.experimental") && pending < 10000) {
+        if (boss && pending < 10000) {
             pending++;
             elite++;
         }
@@ -332,7 +332,7 @@ public final class ShipProgress {
             var chosen = available.get(random.nextInt(available.size()));
             notices.add(new Upgrade(chosen, ++levels[chosen.ordinal()], evolution.mark() > 1));
             level++;
-            if (pending < 10000 && level() % 5 == 0 && Boolean.getBoolean("galaxy.experimental")) pending++;
+            if (pending < 10000 && level() % 5 == 0) pending++;
         }
         xp = (int) Math.min(Integer.MAX_VALUE, total);
     }

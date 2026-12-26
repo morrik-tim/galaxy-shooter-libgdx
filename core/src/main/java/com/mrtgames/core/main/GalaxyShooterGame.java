@@ -472,7 +472,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         }
 
         private static boolean labDebugAllowed() {
-            return Boolean.getBoolean("galaxy.experimental") && GamePanel.states == GamePanel.STATES.PLAY;
+            return Boolean.getBoolean("galaxy.debugKeys") && GamePanel.states == GamePanel.STATES.PLAY;
         }
 
         private static void debugCommand(int keycode) {

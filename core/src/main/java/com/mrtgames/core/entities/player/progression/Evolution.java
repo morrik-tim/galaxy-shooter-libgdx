@@ -95,7 +95,7 @@ public final class Evolution {
 
     public Evolution(List<Hull> hulls) {
         history = List.copyOf(hulls);
-        ability = mark() >= 4 && Boolean.getBoolean("galaxy.experimental") ? current() : null;
+        ability = mark() >= 4 ? current() : null;
         for (Hull hull : history) {
             counts[hull.ordinal()]++;
             affinities.add(hull.affinity());

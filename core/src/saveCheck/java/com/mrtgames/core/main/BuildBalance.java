@@ -50,6 +50,8 @@ public final class BuildBalance {
                     if (mode!=getGameMode() || ship.hp()!=ship.maxHp()) throw new AssertionError("Начальные условия");
                     long baseline=ship.stats().get(REPAIRED);
                     int tick=0;
+                    Enemy previous=null;
+                    double lastX=0, lastY=0;
                     while (!player.isDead() && sim.getWaveNumber()<=wave && tick<5400) {
                         tick++;
                         if (ship.ready()) player.evolve(ship.evolution().choices(seed).get(0),seed);
@@ -60,18 +62,29 @@ public final class BuildBalance {
                             if (d<best) { target=e; best=d; }
                         }
                         if (target!=null) {
-                            mouseX=(int)target.getX();
-                            mouseY=(int)target.getY();
+                            // При затяжной погоне берём упреждение, без патронов идём на таран.
+                            boolean chase = tick > 2700 && enemies.size() == 1;
+                            boolean ram = chase && player.getAmmo() == 0;
+                            double lead = chase && previous == target ? Math.min(45, best / 7) : 0;
+                            mouseX=(int)(target.getX() + lead * (target.getX() - lastX));
+                            mouseY=(int)(target.getY() + lead * (target.getY() - lastY));
+                            previous=target;
+                            lastX=target.getX();
+                            lastY=target.getY();
                             player.setFiring(best<430);
-                            player.setRight(best<175);
-                            player.setUp(best>230);
-                            player.setDown(best<100);
+                            player.setRight(!ram && best<175);
+                            player.setUp(ram || best>230);
+                            player.setDown(!ram && best<100);
                             if (tick%120==0 && (target.boss()!=null || enemies.size()>=4)) player.launchMissile();
                         }
                         sim.update();
                     }
                     if (player.isDead()) lost++;
-                    else if (sim.getWaveNumber()<=wave) stalled++;
+                    else if (sim.getWaveNumber()<=wave) {
+                        stalled++;
+                        System.out.printf("TIMEOUT,%s,%s,%d,%d,%d,%s%n", mode, set, wave, player.getAmmo(),
+                                enemies.size(), enemies.isEmpty() ? "-" : enemies.get(0).spec().role());
+                    }
                     if (player.getAmmo()==0) dry++;
                     if (ship.loadout().needsRepair()) broken++;
                     frames+=tick;

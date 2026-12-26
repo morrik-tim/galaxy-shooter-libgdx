@@ -13,9 +13,11 @@ import static com.mrtgames.core.main.GamePanel.*;
 
 /** Непрерывный забег от первой волны. Бот управляет кораблём только через игровые команды. */
 public final class RunBalance {
-    private static final int LAST = 400;
+    private static final int LAST = Integer.getInteger("galaxy.lastWave", 400);
+    private static final int SAMPLES = Integer.getInteger("galaxy.samples", 4);
     private static final int LIMIT = 120 * 60;
     private static final Loadout.SetName[] SETS = Loadout.SetName.values();
+    private int style;
     private double lastX, lastY;
     private Enemy previous;
     private double targetX, targetY;
@@ -28,20 +30,22 @@ public final class RunBalance {
         resizeArena(1920, 1080);
         for (var mode : GameMode.values()) {
             while (getSelectedMode() != mode) toggleSelectedMode();
-            for (int i = 0; i < 12; i++) {
+            for (int i = 0; i < SAMPLES; i++) for (int build = 0; build < 3; build++) {
                 restartRun();
                 if (getGameMode() != mode || !profile.ready()) throw new AssertionError("Профиль");
-                new RunBalance().run(sim, profile, mode, 2389L + i);
+                new RunBalance().run(sim, profile, mode, 2389L + i, build);
             }
         }
         profile.flushPendingWrite();
     }
 
-    private void run(GameSimulation sim, ProgressSave profile, GameMode mode, long seed) {
+    private void run(GameSimulation sim, ProgressSave profile, GameMode mode, long seed, int build) {
+        style = build;
         sim.resumeAtWave(1, RivalFleet.EMPTY, seed);
         lastX = player.getX();
         lastY = player.getY();
         var ship = player.progress();
+        int elapsed = 0;
         int wave = 0, ticks = 0, mk4 = 0, mk5 = 0, empty = 0, firstDry = 0, longest = 0, dry = 0, maxSet = 0;
         while (!player.isDead() && wave <= LAST && ticks < LIMIT) {
             if (ship.ready()) player.evolve(ship.evolution().choices(seed).get(0), seed);
@@ -60,7 +64,15 @@ public final class RunBalance {
             steer(mode, ticks);
             sim.update();
             ticks++;
+            elapsed++;
             if (wave != sim.getWaveNumber()) {
+                if (wave % 200 == 0 || wave == LAST) {
+                    var stats = ship.stats();
+                    System.out.printf("DETAIL,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d%n",
+                            mode, seed, style, wave, elapsed, stats.get(Key.FIRED), player.getAmmo(),
+                            stats.get(Key.REPAIRED), stats.get(Key.GUN), stats.get(Key.MISSILE),
+                            stats.get(Key.BLAST), stats.get(Key.FIRE), stats.get(Key.RAM), ship.evolution().mark());
+                }
                 if (wave == 200) System.out.printf("HALF,%s,%d,%d,%d,%d,%d%n",
                         mode, seed, ship.level(), ship.evolution().mark(), player.getAmmo(), empty);
                 wave++;
@@ -78,6 +90,7 @@ public final class RunBalance {
             } else dry = 0;
         }
         if (player.isDead() && profile.checkpoint() != null) throw new AssertionError("Сохранение после гибели");
+        System.out.printf("OUTCOME,%s,%d,%d,%d,%d%n", mode, seed, style, Math.min(wave, LAST), elapsed);
         String end = player.isDead() ? "dead" : wave > LAST ? "clear" : "timeout";
         if (ticks >= LIMIT && previous != null)
             System.out.printf("STALL,%s,%d,%d,%s,%d,%d,%.0f,%.0f,%d%n", mode, seed, wave, previous.spec().role(),
@@ -88,12 +101,16 @@ public final class RunBalance {
     }
 
     // Предпочитаем пороги комплектов и модернизацию, не заглядывая в следующие награды.
-    private static int value(Loadout gear) {
+    private int value(Loadout gear) {
         int result = 0;
         for (var set : SETS) result += 5 * gear.tier(set);
         for (var slot : Loadout.Slot.values()) if (gear.active().installed(slot))
             result += 4 + gear.at(slot).rank();
-        return result;
+        return result + switch (style) {
+            case 1 -> (int)Math.round(100 * gear.damageFactor());
+            case 2 -> (int)Math.round(100 * gear.thrustFactor() - gear.massKg() * .25);
+            default -> 0;
+        };
     }
 
     private void steer(GameMode mode, int ticks) {

@@ -275,8 +275,8 @@ public final class ShipReport {
             int y = 116 + 56 * (i - start);
             UiTheme.drawCenteredText(g, "WAVE " + entry.wave() + "   /   LV " + entry.level() + "   /   "
                     + entry.slot().name().replace('_', ' '), CENTER, y, UiTheme.LABEL_FONT, UiTheme.GOLD);
-            UiTheme.drawCenteredText(g, entry.before().label() + (entry.before().broken() ? " OFF" : "")
-                    + "  >  " + entry.after().label() + (entry.after().broken() ? " OFF" : ""),
+            UiTheme.drawCenteredText(g, entry.before().label() + entry.before().status()
+                    + "  >  " + entry.after().label() + entry.after().status(),
                     CENTER, y + 22, UiTheme.LABEL_FONT, UiTheme.TEXT);
         }
         if (total > 0) line(g, (start + 1) + " - " + Math.min(total, start + REFITS_PER_PAGE) + " / " + total, 451);

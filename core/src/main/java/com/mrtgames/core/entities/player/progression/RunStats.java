@@ -35,14 +35,16 @@ public final class RunStats {
         }
 
         private static String pack(Module m) {
-            return m.part().name() + ":" + (m.broken() ? -m.rank() : m.rank());
+            return m.part().name() + ":" + (m.worn() ? "W" : "") + (m.broken() ? -m.rank() : m.rank());
         }
 
         private static Module unpack(String name, String rank) {
-            int value = Integer.parseInt(rank);
+            boolean worn = rank.startsWith("W");
+            int value = Integer.parseInt(worn ? rank.substring(1) : rank);
+            if (worn && value <= 0) throw new IllegalArgumentException("Ранг повреждённой детали");
             var part = Part.valueOf(name);
             if (value < 0 && part == Part.STOCK) throw new IllegalArgumentException("Штатная деталь");
-            return new Module(part, Math.abs(value), value < 0);
+            return new Module(part, Math.abs(value), worn ? 1 : value < 0 ? 0 : 2);
         }
 
         String encode() {

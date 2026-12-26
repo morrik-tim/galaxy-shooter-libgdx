@@ -166,6 +166,7 @@ public final class CollisionCheck {
         ship.upgrade(Perk.BOUNCE);
         var mixed = new Bullet(0, 100, 100, ship);
         ship.damageModule(Loadout.Slot.HULL);
+        ship.damageModule(Loadout.Slot.HULL);
         check(mixed.registerHit(source) && mixed.bounceFrom(source) && Math.abs(mixed.velocityY() - 7) < 1e-10,
                 "Сначала работает обычный перк");
         enemies.add(at(170, 100));

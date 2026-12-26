@@ -91,7 +91,7 @@ public final class PartsMenu {
             UiTheme.drawCenteredText(g, part.rarity + "   /   " + part.set + "   " + next.count(part.set) + " PCS",
                     200, y+5, UiTheme.LABEL_FONT, COLORS[part.rarity.ordinal()]);
             var current = player.progress().loadout().at(part.slot);
-            String change = current.part() == part ? (current.broken() ? "REPAIR + UPGRADE" : "UPGRADE")
+            String change = current.part() == part ? (current.integrity() < 2 ? "REPAIR + UPGRADE" : "UPGRADE")
                     : "REPLACES " + current.label();
             UiTheme.drawCenteredText(g, change + "   /   " + part.slot.name().replace('_', ' '),
                     200, y+25, UiTheme.LABEL_FONT, UiTheme.MUTED);

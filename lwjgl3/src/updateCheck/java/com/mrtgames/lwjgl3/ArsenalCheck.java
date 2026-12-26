@@ -121,6 +121,9 @@ final class ArsenalCheck {
             check(!pilot.progress().loadout().needsRepair());
         }
         pilot.takeImpact(one.spec(),1,pilot.getX()-10,pilot.getY()-5);
+        check(pilot.progress().loadout().at(Slot.LEFT_WING).worn() && pilot.volleySize()==7);
+        check(pilot.progress().active().fireTier()==gear.fireTier() && pilot.payloadKg()==weight);
+        pilot.takeImpact(one.spec(),1,pilot.getX()-10,pilot.getY()-5);
         check(pilot.progress().loadout().at(Slot.LEFT_WING).broken() && pilot.volleySize()==6);
         check(pilot.progress().active().fireTier()==0 && pilot.payloadKg()==weight);
         pilot.clearFault();

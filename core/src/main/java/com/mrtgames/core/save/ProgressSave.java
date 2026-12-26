@@ -19,7 +19,7 @@ import java.util.function.LongSupplier;
 
 /** Единый профиль игрока. Рекорд обновляется независимо от снимка на старте волны. */
 public final class ProgressSave {
-    private static final int CHECKPOINT_VERSION = 21;
+    private static final int CHECKPOINT_VERSION = 22;
     private static final String PROFILE_HEADER = "4|";
     private final Path file;
     private int bestScore;
@@ -222,7 +222,7 @@ public final class ProgressSave {
                     || (formatVersion == 16 && values.length == 39)
                     || ((formatVersion >= 17 && formatVersion <= 19) && values.length == 41
                     || (formatVersion == 20 && values.length == 42)
-                    || (formatVersion == 21 && (values.length == 41 || values.length == 42)))) {
+                    || ((formatVersion == 21 || formatVersion == 22) && (values.length == 41 || values.length == 42)))) {
                 boolean legacyMouse = formatVersion == 2 && "MOUSE_TEST".equals(values[7]);
                 GameMode mode = legacyMouse ? GameMode.NORMAL : GameMode.valueOf(values[7]);
                 int lives = Integer.parseInt(values[3]);
@@ -283,9 +283,11 @@ public final class ProgressSave {
         boolean specialized = checkpoint.fleet().specialized();
         boolean journal = !stats.history().isEmpty();
         boolean newSets = checkpoint.ship().loadout().usesNewSets();
-        boolean ranked = newSets || checkpoint.ship().loadout().ranked();
+        boolean wear = checkpoint.ship().loadout().hasWear() || stats.history().stream()
+                .anyMatch(entry -> entry.before().worn() || entry.after().worn());
+        boolean ranked = wear || newSets || checkpoint.ship().loadout().ranked();
         boolean detailed = specialized || ranked || pending > 0 || !stats.equals(RunStats.EMPTY);
-        return (specialized ? CHECKPOINT_VERSION : journal ? 20 : newSets ? 19 : ranked ? 18 : pending > 0 ? 17 : detailed ? 16 : equipment.isEmpty() ? 14 : 15) + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
+        return (wear ? CHECKPOINT_VERSION : specialized ? 21 : journal ? 20 : newSets ? 19 : ranked ? 18 : pending > 0 ? 17 : detailed ? 16 : equipment.isEmpty() ? 14 : 15) + "|" + checkpoint.waveNumber() + "|" + checkpoint.score()
                 + "|" + checkpoint.lives() + "|" + checkpoint.powerLevel() + "|" + checkpoint.power()
                 + "|" + checkpoint.speed() + "|" + checkpoint.gameMode().name() + "|" + checkpoint.ammo()
                 + "|" + checkpoint.armor() + "|" + (checkpoint.mouseAim() ? "MOUSE" : "KEYBOARD")

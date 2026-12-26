@@ -58,19 +58,19 @@ final class BuildView {
         for (var n : NODES) {
             var module = gear.at(n.slot);
             boolean focus = selected == n.slot;
-            Color accent = module.broken() ? DANGER : focus || n.hovered() ? CYAN : MUTED;
+            Color accent = module.broken() ? DANGER : module.worn() ? GOLD : focus || n.hovered() ? CYAN : MUTED;
             int edge = n.x < 200 ? n.x + 54 : n.x - 54;
             g.setColor(accent);
             g.drawLine(edge, n.y, n.endX, n.endY);
             g.fillRect(n.endX - 2, n.endY - 2, 4, 4);
             g.drawRoundRect(n.x - 54, n.y - 20, 108, 40, 10, 10);
             label(g, n.x, n.y - 3, focus ? CYAN : TEXT, n.slot.name().replace('_', ' '));
-            String state = module.broken() ? "OFFLINE" : gear.installed(n.slot) ? "RANK " + module.rank() : "STOCK";
+            String state = module.broken() ? "OFFLINE" : gear.installed(n.slot) ? "R" + module.rank() + "  HP " + module.integrity() + "/2" : "STOCK";
             label(g, n.x, n.y + 13, accent, state);
         }
         var module = gear.at(selected);
         var set = module.part().set;
-        label(g, 200, 287, module.broken() ? DANGER : GOLD, module.label() + "   /   " + module.part().rarity);
+        label(g, 200, 287, module.broken() ? DANGER : GOLD, module.label() + module.status() + "   /   " + module.part().rarity);
         label(g, 200, 307, TEXT, module.broken() ? "OFFLINE   /   REPAIR TO RESTORE " + set :
                 set == SetName.NONE ? "STANDARD PART   /   NO SET" : set + "   /   " + gear.count(set) + " ONLINE   /   "
                         + Loadout.effect(set, gear.tier(set)));

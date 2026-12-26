@@ -27,6 +27,18 @@ public final class AssemblyCheck {
     }
 
     private static void sets() {
+        var cannon = Loadout.STOCK.with(Slot.NOSE, Part.CANNON);
+        var wornGun = cannon.damage(Slot.NOSE);
+        check(Math.abs(wornGun.damageFactor() - 1.075) < 1e-8, "Ослабление бонуса пушки");
+        var lighter = Loadout.STOCK.with(Slot.NOSE, Part.INCENDIARY);
+        check(lighter.damageFactor()==lighter.damage(Slot.NOSE).damageFactor(), "Штраф не уменьшается");
+        check(Loadout.decode("NOSE:CANNON:1:OFF").at(Slot.NOSE).broken(), "Отключение из старой версии");
+        var report = new ShipProgress();
+        report.equip(wornGun);
+        report.equip(wornGun.upgrade(Slot.NOSE));
+        var stats = report.stats().snapshot();
+        check(stats.equals(com.mrtgames.core.entities.player.progression.RunStats.Snapshot.decode(
+                stats.encode(),stats.encodeHistory())), "Прочность в истории замен");
         var sets = new SetName[]{SetName.INFERNO, SetName.BASTION, SetName.ARSENAL, SetName.DEADEYE};
         for (int[] sizes : new int[][]{{5,3},{4,4},{2,2,2,2},{8}}) {
             for (int start=0; start<4; start++) {
@@ -68,7 +80,11 @@ public final class AssemblyCheck {
                     }
                 }
                 if (n==5) {
-                    var broken=gear.damage(part.slot);
+                    var worn=gear.damage(part.slot);
+                    check(worn.needsRepair() && worn.tier(set)==4 && worn.massKg()==gear.massKg()
+                            && Loadout.decode(worn.encode()).equals(worn) && worn.repaired().equals(gear),"Износ "+set);
+                    var broken=worn.damage(part.slot);
+                    check(broken.damage(part.slot)==broken && Loadout.decode(broken.encode()).equals(broken),"Отключение "+set);
                     check(broken.tier(set)==3 && Loadout.decode(broken.encode()).repaired().equals(gear),"Ремонт "+set);
                     break;
                 }

@@ -131,6 +131,9 @@ public final class ProgressSaveCheck {
                 new ProgressSave(file).save(queued);
                 check(upgraded.eliteChoice() && queued.equals(new ProgressSave(file).checkpoint()), "Награда босса");
                 upgraded.restore(GameMode.HARDCORE, new ProgressSave(file).checkpoint().ship());
+                check(upgraded.loadout().at(Slot.LEFT_WING).worn() && upgraded.active().fireTier()==4
+                        && Files.readAllLines(file).get(1).startsWith("22|"), "Сохранение частичного повреждения");
+                upgraded.damageModule(Slot.LEFT_WING);
                 check(upgraded.active().fireTier()==3 && upgraded.active().missileFactor()==5, "Отключение крыла");
                 upgraded.repair();
                 upgraded.repair();
@@ -281,7 +284,7 @@ public final class ProgressSaveCheck {
 
     private static void checkProfileProtection(Path file, Checkpoint wave) throws IOException {
         String original = Files.readString(file);
-        for (String future : new String[]{"5|12345", "4|12345\n22|future"}) {
+        for (String future : new String[]{"5|12345", "4|12345\n23|future"}) {
             Files.writeString(file, future);
             var profile = new ProgressSave(file);
             check(!profile.ready(), "Новая версия должна блокировать запуск");

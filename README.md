@@ -7,7 +7,7 @@
 **Бесконечные волны · Эволюция корабля · Личные соперники**
 
 [![Скачать для Windows x64](https://img.shields.io/badge/Windows_x64-Скачать_игру-53DDF2?style=for-the-badge)](https://github.com/morrik-tim/galaxy-shooter-libgdx/releases/latest)
-[![Сборка](https://github.com/morrik-tim/galaxy-shooter-libgdx/actions/workflows/galaxy-shooter.yml/badge.svg?branch=feature%2Fgpu-renderer)](https://github.com/morrik-tim/galaxy-shooter-libgdx/actions/workflows/galaxy-shooter.yml)
+[![Сборка](https://github.com/morrik-tim/galaxy-shooter-libgdx/actions/workflows/galaxy-shooter.yml/badge.svg?branch=main)](https://github.com/morrik-tim/galaxy-shooter-libgdx/actions/workflows/galaxy-shooter.yml)
 
 [Управление](#управление) · [Справочник](#противники) · [История версий](CHANGELOG.md) · [Сборка проекта](docs/BUILD.md) · [План развития](docs/ROADMAP.md)
 
@@ -15,7 +15,7 @@
 
 Враг, переживший таран, может вернуться с позывным, бронёй и памятью о прошлой встрече. Пока соперник растёт в звании, вы решаете, каким станет следующее поколение вашего корабля.
 
-> **Galaxy Shooter** · [Что нового в игре](CHANGELOG.md) · [Скачать для Windows x64](https://github.com/morrik-tim/galaxy-shooter-libgdx/releases/latest)
+> **Galaxy Shooter 2.3.0** · [Что нового в игре](CHANGELOG.md) · [Скачать для Windows x64](https://github.com/morrik-tim/galaxy-shooter-libgdx/releases/latest)
 
 <p align="center">
   <img src="docs/screenshots/menu.png" width="30%" alt="Главное меню Galaxy Shooter">

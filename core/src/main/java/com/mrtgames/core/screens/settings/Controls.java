@@ -19,11 +19,11 @@ public enum Controls {
     public static boolean open;
     private static boolean loaded, skipClick;
     private static final MenuButton MOVEMENT = new MenuButton(200, 115, 286, 32);
-    private static boolean cursorRelative;
+    private static boolean worldRelative;
 
-    public static boolean cursorRelative() {
+    public static boolean worldRelative() {
         load();
-        return cursorRelative;
+        return worldRelative;
     }
 
     private int rowY() { return 158 + 45 * ordinal(); }
@@ -31,7 +31,7 @@ public enum Controls {
     private static void load() {
         if (loaded) return;
         var prefs = Gdx.app.getPreferences("GalaxyShooterControls");
-        cursorRelative = prefs.getBoolean("cursorRelative", false);
+        worldRelative = prefs.getBoolean("worldRelative", prefs.getBoolean("cursorRelative", false));
         for (var action : values()) for (int i=0;i<2;i++)
             action.slots[i] = prefs.getInteger(action.name()+i, action.slots[i]);
         loaded = true;
@@ -72,8 +72,8 @@ public enum Controls {
         if (!click) return;
         Sfx.CLICK.play();
         if (MOVEMENT.clicked()) {
-            cursorRelative = !cursorRelative;
-            Gdx.app.getPreferences("GalaxyShooterControls").putBoolean("cursorRelative", cursorRelative).flush();
+            worldRelative = !worldRelative;
+            Gdx.app.getPreferences("GalaxyShooterControls").putBoolean("worldRelative", worldRelative).flush();
             return;
         }
         if (UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 200, 524, 180, 36)) {
@@ -100,7 +100,7 @@ public enum Controls {
         UiTheme.drawPanel(g,200,300,370,540);
         load();
         UiTheme.drawTitle(g,"CONTROLS",200,79,UiTheme.CYAN);
-        MOVEMENT.draw(g, cursorRelative ? "MOVEMENT: CURSOR" : "MOVEMENT: SHIP");
+        MOVEMENT.draw(g, worldRelative ? "MOVEMENT: WORLD" : "MOVEMENT: SHIP");
         for(var action:values()) {
             int y=action.rowY();
             UiTheme.drawCenteredText(g,action.name(),72,y+5,UiTheme.BODY_FONT,UiTheme.TEXT);
@@ -111,7 +111,7 @@ public enum Controls {
                 UiTheme.drawButton(g,waiting==action && column==i?"PRESS...":label,x,y,108,34,hover,false);
             }
         }
-        UiTheme.drawCenteredText(g, cursorRelative ? "Thrust follows the cursor while the ship turns."
+        UiTheme.drawCenteredText(g, worldRelative ? "Move along screen axes. Mouse aims the ship."
                 : "Thrust follows the nose. Aim turns instantly.",200,465,UiTheme.SMALL_FONT,UiTheme.CYAN);
         UiTheme.drawCenteredText(g,"Select a slot, then press a key or mouse button.",200,485,UiTheme.SMALL_FONT,UiTheme.MUTED);
         boolean back=UiTheme.contains(GamePanel.mouseX,GamePanel.mouseY,200,524,180,36);

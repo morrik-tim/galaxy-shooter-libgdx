@@ -364,7 +364,7 @@ public class Player {
         this.firing = b;
     }
 
-    public void setCursorRelative(boolean enabled) { flight.cursorRelative = enabled; }
+    public void setWorldRelative(boolean enabled) { flight.worldRelative = enabled; }
 
     public void setShifting(boolean b) {
         flight.shifting = b && fault != ShipFault.EMP && (flight.shifting || reactor.canBoost());

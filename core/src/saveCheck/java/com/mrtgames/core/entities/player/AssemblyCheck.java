@@ -85,27 +85,37 @@ public final class AssemblyCheck {
             pilot.setUp(true);
             flight.advance(pilot);
             check(Math.abs(flight.headingDegrees)==180 && flight.y>y, "Мгновенный разворот");
-            pilot.setCursorRelative(true);
-            for (int i=0;i<4;i++) {
-                flight.reset();
-                flight.up=i==0;
-                flight.down=i==1;
-                flight.left=i==2;
-                flight.right=i==3;
-                flight.advance(pilot);
-                check(Math.abs(flight.headingDegrees)==12, "Доворот за такт");
-                check(switch(i) {
-                    case 0 -> flight.y>y && flight.forwardJet<0;
-                    case 1 -> flight.y<y && flight.forwardJet>0;
-                    case 2 -> flight.x>x;
-                    default -> flight.x<x;
-                }, "Тяга относительно прицела " + i);
+            pilot.setWorldRelative(true);
+            // Проверяем все четыре направления прицела, в том числе стрельбу назад на ходу.
+            int[][] axes = {{0,-1},{0,1},{-1,0},{1,0}};
+            for (var aim : axes) {
+                GamePanel.mouseX = (int)x + aim[0]*80;
+                GamePanel.mouseY = (int)(y+Player.SPRITE_CENTER_OFFSET_Y) + aim[1]*80;
+                for (var move : axes) {
+                    flight.reset();
+                    flight.up=move[1]<0;
+                    flight.down=move[1]>0;
+                    flight.left=move[0]<0;
+                    flight.right=move[0]>0;
+                    flight.advance(pilot);
+                    check(Math.signum(flight.x-x)==move[0] && Math.signum(flight.y-y)==move[1],
+                            "Тяга по осям игрового поля");
+                    double angle = Math.toRadians(flight.headingDegrees);
+                    check(aim[0]*Math.sin(angle)-aim[1]*Math.cos(angle)>.999, "Нос следует за мышью");
+                    if (aim[1]==1 && flight.up) check(flight.forwardJet<0, "Тормозные сопла при движении спиной");
+                }
             }
             flight.reset();
-            flight.headingDegrees=179;
-            GamePanel.mouseX--;
+            flight.up=true;
+            GamePanel.mouseX=(int)x;
+            GamePanel.mouseY=(int)y+80;
+            for (int i=0;i<30;i++) flight.advance(pilot);
+            check(flight.y<y && flight.x==x,"Движение вверх при прицеле внизу");
+            pilot.setWorldRelative(false);
+            flight.reset();
+            flight.up=true;
             flight.advance(pilot);
-            check(flight.headingDegrees < -178, "Короткий путь через границу угла");
+            check(flight.y>y, "Возврат к управлению относительно носа");
             GamePanel.mouseX=(int)x;
             GamePanel.mouseY=(int)(y+Player.SPRITE_CENTER_OFFSET_Y);
             double angle = flight.headingDegrees;

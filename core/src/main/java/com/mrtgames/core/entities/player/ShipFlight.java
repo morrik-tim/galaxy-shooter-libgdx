@@ -7,7 +7,7 @@ import com.mrtgames.core.main.GamePanel;
 
 import static com.mrtgames.core.entities.player.progression.ShipProgress.SystemType.*;
 
-/** Кинематика корабля. Направление тяги меняется с прицелом, скорость сохраняется в координатах поля. */
+/** Кинематика корабля. Скорость хранится в координатах поля независимо от режима управления. */
 final class ShipFlight {
     /** Запас по краям учитывает разворот спрайта и его небольшую тряску при попадании. */
     static int movementMargin(double size) {
@@ -24,9 +24,7 @@ final class ShipFlight {
     private double velocityX;
     private double velocityY;
     double headingDegrees;
-    boolean cursorRelative;
-    private double aimDegrees;
-    private static final double TURN_STEP = 720 * FIXED_STEP_SECONDS;
+    boolean worldRelative;
     double forwardJet, lateralJet;
     double flamePhase;
     float exhaust;
@@ -42,7 +40,7 @@ final class ShipFlight {
         if (firedBarrels==0) return 0;
         return Math.max(0,1-(com.mrtgames.core.simulation.CombatClock.nanos()-firedAt)/95_000_000f);
     }
-    /** W/S задают продольную тягу, A/D — боковую относительно корабля. */
+    /** Команды движения до перевода в выбранную систему координат. */
     boolean left;
     boolean right;
     boolean up;
@@ -57,7 +55,7 @@ final class ShipFlight {
         this.y = (double) GamePanel.HEIGHT / 2 + 200;
         this.velocityX = 0.0;
         this.velocityY = 0.0;
-        this.headingDegrees = aimDegrees = forwardJet = lateralJet = 0.0;
+        this.headingDegrees = forwardJet = lateralJet = 0.0;
         this.flamePhase = 0.0;
         exhaust=0;
         firedBarrels=0;
@@ -69,19 +67,14 @@ final class ShipFlight {
     }
 
     void advance(Player player) {
-        aimDegrees = bearing();
-        if (cursorRelative) {
-            // Кратчайшая дуга, в том числе при переходе через ±180°. Один поворот за такт.
-            double delta = Math.IEEEremainder(aimDegrees - headingDegrees, 360);
-            headingDegrees = Math.IEEEremainder(headingDegrees + Math.max(-TURN_STEP, Math.min(TURN_STEP, delta)), 360);
-        } else headingDegrees = aimDegrees;
+        headingDegrees = bearing();
         updateVelocity(player);
         updatePosition(player);
-        if (!cursorRelative) headingDegrees = aimDegrees = bearing();
+        headingDegrees = bearing();
         flamePhase += 0.47;
     }
 
-    /** Тяга задаётся относительно носа или прицела. Поворот меняет направление ускорения, накопленная скорость сохраняется. */
+    /** В режиме WORLD прицел не поворачивает вектор тяги. В обоих режимах сохраняется инерция. */
     private void updateVelocity(Player player) {
         double boost = this.shifting ? BOOST_MULTIPLIER : 1.0;
         int horizontalInput = (this.right ? 1 : 0) - (this.left ? 1 : 0);
@@ -90,7 +83,7 @@ final class ShipFlight {
         double response = response(player);
         // Плавное зажигание и затухание, дрейф без тяги не разжигает сопло.
         // Переводим команду тяги в систему корпуса для корректного выбора сопел при довороте.
-        double offset = Math.toRadians(aimDegrees - headingDegrees);
+        double offset = worldRelative ? -Math.toRadians(headingDegrees) : 0;
         double lateral = horizontalInput * lateralFactor(player);
         forwardJet = -verticalInput * Math.cos(offset) - lateral * Math.sin(offset);
         lateralJet = lateral * Math.cos(offset) - verticalInput * Math.sin(offset);
@@ -106,7 +99,7 @@ final class ShipFlight {
 
         double inputLength = Math.hypot(horizontalInput, verticalInput);
         double acceleration = acceleration(player, handling, response, boost) * FIXED_STEP_SECONDS / inputLength;
-        double heading = Math.toRadians(aimDegrees);
+        double heading = worldRelative ? 0 : Math.toRadians(headingDegrees);
         double cos = Math.cos(heading);
         double sin = Math.sin(heading);
         velocityX += (lateral * cos - verticalInput * sin) * acceleration;
@@ -162,7 +155,7 @@ final class ShipFlight {
     private double bearing() {
         double dx = GamePanel.mouseX - this.x;
         double dy = GamePanel.mouseY - (this.y + Player.SPRITE_CENTER_OFFSET_Y);
-        return dx * dx + dy * dy >= 1.0 ? Math.toDegrees(Math.atan2(dx, -dy)) : aimDegrees;
+        return dx * dx + dy * dy >= 1.0 ? Math.toDegrees(Math.atan2(dx, -dy)) : headingDegrees;
     }
 
     /** Поле притяжения сдвигает корабль плавно, оставляя возможность выйти из зоны. */

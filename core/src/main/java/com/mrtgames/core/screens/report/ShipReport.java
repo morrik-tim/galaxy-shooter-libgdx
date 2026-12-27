@@ -85,7 +85,7 @@ public final class ShipReport {
         return source == GamePanel.STATES.MENU && Boolean.getBoolean("galaxy.experimental");
     }
 
-    private static final Part[] NOSES = {Part.STOCK, Part.CANNON, Part.AP, Part.INCENDIARY, Part.ENERGY, Part.CRYO, Part.EXPLOSIVE};
+    private static final Part[] NOSES = {Part.STOCK, Part.CANNON, Part.AP, Part.INCENDIARY, Part.ENERGY, Part.CRYO, Part.EXPLOSIVE, Part.IMPULSE, Part.CORROSIVE};
     private void nextNose() {
         for (int i = 0; i < NOSES.length; i++) {
             if (candidate.at(Slot.NOSE).part() == NOSES[i]) {

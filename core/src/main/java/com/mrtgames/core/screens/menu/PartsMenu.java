@@ -93,8 +93,9 @@ public final class PartsMenu {
             UiTheme.drawButton(g, (i+1) + "   " + next.at(part.slot).label(), 200, y-31, 316, 34, i==selected, i==selected);
             boolean pod = part.slot == Loadout.Slot.LEFT_SIDE || part.slot == Loadout.Slot.RIGHT_SIDE;
             String detail = pod ? tr("mk_iii") + " " + Lang.name(MissileSpec.head(part)) : next.count(part.set) + " " + tr("pcs");
-            UiTheme.drawCenteredText(g, Lang.name(part.rarity) + " / " + Lang.name(part.set) + " / " + detail,
-                    200, y+5, UiTheme.LABEL_FONT, COLORS[part.rarity.ordinal()]);
+            if (part == Part.IMPULSE || part == Part.CORROSIVE) detail += " / " + tr("ammo." + part.name());
+            UiTheme.drawFitted(g, Lang.name(part.rarity) + " / " + Lang.name(part.set) + " / " + detail,
+                    200, y+5, UiTheme.LABEL_FONT, COLORS[part.rarity.ordinal()], 330);
             var current = player.progress().loadout().at(part.slot);
             String change = current.part() == part ? (current.integrity() < 2 ? tr("repair_upgrade") : tr("upgrade"))
                     : tr("replaces") + " " + current.label();

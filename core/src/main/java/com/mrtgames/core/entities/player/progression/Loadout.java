@@ -91,7 +91,9 @@ public final class Loadout {
         DEMOLITION_LEFT_SIDE(Slot.LEFT_SIDE, "BLAST L POD", Rarity.LEGENDARY, SetName.DEMOLITION, 6, 4, 0),
         DEMOLITION_RIGHT_SIDE(Slot.RIGHT_SIDE, "BLAST R POD", Rarity.COMMON, SetName.DEMOLITION, 6, 4, 0),
         DEMOLITION_STERN(Slot.STERN, "BLAST DRIVE", Rarity.UNCOMMON, SetName.DEMOLITION, 6, 0, 3),
-        TURBINE(Slot.STERN, "BOOSTER", Rarity.UNCOMMON, SetName.ARSENAL, 10, 0, 15);
+        TURBINE(Slot.STERN, "BOOSTER", Rarity.UNCOMMON, SetName.ARSENAL, 10, 0, 15),
+        IMPULSE(Slot.NOSE, "IMPULSE", Rarity.UNCOMMON, SetName.VELOCITY, 6, -10, 0),
+        CORROSIVE(Slot.NOSE, "CORROSIVE", Rarity.RARE, SetName.DEADEYE, 9, -10, 0);
 
         public final Slot slot;
         public final String label;

@@ -93,6 +93,9 @@ public final class CombatResolver {
         if (enemy.boss() != null && part != BossEncounter.Part.CORE
                 && GamePanel.player.progress().evolution().mastered(com.mrtgames.core.entities.player.progression.Evolution.Hull.DESTROYER))
             damage += damage / 4;
+        // Первый контакт после отскока ещё не является пробитием. У AP бонус уже есть.
+        if (shot.contacts() > shot.beforeBounce() + 1 && shot.round != Part.AP && enemy.corroding())
+            damage += damage / 4;
         if (shot.beforeBounce() > 0) {
             int rank = GamePanel.player.progress().synergy(PIERCE, BOUNCE);
             damage += damage * rank * Math.min(shot.beforeBounce(), 3) / 10;

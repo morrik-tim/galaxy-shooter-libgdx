@@ -243,6 +243,76 @@ public final class CollisionCheck {
         };
     }
 
+    private static void ammunition() {
+        var core = BossEncounter.Part.CORE;
+        for (var round : new Loadout.Part[]{Loadout.Part.IMPULSE, Loadout.Part.CORROSIVE}) {
+            var gear = Loadout.STOCK.with(Loadout.Slot.NOSE, round);
+            check(Loadout.decode(gear.encode()).ammo(Loadout.Slot.NOSE) == round, "Сохранение типа пуль");
+            var shield = missileTarget(100, ShipSpec.Boss.NONE, true);
+            shield.hitByShot(100, core, round);
+            check(!shield.pulsed() && !shield.corroding(), "Щит блокирует спецэффекты");
+        }
+        var tank = new Enemy(new ShipSpec(ShipSpec.Role.TANK,3,ShipSpec.Rarity.ENHANCED,
+                Set.of(ShipSpec.Mod.ARMOR),ShipSpec.Boss.NONE,0,9),100);
+        int hp = tank.remainingHealth();
+        tank.hitByShot(100,core,Loadout.Part.CORROSIVE);
+        check(tank.corroding() && tank.remainingHealth()==hp, "Кислота на броне");
+        for (int i=0;i<60;i++) tank.update();
+        tank.hitByShot(100,core,Loadout.Part.STOCK);
+        check(tank.remainingHealth()==hp-100, "Коррозия снимает оставшуюся пластину");
+        tank.hitByShot(100,core,Loadout.Part.AP);
+        check(tank.remainingHealth()==hp-225, "Бронебойное попадание по разъеденному корпусу");
+        for (int i=0;i<120;i++) tank.update();
+        check(!tank.corroding(), "Окончание коррозии");
+
+        for (boolean pierce : new boolean[]{true,false}) {
+            var ship = new ShipProgress();
+            ship.upgrade(pierce ? Perk.PIERCE : Perk.BOUNCE);
+            var first = missileTarget(100,ShipSpec.Boss.NONE,false);
+            var second = missileTarget(110,ShipSpec.Boss.NONE,false);
+            second.hitByShot(10,core,Loadout.Part.CORROSIVE);
+            hp = second.remainingHealth();
+            enemies.add(first);
+            enemies.add(second);
+            var bullet = new Bullet(0,105,100,ship);
+            bullets.add(bullet);
+            var resolver = new CombatResolver();
+            resolver.resolve(RivalFleet.EMPTY,1,1);
+            if (!pierce) resolver.resolve(RivalFleet.EMPTY,1,1);
+            check(hp-second.remainingHealth()==(pierce ? 125 : 100), "Пробитие и отскок по разъеденному корпусу");
+            enemies.clear();
+            bullets.clear();
+        }
+
+        var shield = missileTarget(100, ShipSpec.Boss.NONE, true);
+        hp = shield.remainingHealth();
+        shield.hitByShot(100,core,Loadout.Part.ENERGY);
+        check(shield.overloaded() && shield.remainingHealth()==hp, "Перегрузка щита");
+        shield.hitByShot(100,core,Loadout.Part.ENERGY);
+        check(shield.remainingHealth()==hp-125, "Энергия против перегруженного щита");
+
+        for (boolean hot : new boolean[]{true,false}) {
+            var target = missileTarget(100,ShipSpec.Boss.NONE,false);
+            var first = hot ? Loadout.Part.INCENDIARY : Loadout.Part.CRYO;
+            var second = hot ? Loadout.Part.CRYO : Loadout.Part.INCENDIARY;
+            hp = target.remainingHealth();
+            target.hitByShot(100,core,first);
+            target.hitByShot(100,core,second);
+            target.hitByShot(100,core,first);
+            check(target.burning() && target.chilled() && target.remainingHealth()==hp-320,
+                    "Термошок в обоих направлениях, один раз за секунду");
+        }
+        for (var boss : new ShipSpec.Boss[]{ShipSpec.Boss.NONE, ShipSpec.Boss.MINI}) {
+            var target = missileTarget(100,boss,false);
+            target.hitByShot(100,core,Loadout.Part.IMPULSE);
+            int duration = boss == ShipSpec.Boss.NONE ? 60 : 30;
+            for (int i=1;i<duration;i++) target.update();
+            check(target.pulsed(), "Длительность импульса");
+            target.update();
+            check(!target.pulsed(), "Окончание импульса");
+        }
+    }
+
     private static void missiles() {
         player = new Player() { @Override public boolean isVulnerable() { return false; } };
         var ship = player.progress();
@@ -383,6 +453,7 @@ public final class CollisionCheck {
         pickupEffects=new ArrayList<>();
         com.mrtgames.core.entities.enemy.SquadCheck.run();
         com.mrtgames.core.entities.enemy.NemesisCheck.run();
+        ammunition();
         grid();
         penetration();
         ricochet();

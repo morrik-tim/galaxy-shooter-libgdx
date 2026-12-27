@@ -23,6 +23,40 @@ public final class AssemblyCheck {
         if (!ok) throw new AssertionError(message);
     }
 
+    private static void combatBuffs() {
+        var pilot = new Player();
+        var effects = pilot.buffs();
+        int base = pilot.damagePercent();
+        for (int i=0; i<4; i++) effects.bulletResult(true);
+        effects.bulletResult(false);
+        effects.bulletResult(true);
+        check(pilot.damagePercent()==base, "Промах прерывает серию");
+        for (int i=0; i<4; i++) effects.bulletResult(true);
+        check(effects.focusSeconds()==3 && pilot.damagePercent()==Math.round(base*1.1), "Фокус");
+        int cooling = pilot.coolingRate();
+        for (int i=0; i<119; i++) effects.tick(true);
+        check(pilot.coolingRate()==cooling, "Раннее охлаждение");
+        effects.tick(true);
+        check(pilot.coolingRate()==cooling+3, "Охлаждение на скорости");
+        double initial = pilot.volleysPerSecond();
+        pilot.gainArmor(1);
+        pilot.takeDamage();
+        check(pilot.volleysPerSecond()>initial && effects.emergencySeconds()==0, "Ответ на потерю брони");
+        effects.hullHit(26,100);
+        check(effects.emergencySeconds()==0, "Запас корпуса выше порога");
+        effects.hullHit(25,100);
+        check(pilot.damagePercent()==Math.round(base*1.3), "Совместное усиление урона");
+        for (int i=0; i<300; i++) effects.tick(false);
+        effects.hullHit(10,100);
+        check(pilot.damagePercent()==base && pilot.coolingRate()==cooling && pilot.volleysPerSecond()==initial,
+                "Таймеры истекли, аварийное усиление не повторяется");
+        pilot.rechargeForWave();
+        effects.hullHit(20,100);
+        check(effects.emergencySeconds()==5, "Новая волна");
+        pilot.rechargeForWave();
+        check(pilot.damagePercent()==base, "Сброс временного усиления");
+    }
+
     private static int hash(BufferedImage image) {
         return Arrays.hashCode(image.getRGB(0,0,128,128,null,0,128));
     }
@@ -239,6 +273,7 @@ public final class AssemblyCheck {
     public static void main(String[] args) throws Exception {
         sets();
         HullAbilityCheck.run();
+        combatBuffs();
         moduleDamage();
         reactor();
         engineering();

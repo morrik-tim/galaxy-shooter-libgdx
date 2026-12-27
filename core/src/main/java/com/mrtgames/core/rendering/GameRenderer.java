@@ -372,11 +372,16 @@ public final class GameRenderer {
         drawHudPanel(g, 200, bottomCenterY, 390, 90);
     }
 
-    private static void drawRunStatus(UiCanvas g, GameSimulation simulation, int statusX, int statusY) {
+    private void drawRunStatus(UiCanvas g, GameSimulation simulation, int statusX, int statusY) {
         var player = GamePanel.player;
         var ship = player.progress();
         if (simulation.isSlowDownActive()) drawStatusBar(g, tr("slow"), simulation.getSlowDownTimerDiff(),
                 simulation.getSlowDownLength(), statusX - 128, statusY, UiTheme.BLUE);
+        // Чередуем усиления с обычной строкой, чтобы режим залпа оставался доступен.
+        if (!readouts.buffs.isEmpty() && com.mrtgames.core.simulation.CombatClock.nanos() % 3_000_000_000L < 2_000_000_000L) {
+            UiTheme.drawFitted(g, readouts.buffs, statusX, statusY + 4, UiTheme.LABEL_FONT, UiTheme.CYAN, 176);
+            return;
+        }
         var rival = simulation.rival();
         String status = GamePanel.isHardcoreRun() ? "F   /   " + (ship.single() ? tr("single") : tr("volley_alt"))
                 : tr("dmg") + "  " + player.damagePercent() + "%   /   x" + player.volleySize();

@@ -5,7 +5,14 @@ import com.mrtgames.core.main.GamePanel;
 
 /** Кэшируем только видимые значения. Таймеры, анимации и наведение обновляются независимо. */
 final class HudReadouts {
-    String heat, thermal;
+    String heat, thermal, buffs;
+    private int focus, airflow, retaliation, emergency;
+
+    private static void timer(StringBuilder text, String key, int seconds) {
+        if (seconds == 0) return;
+        if (!text.isEmpty()) text.append("  ");
+        text.append(tr(key)).append(' ').append(seconds);
+    }
     private String language;
     private int temperature;
     String hull, armor, wave, score, mark, level, ammo, missiles, weight;
@@ -20,6 +27,16 @@ final class HudReadouts {
         boolean leak = ship.breachThroughWave() > 0;
         boolean reset = !com.mrtgames.core.ui.Lang.code().equals(language) || hull == null || this.wide != wide || this.limited != limited;
         language = com.mrtgames.core.ui.Lang.code();
+        var effects = player.buffs();
+        if (reset || focus != effects.focusSeconds() || airflow != effects.airflowSeconds()
+                || retaliation != effects.retaliationSeconds() || emergency != effects.emergencySeconds()) {
+            var line = new StringBuilder();
+            timer(line, "buff.focus", focus = effects.focusSeconds());
+            timer(line, "buff.cool", airflow = effects.airflowSeconds());
+            timer(line, "buff.rate", retaliation = effects.retaliationSeconds());
+            timer(line, "buff.surge", emergency = effects.emergencySeconds());
+            buffs = line.toString();
+        }
         thermal = player.overheated() ? tr("hot") : player.venting() ? tr("vent") : tr("heat");
         if (reset || temperature != player.heatPercent()) {
             temperature = player.heatPercent();

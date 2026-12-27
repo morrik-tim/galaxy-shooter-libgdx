@@ -46,9 +46,13 @@ final class ShipEngineering {
     }
 
     void tick(ShipProgress ship, Reactor reactor, ShipFault fault) {
+        tick(ship, reactor, fault, 0);
+    }
+
+    void tick(ShipProgress ship, Reactor reactor, ShipFault fault, int extraCooling) {
         if (ventCooldown > 0) ventCooldown--;
         // Отвод тепла при перегреве сильнее нагрева даже при непрерывной стрельбе.
-        heat = Math.max(0, heat - cooling(ship.loadout()) - (hot ? 32 : 0));
+        heat = Math.max(0, heat - cooling(ship.loadout()) - extraCooling - (hot ? 32 : 0));
         if (heat <= MAX * 35 / 100) hot = false;
 
         // Герметизация имеет приоритет перед продувкой. Без питания прогресс приостанавливается.

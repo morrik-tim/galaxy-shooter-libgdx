@@ -82,7 +82,10 @@ public final class CombatResolver {
         if (part == BossEncounter.Part.MISS || !shot.registerHit(enemy)) return false;
         enemy.contactPoint(shot.getX(),shot.getY());
         var stats = GamePanel.player.progress().stats();
-        if (shot.contacts() == 1) stats.add(Key.CONNECTED, 1);
+        if (shot.contacts() == 1) {
+            stats.add(Key.CONNECTED, 1);
+            if (!shot.missile) GamePanel.player.buffs().bulletResult(true);
+        }
         stats.add(Key.HITS, 1);
         int before = enemy.remainingHealth();
         int damage = GamePanel.player.damagePercent(shot.firingParts) * (shot.missile ? shot.firingParts.missileFactor() : 1);

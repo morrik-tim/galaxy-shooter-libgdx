@@ -50,7 +50,11 @@ public final class GameSimulation {
     // Таймер рывка сохраняется, пока игрок удерживает кнопку.
     private boolean boostHeld;
     // Удаления в ArrayList выполняются пакетно, чтобы не сдвигать хвост списка для каждой сущности.
-    private static final Predicate<Bullet> OUT_OF_BOUNDS_BULLET = Bullet::update;
+    private static final Predicate<Bullet> OUT_OF_BOUNDS_BULLET = bullet -> {
+        if (!bullet.update()) return false;
+        if (!bullet.missile && bullet.contacts() == 0) GamePanel.player.buffs().bulletResult(false);
+        return true;
+    };
     private static final Predicate<Explosion> FINISHED_EXPLOSION = Explosion::update;
     private static final Predicate<PickupEffect> FINISHED_PICKUP_EFFECT = PickupEffect::update;
     private static final Predicate<Text> FINISHED_TEXT = Text::update;

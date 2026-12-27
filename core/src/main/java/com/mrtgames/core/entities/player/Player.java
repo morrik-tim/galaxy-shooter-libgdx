@@ -38,9 +38,11 @@ public class Player {
     public boolean reservePower() { return reactor.reserve(); }
     public double rechargeSeconds() { return reactor.recoverySeconds(progress.loadout()); }
     private final ShipEngineering engineering = new ShipEngineering();
-    public void rechargeForWave() { reactor.fill(); engineering.reset(); }
+    private final CombatBuffs buffs = new CombatBuffs();
+    public CombatBuffs buffs() { return buffs; }
+    public void rechargeForWave() { reactor.fill(); engineering.reset(); buffs.reset(); }
     public int heatPercent() { return engineering.percent(); }
-    public int coolingRate() { return ShipEngineering.cooling(progress.loadout()); }
+    public int coolingRate() { return ShipEngineering.cooling(progress.loadout()) + buffs.coolingBonus(); }
     public boolean overheated() { return engineering.hot() || fault == ShipFault.OVERHEAT; }
     public boolean venting() { return engineering.venting(); }
     public int ventCooldown() { return engineering.cooldownSeconds(); }
@@ -65,7 +67,7 @@ public class Player {
 
     public int damagePercent(Loadout parts) {
         return (int) Math.round((100 + 15 * progress.upgrades(POWER) + 10 * powerLevel)
-                * progress.evolution().damage() * parts.damageFactor() * progress.evolution().setPower(parts));
+                * progress.evolution().damage() * parts.damageFactor() * progress.evolution().setPower(parts) * buffs.damageFactor());
     }
 
     public void evolve(Evolution.Hull hull, long seed) {
@@ -98,7 +100,7 @@ public class Player {
 
     private double fireDelay() {
         double rate = progress.evolution().rate() * (1 + .05 * Math.max(0, progress.upgrades(VOLLEY) - 4));
-        double shotsPerInterval = softLimit(rate, 1.5, 2.5);
+        double shotsPerInterval = softLimit(rate, 1.5, 2.5) * buffs.rateFactor();
         if (suppressed()) shotsPerInterval *= .8;
         if (overheated()) shotsPerInterval *= progress.evolution().mastered(Evolution.Hull.VANGUARD) ? .8 : .60;
         return (200 - 10 * powerLevel) / shotsPerInterval;
@@ -223,6 +225,7 @@ public class Player {
     /** Повреждает корпус, уменьшает счёт на 3 очка и включает 1,3 секунды защиты и визуальной реакции на урон. */
     public void loseLife() {
         progress.damage();
+        buffs.hullHit(progress.hp(), progress.maxHp());
         if (this.score >= 3) {
             this.score -= 3;
         }
@@ -278,6 +281,7 @@ public class Player {
         } else {
             Sfx.DAMAGE.play();
             progress.lightShot();
+            buffs.hullHit(progress.hp(), progress.maxHp());
             startDamageRecovery();
             if (isDead()) {
                 clearFault();
@@ -298,6 +302,7 @@ public class Player {
             Sfx.ARMOR.play();
             progress.stats().add(Key.BLOCKED, 1);
             --this.armor;
+            buffs.plateLost();
             this.startDamageRecovery();
             return;
         }
@@ -486,7 +491,9 @@ public class Player {
     public void update() {
         if (suppression > 0) suppression--;
         progress.tick();
-        engineering.tick(progress, reactor, fault);
+        double threshold = .75 * cruiseSpeed() / CombatClock.TICKS_PER_SECOND;
+        buffs.tick(stepX() * stepX() + stepY() * stepY() >= threshold * threshold);
+        engineering.tick(progress, reactor, fault, buffs.coolingBonus());
         int guardians = progress.evolution().count(Evolution.Hull.GUARDIAN);
         if (guardians > 0 && armor < progress.maxArmor()) {
             int recharge = (armor == 0 && progress.evolution().hasAbility(Evolution.Hull.GUARDIAN))

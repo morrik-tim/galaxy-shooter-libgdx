@@ -35,6 +35,18 @@ git push origin "refs/tags/v$version"
 
 Используйте новый номер выше опубликованного. При отправке тега вида `vX.Y.Z` workflow проверяет совпадение версии, повторяет сборку и тесты, сверяет SHA-256 и публикует оба файла в GitHub Releases. Автообновление видит только опубликованный релиз. Ручной запуск workflow не публикует релиз даже при выборе тега.
 
+### Предварительные выпуски Lab
+
+Локальная сборка — `.\lwjgl3\package-windows.ps1 -Channel experimental`. Для публикации из проверенного коммита ветки `experiment/ship-progression` используйте отдельный тег.
+
+```powershell
+$version = (Get-Content assets/com/mrtGames/res/version.txt -Raw).Trim()
+git tag -a "lab-v$version" -m "Galaxy Shooter Lab $version"
+git push origin "refs/tags/lab-v$version"
+```
+
+GitHub Actions публикует установщик и SHA-256 как Pre-release без Latest и без отправки на itch.io. Используйте возрастающие номера внутри каждого канала. Стабильные теги `vX.Y.Z` выпускайте только из main. Для следующего стабильного выпуска замените описание Lab в разделе соответствующей версии.
+
 ## Проверки перед выпуском
 
 ```powershell

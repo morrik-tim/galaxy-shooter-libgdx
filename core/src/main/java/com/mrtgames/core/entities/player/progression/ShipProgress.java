@@ -165,6 +165,12 @@ public final class ShipProgress {
     public RunStats stats() { return stats; }
     private Loadout loadout = Loadout.STOCK;
     public Loadout active() { return loadout.active(); }
+
+    /** Для крыльев специализация открывается на поколение позже самих пушек. */
+    public Loadout.Part roundFor(Loadout.Slot mount) {
+        if (mount == null || (mount != Loadout.Slot.NOSE && evolution.mark() < 3)) return Loadout.Part.STOCK;
+        return active().ammo(mount);
+    }
     public void damageModule(Loadout.Slot slot) { loadout = loadout.damage(slot); }
     public Loadout loadout() { return loadout; }
     public void equip(Loadout value) {

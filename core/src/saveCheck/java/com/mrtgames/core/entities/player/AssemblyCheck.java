@@ -23,6 +23,69 @@ public final class AssemblyCheck {
         if (!ok) throw new AssertionError(message);
     }
 
+    private static void moduleCombat() {
+        var tank = new ShipSpec(ShipSpec.Role.TANK, 1, ShipSpec.Rarity.COMMON, Set.of(), ShipSpec.Boss.NONE, 0, 7);
+        var pilot = new Player();
+        var ship = pilot.progress();
+        var wings = Loadout.STOCK.with(Slot.LEFT_WING,Part.INFERNO_LEFT_WING)
+                .with(Slot.RIGHT_WING,Part.INFERNO_RIGHT_WING);
+        for (int angle : new int[]{0, 90, 180, 270}) {
+            pilot.resetForNewRun(GameMode.NORMAL);
+            ship.equip(wings);
+            pilot.flight.headingDegrees = angle;
+            double direction = Math.toRadians(angle - 150);
+            double x = pilot.flight.x + 20 * Math.cos(direction);
+            double y = pilot.flight.y + 20 * Math.sin(direction);
+            pilot.gainArmor(1);
+            while (pilot.getArmor()>0) pilot.takeImpact(tank, 1, x, y);
+            check(ship.loadout().equals(wings) && pilot.recentModuleHit()==null, "Броня защищает крыло");
+            pilot.takeImpact(tank, 1, x, y);
+            check(pilot.recentModuleHit()==Slot.LEFT_WING && pilot.fault()==null
+                    && ship.loadout().at(Slot.LEFT_WING).worn(), "Локальный удар при повороте " + angle);
+            pilot.takeImpact(tank, 1, x, y);
+            check(pilot.wingState(Slot.LEFT_WING)==Player.WingState.OFFLINE && pilot.fault()==null,
+                    "Отказ крыла без второго штрафа");
+            pilot.gainLife();
+            check(ship.loadout().equals(wings) && pilot.recentModuleHit()==null, "Ремонт после удара");
+        }
+        pilot.resetForNewRun(GameMode.HARDCORE);
+        ship.equip(wings);
+        check(pilot.wingState(Slot.LEFT_WING)==Player.WingState.PASSIVE && pilot.volleySize()==1
+                && pilot.thrustFactor()>1, "Пассивная тяга на MK I");
+        ship.earn(ship.xpToEvolution(),42);
+        ship.evolve(ship.evolution().choices(42).get(0),42);
+        int full = pilot.volleySize();
+        check(pilot.wingState(Slot.RIGHT_WING)==Player.WingState.READY, "Орудия MK II");
+        check(ship.roundFor(Slot.LEFT_WING)==Part.STOCK, "Базовые пули MK II");
+        pilot.setShifting(true);
+        for (int i=0;i<384;i++) pilot.update();
+        check(pilot.wingState(Slot.LEFT_WING)==Player.WingState.RESERVE && pilot.volleySize()==full-2,
+                "В резерве работают центральные пушки");
+        pilot.setShifting(false);
+        for (int i=0;i<72;i++) pilot.update();
+        check(pilot.wingState(Slot.LEFT_WING)==Player.WingState.READY, "Возврат крыльев при 35%");
+        ship.toggleFire();
+        check(pilot.wingState(Slot.LEFT_WING)==Player.WingState.SINGLE && pilot.volleySize()==1, "Одиночный огонь");
+        ship.toggleFire();
+        pilot.restoreFromCheckpoint(ship.snapshot(),0,0,0,3,GameMode.HARDCORE,full-1,0);
+        check(pilot.wingState(Slot.RIGHT_WING)==Player.WingState.AMMO
+                && pilot.wingState(Slot.LEFT_WING)==Player.WingState.READY, "Последний патрон достаётся левому крылу");
+        ship.damageModule(Slot.LEFT_WING);
+        ship.damageModule(Slot.LEFT_WING);
+        check(pilot.wingState(Slot.RIGHT_WING)==Player.WingState.READY && pilot.volleySize()==full-1,
+                "Правое крыло принимает свободный патрон");
+        pilot.gainLife();
+        ship.earn(ship.xpToEvolution(),42);
+        ship.evolve(ship.evolution().choices(42).get(0),42);
+        check(ship.roundFor(Slot.LEFT_WING)==Part.INCENDIARY, "Специализация крыла на MK III");
+        pilot.gainAmmo(10);
+        pilot.takeDamage(com.mrtgames.core.entities.player.progression.ShipFault.GUN_JAM);
+        check(pilot.wingState(Slot.RIGHT_WING)==Player.WingState.JAMMED && pilot.volleySize()==full-1, "Клин");
+        pilot.gainLife();
+        pilot.takeDamage(com.mrtgames.core.entities.player.progression.ShipFault.EMP);
+        check(pilot.wingState(Slot.LEFT_WING)==Player.WingState.EMP && pilot.volleySize()==full-2, "ЭМИ");
+    }
+
     private static void combatBuffs() {
         var pilot = new Player();
         var effects = pilot.buffs();
@@ -273,6 +336,7 @@ public final class AssemblyCheck {
     public static void main(String[] args) throws Exception {
         sets();
         HullAbilityCheck.run();
+        moduleCombat();
         combatBuffs();
         moduleDamage();
         reactor();

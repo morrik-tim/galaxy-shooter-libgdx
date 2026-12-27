@@ -278,6 +278,11 @@ public final class GameRenderer {
             boolean warning = simulation.stormWarning();
             String pulse = warning ? tr("solar_pulse_in_1s") : player.suppressed() ? tr("fire_rate_20") : tr("pulse_blocked");
             UiTheme.drawFitted(g, pulse, statusX, statusY + 4, UiTheme.LABEL_FONT, warning ? UiTheme.GOLD : UiTheme.DANGER, 176);
+        } else if (player.recentModuleHit() != null) {
+            var slot = player.recentModuleHit();
+            var module = ship.loadout().at(slot);
+            UiTheme.drawFitted(g, tr("slot." + slot.name()) + " / " + (module.broken() ? tr("offline") : "1/2"),
+                    statusX, statusY + 4, UiTheme.LABEL_FONT, module.broken() ? UiTheme.DANGER : UiTheme.GOLD, 176);
         } else if (fault != null && player.faultDuration() - player.faultTicks() < 90) {
             UiTheme.drawFitted(g, tr("damage_alt") + "   " + tr(fault.label), statusX, statusY + 4,
                     UiTheme.LABEL_FONT, UiTheme.DANGER, 176);

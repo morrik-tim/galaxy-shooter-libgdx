@@ -105,7 +105,7 @@ final class BuildView {
             String next = spec.level() >= 3 ? tr("max") : Long.toString(spec.level() < 2 ? MissileSpec.SECOND : MissileSpec.THIRD);
             label(g, 200, 437, GOLD, tr("missile_xp") + " " + xp + " / " + next);
         } else {
-            drawFlight(g, player);
+            drawFlight(g, player, selected);
         }
         label(g, 200, 454, player.reservePower() ? DANGER : CYAN, String.format(Locale.ROOT,
                 tr("energy_d_full_charge_1f_s"), player.energyPercent(), player.rechargeSeconds()));
@@ -116,7 +116,7 @@ final class BuildView {
                 tr("heat_d_cool_d_s_vent_s"), player.heatPercent(), player.coolingRate(), vent));
     }
 
-    private static void drawFlight(UiCanvas g, Player player) {
+    private static void drawFlight(UiCanvas g, Player player, Slot selected) {
         var gear = player.progress().active();
         label(g, 112, 367, CYAN, tr("damage") + " " + player.damagePercent() + "%   x" + player.volleySize());
         label(g, 285, 367, CYAN, String.format(Locale.ROOT, tr("2f_volleys_s"), player.volleysPerSecond()));
@@ -124,6 +124,16 @@ final class BuildView {
         label(g, 285, 393, TEXT, String.format(Locale.ROOT, tr("thrust_1f"), player.thrustFactor() * 100));
         label(g, 112, 419, TEXT, String.format(Locale.ROOT, tr("forward_1f_u_s_s"), player.forwardAcceleration()));
         label(g, 285, 419, TEXT, String.format(Locale.ROOT, tr("strafe_1f_u_s_s"), player.lateralAcceleration()));
+        if (selected == LEFT_WING || selected == RIGHT_WING) {
+            var state = player.wingState(selected);
+            String text = tr("wing." + state.name());
+            if (state == Player.WingState.READY) {
+                String ammo = player.progress().roundFor(selected).name();
+                text += "   /   " + tr("part." + ammo);
+            }
+            label(g, 200, 437, state == Player.WingState.READY ? CYAN : GOLD, text);
+            return;
+        }
         label(g, 200, 437, GOLD, String.format(Locale.ROOT, tr("cruise_1f_u_s_missiles_x_d"),
                 player.cruiseSpeed(), gear.missileFactor()));
     }

@@ -277,6 +277,14 @@ public final class InterfaceCheck {
             mouseY = 196;
             shipReport.update();
             capture("missile-pod");
+            mouseY = 149;
+            shipReport.update();
+            capture("wing-slot");
+            var intact = player.progress().loadout();
+            player.progress().damageModule(Slot.LEFT_WING);
+            player.progress().damageModule(Slot.LEFT_WING);
+            capture("wing-offline");
+            player.progress().equip(intact);
             mouseX = 319;
             mouseY = 243;
             shipReport.update();

@@ -40,13 +40,46 @@ public class Player {
     private final ShipEngineering engineering = new ShipEngineering();
     private final CombatBuffs buffs = new CombatBuffs();
     public CombatBuffs buffs() { return buffs; }
-    public void rechargeForWave() { reactor.fill(); engineering.reset(); buffs.reset(); }
+    private Slot damagedSlot;
+
+    public void rechargeForWave() {
+        reactor.fill();
+        engineering.reset();
+        buffs.reset();
+        damagedSlot = null;
+    }
+
+    /** Подсказка исчезает вместе с защитой после удара, а при ремонте — сразу. */
+    public Slot recentModuleHit() {
+        return recovering && damagedSlot != null && progress.loadout().at(damagedSlot).integrity() < 2
+                ? damagedSlot : null;
+    }
     public int heatPercent() { return engineering.percent(); }
     public int coolingRate() { return ShipEngineering.cooling(progress.loadout()) + buffs.coolingBonus(); }
     public boolean overheated() { return engineering.hot() || fault == ShipFault.OVERHEAT; }
     public boolean venting() { return engineering.venting(); }
     public int ventCooldown() { return engineering.cooldownSeconds(); }
     public boolean sealing() { return engineering.sealing(); }
+
+    public enum WingState { EMPTY, OFFLINE, PASSIVE, EMP, RESERVE, SINGLE, JAMMED, AMMO, READY }
+
+    /** Левое орудие получает первый свободный патрон после центрального залпа. */
+    public WingState wingState(Slot slot) {
+        if (slot != Slot.LEFT_WING && slot != Slot.RIGHT_WING) throw new IllegalArgumentException(slot.name());
+        if (!progress.loadout().installed(slot)) return WingState.EMPTY;
+        if (!progress.active().installed(slot)) return WingState.OFFLINE;
+        if (progress.evolution().mark() < 2) return WingState.PASSIVE;
+        if (fault == ShipFault.EMP) return WingState.EMP;
+        if (reactor.reserve()) return WingState.RESERVE;
+        if (progress.single()) return WingState.SINGLE;
+        int index = centralGuns() + (slot == Slot.RIGHT_WING && progress.active().installed(Slot.LEFT_WING) ? 1 : 0);
+        if (index >= availableGuns()) return WingState.JAMMED;
+        return index >= volleySize() ? WingState.AMMO : WingState.READY;
+    }
+
+    private int centralGuns() {
+        return progress.single() ? 1 : Math.min(5, 1 + progress.upgrades(VOLLEY));
+    }
 
     private int wingGuns() {
         if (reactor.reserve() || fault == ShipFault.EMP) return 0;
@@ -55,10 +88,13 @@ public class Player {
                 + (progress.active().installed(Slot.RIGHT_WING) ? 1 : 0);
     }
 
+    private int availableGuns() {
+        int count = centralGuns() + wingGuns();
+        return fault == ShipFault.GUN_JAM ? Math.max(1, count - 1) : count;
+    }
+
     public int volleySize() {
-        int count = progress.single() ? 1 : Math.min(5, 1 + progress.upgrades(VOLLEY));
-        count += wingGuns();
-        if (fault == ShipFault.GUN_JAM) count = Math.max(1, count - 1);
+        int count = availableGuns();
         return gameMode.hasLimitedAmmo() ? Math.min(count, ammo) : count;
     }
 
@@ -268,6 +304,7 @@ public class Player {
         if (progress.active().installed(slot)) {
             progress.damageModule(slot);
             takeDamage();
+            damagedSlot = slot;
             if (isDead()) progress.stats().destroyedBy(enemy.role().name());
         } else takeImpact(enemy, wave);
     }
@@ -323,6 +360,7 @@ public class Player {
     }
 
     private void startDamageRecovery() {
+        damagedSlot = null;
         this.recovering = true;
         this.recoveryTimer = CombatClock.nanos();
     }
@@ -516,7 +554,7 @@ public class Player {
             double spreadY = Math.sin(headingRadians);
             double forwardX = Math.sin(headingRadians);
             double forwardY = -Math.cos(headingRadians);
-            int central = Math.min(projectileCount, Math.min(5, 1 + progress.upgrades(VOLLEY)));
+            int central = Math.min(projectileCount, centralGuns());
             for (int projectile = 0; projectile < projectileCount; projectile++) {
                 boolean wing = projectile >= central;
                 int side = projectile == central && progress.active().installed(Slot.LEFT_WING) ? -1 : 1;

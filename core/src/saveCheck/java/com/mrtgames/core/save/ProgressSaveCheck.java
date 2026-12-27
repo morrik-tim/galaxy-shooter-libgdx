@@ -134,6 +134,15 @@ public final class ProgressSaveCheck {
                 check(upgraded.loadout().at(Slot.LEFT_WING).worn() && upgraded.active().fireTier()==4
                         && Files.readAllLines(file).get(1).startsWith("22|"), "Сохранение частичного повреждения");
                 upgraded.damageModule(Slot.LEFT_WING);
+                var disabled = new Checkpoint(21, 80, 2, 3, 1, 5, GameMode.HARDCORE, 1250, 2, true,
+                        loaded.runSeed(), upgraded.snapshot(), loaded.fleet(), 3);
+                new ProgressSave(file).save(disabled);
+                var resumed = new ProgressSave(file).checkpoint();
+                check(disabled.equals(resumed), "Контрольная точка с отключённым крылом");
+                upgraded.restore(GameMode.HARDCORE, resumed.ship());
+                check(upgraded.loadout().at(Slot.LEFT_WING).broken()
+                        && !upgraded.active().installed(Slot.LEFT_WING)
+                        && upgraded.loadout().massKg()==mixed.massKg(), "Масса и отказ крыла после загрузки");
                 check(upgraded.active().fireTier()==3 && upgraded.active().missileFactor()==5, "Отключение крыла");
                 upgraded.repair();
                 upgraded.repair();

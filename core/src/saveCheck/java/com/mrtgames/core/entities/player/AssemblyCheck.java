@@ -355,7 +355,29 @@ public final class AssemblyCheck {
         }
     }
 
+    private static void trophies() {
+        var ship = new ShipProgress();
+        for (int i=0; i<9; i++) {
+            ship.onKill(true);
+            var menu = new com.mrtgames.core.screens.menu.PartsMenu(5,ship);
+            menu.select(2);
+            var reward = menu.choice();
+            check(!ship.loadout().equals(reward), "Трофей меняет сборку");
+            check(Loadout.decode(reward.encode()).equals(reward), "Сохранение трофея");
+            ship.choosePart(reward);
+        }
+        for (Part part : Part.values()) if (part.trophy()) {
+            var module = ship.loadout().at(part.slot);
+            check(module.part()==part && module.rank()==Loadout.MAX_RANK, "Все трофеи улучшены");
+        }
+        ship.onKill(true);
+        var menu = new com.mrtgames.core.screens.menu.PartsMenu(5,ship);
+        menu.select(2);
+        check(!menu.choice().equals(ship.loadout()), "Доступная замена после всех трофеев");
+    }
+
     public static void main(String[] args) throws Exception {
+        trophies();
         sets();
         HullAbilityCheck.run();
         moduleCombat();

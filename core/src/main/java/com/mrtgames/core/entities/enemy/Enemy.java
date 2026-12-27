@@ -380,6 +380,11 @@ public class Enemy {
         else if (!overloaded() && protection > 0) protection = 0;
         else if (armor > 0) armor--;
         else {
+            // Броня и щит поглощают попадание до проверки уязвимой секции.
+            if (boss != null && part == boss.weakPoint() && damagePercent > 0) {
+                damagePercent += damagePercent / 2;
+                boss.criticalHit();
+            }
             if (boss != null && part == BossEncounter.Part.CORE) {
                 if (boss.exposed()) damagePercent += damagePercent / 2;
                 else if (boss.warning()) damagePercent = Math.max(1, damagePercent * 2 / 3);
@@ -452,7 +457,17 @@ public class Enemy {
             steer(Math.atan2(py-y, px-x) + turn);
             return;
         }
-        if (role != Role.GUARDIAN && role != Role.SUPPORT && role != Role.ENGINEER) return;
+        int distance = switch (role) {
+            case SNIPER -> 220;
+            case CARRIER -> 165;
+            case SUPPRESSOR -> FIELD - 30;
+            default -> 0;
+        };
+        if (distance > 0) {
+            steer(SquadTactics.standoff(this, px, py, distance));
+            return;
+        }
+        if (role != Role.GUARDIAN && role != Role.SUPPORT && role != Role.ENGINEER && role != Role.TANK) return;
         boolean retreat = integrity() < 1.0 / 3;
         Enemy ally = SquadTactics.partner(this, GamePanel.enemies);
         if (ally == null) {

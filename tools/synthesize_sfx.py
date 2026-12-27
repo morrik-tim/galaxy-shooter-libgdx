@@ -101,3 +101,21 @@ for f, strength in layers:
     for i in range(len(buf)):
         buf[i] += strength*math.sin(phase+step*i)
 write("engine")
+
+
+# Сигналы боя с боссом. Свой генератор шума для повторяемости независимо от остальных эффектов.
+rng.seed(2508)
+tone(0, .24, 380, 820, .7, decay=2)
+write("telegraph")
+for offset in (0, .13):
+    tone(offset, .12, 590, 1120, .8, decay=2)
+write("followup")
+tone(0, .65, 92, 42, .8, decay=3, noise=.38, cutoff=820)
+tone(.04, .46, 155, 345, .48, decay=2)
+write("rage")
+tone(0, .11, 2350, 990, .6, noise=.15)
+tone(.01, .16, 970, 540, .55)
+write("critical")
+tone(0, .23, 340, 69, .9, noise=.45, cutoff=2100)
+tone(.015, .35, 115, 36, .55)
+write("boss_strike")

@@ -129,7 +129,8 @@ public final class GameRenderer {
         if (enemy != null) {
             int x = (int)Math.round(enemy.getX()), y = (int)Math.round(enemy.getY());
             int length = GamePanel.fieldWidth() + GamePanel.HEIGHT;
-            g.setColor(fire.progress() > .8 ? HOT : AIM);
+            boolean followUp = enemy.boss() != null && enemy.boss().comboStep() == 2;
+            g.setColor(fire.progress() > .8 ? HOT : followUp ? UiTheme.GOLD : AIM);
             for (int i = 0; i < fire.rays(); i++) {
                 double a = fire.direction(i);
                 g.drawLine(x, y, x + (int)(length * Math.cos(a)), y + (int)(length * Math.sin(a)));

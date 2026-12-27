@@ -29,16 +29,29 @@ public final class PartsMenu {
         elite = ship.eliteChoice();
         var pool = new ArrayList<Part>();
         var upgrades = new ArrayList<Part>();
+        var trophies = new ArrayList<Part>();
         var random = new Random(seed ^ (ship.level() * 0x9E3779B97F4A7C15L) ^ ship.pending());
         for (Part part : Part.values()) {
             if (elite && part.rarity.ordinal() < Loadout.Rarity.RARE.ordinal()) continue;
             if (part == Part.STOCK) continue;
             var current = ship.loadout().at(part.slot);
+            if (part.trophy()) {
+                if (elite && (current.part() != part || current.rank() < Loadout.MAX_RANK)) trophies.add(part);
+                continue;
+            }
             if (current.part() != part) pool.add(part);
             else if (current.rank() < Loadout.MAX_RANK) upgrades.add(part);
         }
         options = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
+            // Трофей занимает последнюю карточку, не вытесняя улучшение текущего комплекта.
+            if (i == 2 && !trophies.isEmpty()) {
+                Part pick = trophies.get(random.nextInt(trophies.size()));
+                options.add(pick);
+                designs[i] = ship.loadout().at(pick.slot).part() == pick
+                        ? ship.loadout().upgrade(pick.slot) : ship.loadout().with(pick.slot, pick);
+                continue;
+            }
             if (i==0 && !upgrades.isEmpty()) {
                 Part upgrade = upgrades.get(random.nextInt(upgrades.size()));
                 options.add(upgrade);
@@ -99,7 +112,7 @@ public final class PartsMenu {
                 else detail += " / " + (mark < 3 ? tr("mk_iii") + " " : "") + tr("part." + next.ammo(part.slot).name());
             }
             if (part == Part.IMPULSE || part == Part.CORROSIVE) detail += " / " + tr("ammo." + part.name());
-            UiTheme.drawFitted(g, Lang.name(part.rarity) + " / " + Lang.name(part.set) + " / " + detail,
+            UiTheme.drawFitted(g, (part.trophy() ? tr("bossart.trophy") + " / " : "") + Lang.name(part.rarity) + " / " + Lang.name(part.set) + " / " + detail,
                     200, y+5, UiTheme.LABEL_FONT, COLORS[part.rarity.ordinal()], 330);
             var current = player.progress().loadout().at(part.slot);
             String change = current.part() == part ? (current.integrity() < 2 ? tr("repair_upgrade") : tr("upgrade"))

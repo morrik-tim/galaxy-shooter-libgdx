@@ -12,6 +12,8 @@ public enum Sfx {
     FIRE(.34f,35), HIT(.19f,53), BOUNCE(.13f,105), MISSILE(.42f,80),
     DAMAGE(.57f,160), ARMOR(.44f,140), DEAD(.32f,85), DETONATE(.55f,210),
     PICKUP(.24f,75), POWERUP(.29f,100), WAVE(.22f,350), BOSS(.32f,450),
+    TELEGRAPH(.22f,220), FOLLOWUP(.28f,220), RAGE(.36f,500),
+    CRITICAL(.22f,110), BOSS_STRIKE(.29f,170),
     DEFEAT(.42f,500), ENGINE(.22f,0);
 
     private static final Sfx[] ALL = values();

@@ -33,6 +33,30 @@ public final class BossEncounter {
     private Move current;
     private boolean alternate;
     private int comboStep;
+    private boolean enraged;
+    private int weakIndex = -1;
+    private int criticalTicks;
+    public boolean enraged() { return enraged; }
+    public boolean criticalFlash() { return criticalTicks > 0; }
+
+    /** Метка не перескакивает на соседнюю секцию в середине залпа. */
+    public Part weakPoint() {
+        if (weakIndex < 0 || !(warning() || active())) return Part.MISS;
+        Part part = MODULES.get(weakIndex);
+        return online(part) ? part : Part.MISS;
+    }
+
+    private void rotateWeakPoint() {
+        for (int i = 0; i < MODULES.size(); i++) {
+            weakIndex = (weakIndex + 1) % MODULES.size();
+            if (online(MODULES.get(weakIndex))) return;
+        }
+    }
+
+    void criticalHit() {
+        criticalTicks = 16;
+        com.mrtgames.core.audio.Sfx.CRITICAL.play();
+    }
     private static final int OPEN_TICKS = 45;
     private int interrupted;
     private final int moduleHp;
@@ -173,6 +197,11 @@ public final class BossEncounter {
 
     /** Даже при очень сильном попадании новая фаза начинает с полного предупреждения. */
     boolean tick(double remaining, double direction) {
+        if (criticalTicks > 0) criticalTicks--;
+        if (!enraged && remaining <= .25) {
+            enraged = true;
+            com.mrtgames.core.audio.Sfx.RAGE.play();
+        }
         if (noticeTicks > 0) noticeTicks--;
         for (int i = 0; i < bursts.length; i++) if (bursts[i] > 0) bursts[i]--;
         while (phase + 1 < phases.size() && remaining * 100 <= phases.get(phase + 1).startPercent()) {
@@ -186,6 +215,8 @@ public final class BossEncounter {
         // Каждый удар проходит через clock == 1, чтобы заново навести орудия и показать лучи.
         int recovery = 240 - phase * 15 + (reactor() == 0 ? 90 : reactor() <= .5 ? 45 : 0);
         int openEnd = WARNING + duration() + OPEN_TICKS;
+        // Ярость сокращает только паузу, не предупреждение и не уязвимость ядра.
+        if (enraged) recovery = Math.max(openEnd, recovery - 30);
         boolean followUp = comboStep == 1 && clock == openEnd;
         if (followUp || clock >= recovery) clock = 0;
         if (++clock == 1) {
@@ -197,14 +228,22 @@ public final class BossEncounter {
             alternate = !alternate;
             angle = direction;
             if (!available(current)) clock = 0;
+            else {
+                rotateWeakPoint();
+                if (comboStep == 2) com.mrtgames.core.audio.Sfx.FOLLOWUP.play();
+                else com.mrtgames.core.audio.Sfx.TELEGRAPH.play();
+            }
         } else if (clock > openEnd) {
             comboStep = 0;
         }
-        return enabled() && clock == WARNING + 1;
+        boolean trigger = enabled() && clock == WARNING + 1;
+        if (trigger) com.mrtgames.core.audio.Sfx.BOSS_STRIKE.play();
+        return trigger;
     }
 
     double movement() {
         double factor = engine() == 0 ? .60 : engine() <= .5 ? .80 : 1;
+        if (enraged && online(Part.ENGINE)) factor *= 1.15;
         if (warning() && (move() == Move.RUSH || move() == Move.NOVA)) return 0;
         if (active() && move() == Move.RUSH) return factor * 4.5;
         if (active() && move() == Move.OVERDRIVE) return factor * 2.1;

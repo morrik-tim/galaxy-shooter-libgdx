@@ -93,7 +93,14 @@ public final class Loadout {
         DEMOLITION_STERN(Slot.STERN, "BLAST DRIVE", Rarity.UNCOMMON, SetName.DEMOLITION, 6, 0, 3),
         TURBINE(Slot.STERN, "BOOSTER", Rarity.UNCOMMON, SetName.ARSENAL, 10, 0, 15),
         IMPULSE(Slot.NOSE, "IMPULSE", Rarity.UNCOMMON, SetName.VELOCITY, 6, -10, 0),
-        CORROSIVE(Slot.NOSE, "CORROSIVE", Rarity.RARE, SetName.DEADEYE, 9, -10, 0);
+        CORROSIVE(Slot.NOSE, "CORROSIVE", Rarity.RARE, SetName.DEADEYE, 9, -10, 0),
+        RAIDER_DRIVE(Slot.STERN, "RAIDER DRIVE", Rarity.LEGENDARY, SetName.VELOCITY, 12, 0, 18),
+        SIEGE_CORE(Slot.HULL, "SIEGE CORE", Rarity.LEGENDARY, SetName.BASTION, 20, 12, 0),
+        COMMAND_LINK(Slot.COCKPIT, "COMMAND LINK", Rarity.LEGENDARY, SetName.ARSENAL, 8, 8, 5);
+
+        public boolean trophy() {
+            return this == RAIDER_DRIVE || this == SIEGE_CORE || this == COMMAND_LINK;
+        }
 
         public final Slot slot;
         public final String label;

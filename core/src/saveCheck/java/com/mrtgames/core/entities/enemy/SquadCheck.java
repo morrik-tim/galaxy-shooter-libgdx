@@ -31,6 +31,10 @@ public final class SquadCheck {
         var sniper = at(Role.SNIPER, 220, 7);
         var far = at(Role.CARRIER, 430, 9);
         var fleet = List.of(left, guard, tank, sniper, far);
+        check(SquadTactics.partner(tank, fleet) == sniper, "Танк прикрывает дальнюю линию");
+        check(Math.cos(SquadTactics.standoff(sniper, 250, 200, 220)) < 0, "Отход снайпера");
+        check(Math.cos(SquadTactics.standoff(sniper, 510, 200, 220)) > 0, "Сближение снайпера");
+        check(Math.abs(Math.cos(SquadTactics.standoff(sniper, 440, 200, 220))) < .01, "Боковое движение");
         check(SquadTactics.partner(guard, fleet) == sniper, "Прикрытие снайпера");
         check(Math.cos(SquadTactics.heading(guard, sniper, 380, 200)) > 0, "Выход перед целью");
         check(Math.sin(SquadTactics.heading(medic, sniper, 380, 200)) < 0

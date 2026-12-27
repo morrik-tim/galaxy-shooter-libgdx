@@ -93,7 +93,31 @@ public final class BossTacticsCheck {
         check(boss.move() == boss.phases().get(3).move(), "Новый приём вместо старого залпа");
     }
 
+    private static void rageAndCriticals() {
+        var boss = fight(Boss.MINI);
+        boss.tick(.26, 0);
+        check(!boss.enraged(), "До порога ярости");
+        boss.tick(.25, 0);
+        check(boss.enraged() && boss.clock() == 2, "Ярость не прерывает телеграф");
+        boss.tick(.28, 0);
+        check(boss.enraged(), "Регенерация не сбрасывает ярость");
+        var enemy = new Enemy(new ShipSpec(ShipSpec.Role.FIGHTER,1,ShipSpec.Rarity.COMMON,
+                Set.of(),Boss.DREADNOUGHT,0,20),25);
+        boss = enemy.boss();
+        boss.tick(1,0);
+        Part first = boss.weakPoint();
+        check(first != Part.MISS, "Есть уязвимый модуль");
+        int hp = enemy.remainingHealth();
+        enemy.hit(100,first);
+        check(hp - enemy.remainingHealth() == 150 && boss.criticalFlash(), "Критический урон");
+        for (int i=0; i<240; i++) boss.tick(1,0);
+        check(boss.weakPoint()!=first && !boss.criticalFlash(), "Метка сменила модуль");
+        boss.damage(boss.weakPoint(), 100000);
+        check(boss.weakPoint()==Part.MISS, "Уничтоженная точка недоступна");
+    }
+
     public static void run() {
+        rageAndCriticals();
         combo(Boss.MINI, Move.PINPOINT);
         combo(Boss.DREADNOUGHT, Move.RING_FIRE);
         combo(Boss.FLAGSHIP, Move.CROSSFIRE);

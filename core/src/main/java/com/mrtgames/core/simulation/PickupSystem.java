@@ -1,5 +1,8 @@
 package com.mrtgames.core.simulation;
 
+import static com.mrtgames.core.ui.Lang.tr;
+
+import com.mrtgames.core.ui.Lang;
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
@@ -89,54 +92,54 @@ final class PickupSystem {
         boolean powerSound = false;
         switch (p.getType()) {
             case 1 -> {
-                message = player.needsSystemRepair() ? "SYSTEMS REPAIRED" : "HULL REPAIR";
+                message = player.needsSystemRepair() ? tr("pickupsystem.systems_repaired") : tr("pickupsystem.hull_repair");
                 player.gainLife();
             }
             case 2, 3 -> {
                 player.increasePower(p.getType() - 1);
-                message = p.getType() == 2 ? "POWER UP" : "DOUBLE POWER";
+                message = p.getType() == 2 ? tr("pickupsystem.power_up") : tr("pickupsystem.double_power");
                 powerSound = true;
             }
             case 4 -> {
                 slowDownTimer = CombatClock.nanos();
-                message = "SLOW TIME";
+                message = tr("pickupsystem.slow_time");
             }
             case 5 -> {
                 int previous = player.getScore();
                 player.gainScore();
-                message = "+" + (player.getScore() - previous) + " SCORE";
+                message = "+" + (player.getScore() - previous) + " " + tr("pickupsystem.score");
             }
             case 6 -> {
                 GamePanel.enemies.forEach(Enemy::setDoubDamage);
-                message = "DOUBLE DAMAGE";
+                message = tr("pickupsystem.double_damage");
             }
             case 7 -> {
                 player.gainSpeed();
-                message = "SPEED BOOST";
+                message = tr("pickupsystem.speed_boost");
             }
             case 8 -> {
                 GamePanel.enemies.forEach(Enemy::setTripleDamage);
-                message = "TRIPLE DAMAGE";
+                message = tr("pickupsystem.triple_damage");
             }
             case PowerUp.TYPE_MISSILE -> {
                 if (player.missiles == Integer.MAX_VALUE) return;
                 player.missiles++;
-                message = "+1 MISSILE";
+                message = tr("pickupsystem.1_missile");
             }
-            case PowerUp.TYPE_AMMO -> message = "AMMO +" + player.collectAmmo();
+            case PowerUp.TYPE_AMMO -> message = tr("pickupsystem.ammo") + player.collectAmmo();
             case PowerUp.TYPE_ARMOR -> {
-                message = "ARMOR +" + player.gainArmor(1);
+                message = tr("pickupsystem.armor") + player.gainArmor(1);
                 powerSound = true;
             }
             case PowerUp.TYPE_SCRAP -> {
                 int restored = player.progress().repairFromScrap();
-                message = restored == 0 ? "HULL FULL" : "REPAIR +" + restored;
+                message = restored == 0 ? tr("pickupsystem.hull_full") : tr("pickupsystem.repair") + restored;
             }
             default -> {
                 var perk = Perk.fromToken(p.getType());
                 if (perk == null) return;
                 var ship = player.progress();
-                message = perk.name() + (ship.upgrade(perk) ? " LV " + ship.perk(perk) : " MAX");
+                message = Lang.name(perk) + (ship.upgrade(perk) ? " " + tr("pickupsystem.lv") + " " + ship.perk(perk) : " " + tr("pickupsystem.max"));
                 powerSound = true;
             }
         }

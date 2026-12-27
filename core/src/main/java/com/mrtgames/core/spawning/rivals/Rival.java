@@ -6,8 +6,8 @@ import com.mrtgames.core.spawning.ShipSpec;
 public record Rival(int type, int rank, int level, long shipSeed, Title title) {
     // В профиль записываем имена констант, чтобы порядок в списке не менял историю.
     public enum Title {
-        BREAKER("PLATE BREAKER"), RAIDER("HULL RAIDER"), UNTOUCHED("THE UNTOUCHED"),
-        ELUSIVE("THE ELUSIVE"), UNDYING("THE UNDYING"), VETERAN("THE VETERAN");
+        BREAKER("rival.plate_breaker"), RAIDER("rival.hull_raider"), UNTOUCHED("rival.the_untouched"),
+        ELUSIVE("rival.the_elusive"), UNDYING("rival.the_undying"), VETERAN("rival.the_veteran");
 
         public final String label;
         Title(String label) { this.label = label; }

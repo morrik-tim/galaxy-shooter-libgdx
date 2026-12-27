@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.report;
 
+import com.mrtgames.core.ui.Lang;
 import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
@@ -191,22 +192,22 @@ public final class ShipReport {
                 player.payloadKg(), (player.thrustFactor() - 1) * 100), 222);
         for (var system : ShipProgress.SYSTEMS) {
             int index = system.ordinal();
-            UiTheme.drawCenteredText(g, system.label + "  " + ship.rank(system) + "/" + system.limit,
+            UiTheme.drawCenteredText(g, tr(system.label) + "  " + ship.rank(system) + "/" + system.limit,
                     120 + 160 * (index % 2), 246 + 22 * (index / 2), UiTheme.BODY_FONT, UiTheme.CYAN);
         }
         for (var perk : Perk.ALL) {
             int index = perk.ordinal();
-            UiTheme.drawCenteredText(g, perk.name() + "  " + ship.perk(perk) + "/" + Perk.LIMIT + (ship.effectivePerk(perk) > ship.perk(perk) ? " +" + (ship.effectivePerk(perk)-ship.perk(perk)) : ""),
+            UiTheme.drawCenteredText(g, Lang.name(perk) + "  " + ship.perk(perk) + "/" + Perk.LIMIT + (ship.effectivePerk(perk) > ship.perk(perk) ? " +" + (ship.effectivePerk(perk)-ship.perk(perk)) : ""),
                     120 + 160 * (index % 2), 318 + 22 * (index / 2), UiTheme.BODY_FONT, perk.color);
         }
         if (ship.breachThroughWave() > 0) line(g, tr("hull_leak_through_wave") + " " + ship.breachThroughWave(), 361);
         var ability = ship.evolution().ability();
         if (ability == null) line(g, tr("evolution_history"), 384);
-        else UiTheme.drawCenteredText(g, ability.name() + " x" + ship.evolution().count(ability) + " / " + tr((ship.evolution().mastered(ability) ? "master." : "ability.") + ability.name()), CENTER, 384, UiTheme.LABEL_FONT, ability.color);
+        else UiTheme.drawCenteredText(g, Lang.name(ability) + " x" + ship.evolution().count(ability) + " / " + tr((ship.evolution().mastered(ability) ? "master." : "ability.") + ability.name()), CENTER, 384, UiTheme.LABEL_FONT, ability.color);
         if (history.isEmpty()) line(g, tr("mk_i_original_hull"), 416);
         int start = page * PAGE_SIZE;
         for (int i = start; i < Math.min(start + PAGE_SIZE, history.size()); i++) {
-            line(g, tr("mk") + " " + (i + 2) + "   ·   " + history.get(i).name(), 407 + 21 * (i - start));
+            line(g, tr("mk") + " " + (i + 2) + "   ·   " + Lang.name(history.get(i)), 407 + 21 * (i - start));
         }
         MAP.draw(g, tr("map"));
         STATS.draw(g, tr("stats"));
@@ -231,7 +232,7 @@ public final class ShipReport {
             var rival = entry.rival();
             line(g, (officer+1) + " / " + fleet.entries().size(), 104);
             UiTheme.drawCenteredText(g, rival.name(), CENTER, 146, UiTheme.VALUE_FONT, UiTheme.GOLD);
-            line(g, rival.title().label, 171);
+            line(g, tr(rival.title().label), 171);
             line(g, entry.grade() + "   /   " + (entry.dead() ? tr("destroyed") :
                     officer == 0 ? tr("fleet_leader") : tr("active")), 203);
             UiTheme.drawCenteredText(g, entry.counter(), CENTER, 228, UiTheme.BODY_FONT, UiTheme.GOLD);
@@ -247,12 +248,12 @@ public final class ShipReport {
                     case RAM -> tr("ram_escaped");
                     case GUNFIRE -> tr("under_fire_escaped");
                     case DESTROYED -> tr("destroyed");
-                    default -> m.outcome() + " " + tr("escaped");
+                    default -> Lang.name(m.outcome()) + " " + tr("escaped");
                 };
                 int rank = rival.level() - entry.history().size() + i + 1 + (entry.dead() ? 1 : 0);
                 String grade = m.outcome() == com.mrtgames.core.spawning.rivals.RivalFleet.Outcome.DESTROYED
-                        ? "" : "  /  L" + Math.max(1, rank);
-                UiTheme.drawCenteredText(g, "W" + m.wave() + grade + "   " + result + (m.scar() ? "  " + tr("scar") : ""),
+                        ? "" : "  /  " + tr("shortLevel") + Math.max(1, rank);
+                UiTheme.drawCenteredText(g, tr("shortWave") + m.wave() + grade + "   " + result + (m.scar() ? "  " + tr("scar") : ""),
                         CENTER, 306 + 26*i, UiTheme.LABEL_FONT, UiTheme.TEXT);
             }
             if (officer > 0) PREV.draw(g, tr("prev"));
@@ -275,7 +276,7 @@ public final class ShipReport {
             var entry = stats.refit(i);
             int y = 116 + 56 * (i - start);
             UiTheme.drawCenteredText(g, tr("wave") + " " + entry.wave() + "   " + tr("lv_alt") + " " + entry.level() + "   /   "
-                    + entry.slot().name().replace('_', ' '), CENTER, y, UiTheme.LABEL_FONT, UiTheme.GOLD);
+                    + tr("slot." + entry.slot().name()), CENTER, y, UiTheme.LABEL_FONT, UiTheme.GOLD);
             UiTheme.drawCenteredText(g, entry.before().label() + entry.before().status()
                     + "  >  " + entry.after().label() + entry.after().status(),
                     CENTER, y + 22, UiTheme.LABEL_FONT, UiTheme.TEXT);
@@ -299,7 +300,7 @@ public final class ShipReport {
         int y = 178;
         for (var key : DAMAGE_ROWS) {
             double share = total == 0 ? 0 : stats.get(key) / total;
-            UiTheme.drawCenteredText(g, key.name(), 79, y, UiTheme.LABEL_FONT, UiTheme.TEXT);
+            UiTheme.drawCenteredText(g, Lang.name(key), 79, y, UiTheme.LABEL_FONT, UiTheme.TEXT);
             UiTheme.drawProgressBar(g, 121, y - 9, 91, 8, share, UiTheme.CYAN);
             UiTheme.drawCenteredText(g, String.format(Locale.ROOT, "%.0f%%", share * 100), 239, y,
                     UiTheme.LABEL_FONT, UiTheme.CYAN);
@@ -314,7 +315,7 @@ public final class ShipReport {
         line(g, tr("hull_lost") + "  " + stats.get(TAKEN) + "     " + tr("repaired") + "  " + stats.get(REPAIRED), 383);
         line(g, tr("blocked") + "  " + stats.get(BLOCKED) + "     " + tr("refits") + "  " + stats.get(SWAPS), 411);
         line(g, tr("kills") + "  " + ship.kills() + "     " + tr("bosses_alt") + "  " + ship.bosses(), 439);
-        if (!stats.cause().equals("-")) line(g, tr("destroyed_by") + "  " + stats.cause(), 470);
+        if (!stats.cause().equals("-")) line(g, tr("destroyed_by") + "  " + Lang.cause(stats.cause()), 470);
         BUILD.draw(g, tr("loadout"));
         REFITS.draw(g, tr("history"));
         RETURN.draw(g, tr("back"));

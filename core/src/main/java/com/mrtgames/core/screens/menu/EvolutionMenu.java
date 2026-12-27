@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.menu;
 
+import com.mrtgames.core.ui.Lang;
 import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
@@ -71,7 +72,7 @@ public final class EvolutionMenu {
                 brush.scale(zoom,zoom);
                 PlayerArt.drawPreview(brush,design);
             });
-            UiTheme.drawCenteredText(g, (i + 1) + "   " + hull.name() + " x" + preview.count(hull), 247, y - 17, UiTheme.BUTTON_FONT, hull.color);
+            UiTheme.drawFitted(g, (i + 1) + "   " + Lang.name(hull) + " x" + preview.count(hull), 247, y - 17, UiTheme.BUTTON_FONT, hull.color, 210);
             UiTheme.drawCenteredText(g, tr("bonus." + hull.name()), 247, y + 7, UiTheme.BODY_FONT, UiTheme.TEXT);
             UiTheme.drawCenteredText(g, tr("cost." + hull.name()), 247, y + 28, UiTheme.LABEL_FONT, UiTheme.DANGER);
         }
@@ -84,12 +85,12 @@ public final class EvolutionMenu {
         var perk = choice().affinity();
         int mastery = previews.get(selected).mastery(perk);
         String effect = mastery >= 3 ? tr("innate_i_2_on_pickup") : mastery == 2 ? tr("2_when_unlocked") : tr("1_when_unlocked");
-        UiTheme.drawCenteredText(g, perk.name() + " " + tr("link") + "  " + effect, 200, 451, UiTheme.LABEL_FONT, UiTheme.CYAN);
+        UiTheme.drawCenteredText(g, Lang.name(perk) + " " + tr("link") + "  " + effect, 200, 451, UiTheme.LABEL_FONT, UiTheme.CYAN);
         if (next.ability() != null) {
             UiTheme.drawCenteredText(g, next.mastered(choice()) ? "III  /  " + tr("master." + choice().name()) : tr("mk_iv") + "   " + tr("ability." + choice().name()), 200, 470, UiTheme.LABEL_FONT, choice().color);
         }
         UiTheme.drawCenteredText(g, tr("1_2_3_select_enter_confirm"), 200, 492, UiTheme.LABEL_FONT, UiTheme.MUTED);
         boolean apply = UiTheme.contains(mx, my, 200, 534, 306, 52);
-        UiTheme.drawButton(g, tr("install") + " " + choice().name(), 200, 534, 306, 52, apply, true);
+        UiTheme.drawButton(g, tr("install") + " " + Lang.name(choice()), 200, 534, 306, 52, apply, true);
     }
 }

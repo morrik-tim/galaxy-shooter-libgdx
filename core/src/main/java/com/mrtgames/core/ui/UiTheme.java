@@ -106,17 +106,25 @@ public final class UiTheme {
     /** Рисует строку с выравниванием по горизонтальному центру. */
     // Rajdhani не содержит кириллицы. Для измерения и отрисовки выбираем один шрифт.
     private static final java.util.Map<Font, Font> CYRILLIC = new java.util.HashMap<>();
-    private static Font face(Font font, String text) {
-        if (!Lang.code().equals("ru") || font.canDisplayUpTo(text) < 0) return font;
+    public static Font face(Font font, String text) {
+        if (font.canDisplayUpTo(text) < 0) return font;
         return CYRILLIC.computeIfAbsent(font, f -> new Font(Font.SANS_SERIF,
                 f == TITLE_FONT || f == BUTTON_FONT || f == VALUE_FONT ? Font.BOLD : Font.PLAIN, 1)
                 .deriveFont(f.getSize2D() * .82f));
     }
 
     public static void drawCenteredText(UiCanvas g, String text, int centerX, int baselineY, Font font, Color color) {
+        drawFitted(g,text,centerX,baselineY,font,color,centerX == 200 ? 320 : 360);
+    }
+
+    /** Для длинного перевода уменьшаем только конкретную строку в пределах её колонки. */
+    public static void drawFitted(UiCanvas g, String text, int centerX, int baselineY, Font font, Color color, int width) {
         Font oldFont = g.getFont();
         Color oldColor = g.getColor();
-        g.setFont(face(font,text));
+        Font actual = face(font,text);
+        int pixels = g.getFontMetrics(actual).stringWidth(text);
+        if (pixels > width) actual = actual.deriveFont(actual.getSize2D() * width / pixels);
+        g.setFont(actual);
         g.setColor(color);
         FontMetrics metrics = g.getFontMetrics();
         g.drawString(text, centerX - metrics.stringWidth(text) / 2, baselineY);

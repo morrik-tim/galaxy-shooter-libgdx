@@ -108,7 +108,16 @@ public enum Controls {
             for(int i=0;i<2;i++) {
                 int x=175+i*114, code=action.slots[i];
                 boolean hover=action.hovered(i);
-                String label=code==0?"—":code==-1?tr("lmb"):code==-2?tr("rmb"):code<0?tr("mouse") + " "+(-code):Keys.toString(code);
+                String label=code==0?"—":code==-1?tr("lmb"):code==-2?tr("rmb"):code<0?tr("mouse") + " "+(-code):switch(code) {
+                    case Keys.UP -> tr("keyUp");
+                    case Keys.DOWN -> tr("keyDown");
+                    case Keys.LEFT -> tr("keyLeft");
+                    case Keys.RIGHT -> tr("keyRight");
+                    case Keys.SPACE -> tr("keySpace");
+                    case Keys.SHIFT_LEFT -> tr("keyLShift");
+                    case Keys.SHIFT_RIGHT -> tr("keyRShift");
+                    default -> Keys.toString(code);
+                };
                 UiTheme.drawButton(g,waiting==action && column==i?tr("press"):label,x,y,108,34,hover,false);
             }
         }

@@ -1,5 +1,7 @@
 package com.mrtgames.core.save;
 
+import static com.mrtgames.core.ui.Lang.tr;
+
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.entities.player.progression.Loadout;
@@ -50,7 +52,7 @@ public final class ProgressSave {
     public boolean ready() { return state == LoadState.READY; }
 
     public String statusMessage() {
-        return state == LoadState.RETRY ? "RETRYING SAVE..." : "NEWER SAVE VERSION";
+        return state == LoadState.RETRY ? tr("progresssave.retrying_save") : tr("progresssave.newer_save_version");
     }
 
     private void tryLoad() {

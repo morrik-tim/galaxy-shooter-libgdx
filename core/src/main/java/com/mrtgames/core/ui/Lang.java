@@ -24,6 +24,8 @@ public final class Lang {
 
     public static void select(String code) { active = "ru".equals(code) ? RU : EN; }
     public static String code() { return active == RU ? "ru" : "en"; }
+    public static String cause(String code) { return active.getProperty("name." + code, code); }
+    public static String name(Enum<?> value) { return tr("name." + value.name()); }
     public static String tr(String key) {
         String value = active.getProperty(key);
         return value != null ? value : EN.getProperty(key, key);

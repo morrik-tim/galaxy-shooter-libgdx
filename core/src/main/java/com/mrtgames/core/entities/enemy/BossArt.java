@@ -1,5 +1,8 @@
 package com.mrtgames.core.entities.enemy;
 
+import static com.mrtgames.core.ui.Lang.tr;
+
+import com.mrtgames.core.ui.Lang;
 import com.mrtgames.core.rendering.sprites.CombatFx;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.effects.HullDamage;
@@ -178,12 +181,12 @@ final class BossArt {
         for (var phase : fight.phases()) {
             if (phase.startPercent() < 100) g.fillRect(-r + 2*r*phase.startPercent()/100, bar, 2, 4);
         }
-        String label = (rival > 0 ? "RIVAL " : "") + (fight.phase()+1) + "/" + fight.phases().size()
-                + "  " + (fight.enabled() ? fight.move().name() : "OFFLINE");
+        String label = (rival > 0 ? tr("bossart.rival") + " " : "") + (fight.phase()+1) + "/" + fight.phases().size()
+                + "  " + (fight.enabled() ? Lang.name(fight.move()) : tr("bossart.offline"));
         int cx = (int) Math.max(70-x, Math.min(GamePanel.fieldWidth()-70-x, 0));
         int baseline = bar < 0 ? bar-5 : bar+18;
         g.setFont(UiTheme.LABEL_FONT);
-        int width = g.getFontMetrics().stringWidth(label) + 12;
+        int width = g.getFontMetrics(UiTheme.face(UiTheme.LABEL_FONT,label)).stringWidth(label) + 12;
         g.setColor(NIGHT);
         g.fillRoundRect(cx-width/2, baseline-13, width, 17, 8, 8);
         UiTheme.drawCenteredText(g, label, cx, baseline, UiTheme.LABEL_FONT, fight.warning() ? UiTheme.DANGER : UiTheme.TEXT);

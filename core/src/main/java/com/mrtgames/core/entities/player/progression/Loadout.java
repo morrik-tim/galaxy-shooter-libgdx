@@ -1,5 +1,7 @@
 package com.mrtgames.core.entities.player.progression;
 
+import static com.mrtgames.core.ui.Lang.tr;
+
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
@@ -113,13 +115,13 @@ public final class Loadout {
     public record Module(Part part, int rank, int integrity) {
         public boolean broken() { return integrity == 0; }
         public boolean worn() { return integrity == 1; }
-        public String status() { return broken() ? " OFF" : worn() ? " 1/2" : ""; }
+        public String status() { return broken() ? " " + tr("disabled") : worn() ? " 1/2" : ""; }
         // Повреждение ослабляет только положительный вклад, не снимая штрафов и массы.
         private double contribution(int value) { return worn() && value > 0 ? value * .5 : value; }
         public Module(Part part, int rank) { this(part,rank,2); }
         public String label() {
-            if (part == Part.STOCK) return part.label;
-            return part.label + switch (rank) { case 1 -> " I"; case 2 -> " II"; default -> " III"; };
+            if (part == Part.STOCK) return com.mrtgames.core.ui.Lang.tr("part." + part.name());
+            return com.mrtgames.core.ui.Lang.tr("part." + part.name()) + switch (rank) { case 1 -> " I"; case 2 -> " II"; default -> " III"; };
         }
         public Module {
             Objects.requireNonNull(part);
@@ -147,22 +149,22 @@ public final class Loadout {
     private int boost() { return 3 * tier(SetName.VELOCITY); }
     public int plasma() { return tier(SetName.PLASMA); }
     public int frost() { return tier(SetName.CRYO); }
-    private static String seconds(int halves) { return halves/2 + (halves%2==0 ? "S" : ".5S"); }
+    private static String seconds(int halves) { return halves/2 + (halves%2==0 ? "" : ".5") + tr("sec"); }
 
     /** Подпись текущей или следующей ступени. Неработающие детали не идут в зачёт. */
     public static String effect(SetName set, int tier) {
-        if (tier <= 0) return "INACTIVE";
+        if (tier <= 0) return tr("loadout.inactive");
         return switch (set) {
-            case BASTION -> "REPAIR +" + 4 * tier;
-            case ARSENAL -> "MSL x" + (4 + tier);
-            case DEADEYE -> "DMG +" + 3 * tier + "%";
-            case INFERNO -> "BURN +" + tier * 5 + "%";
-            case PLASMA -> "EMP +" + seconds(tier);
-            case RICOCHET -> "BNC +" + tier + " / " + BANK_RANGE + " U";
-            case REAPER -> "+" + tier + "HP/4K";
-            case VELOCITY -> "THR +" + 3 * tier + "%";
-            case CRYO -> "ICE +" + seconds(tier);
-            case DEMOLITION -> "AOE " + 10 * tier + "%";
+            case BASTION -> tr("loadout.repair") + 4 * tier;
+            case ARSENAL -> tr("loadout.msl_x") + (4 + tier);
+            case DEADEYE -> tr("loadout.dmg") + 3 * tier + "%";
+            case INFERNO -> tr("loadout.burn") + tier * 5 + "%";
+            case PLASMA -> tr("loadout.emp") + seconds(tier);
+            case RICOCHET -> tr("loadout.bnc") + tier + " / " + BANK_RANGE + " " + tr("units");
+            case REAPER -> "+" + tier + tr("loadout.hp_4k");
+            case VELOCITY -> tr("loadout.thr") + 3 * tier + "%";
+            case CRYO -> tr("loadout.ice") + seconds(tier);
+            case DEMOLITION -> tr("loadout.aoe") + " " + 10 * tier + "%";
             case NONE -> "";
         };
     }
@@ -170,7 +172,7 @@ public final class Loadout {
     public String bonuses() {
         var summary = new StringJoiner("   ");
         for (var set : SetName.values()) if (tier(set) > 0) summary.add(effect(set, tier(set)));
-        return summary.length() == 0 ? "SET BONUS AT 2 PARTS" : summary.toString();
+        return summary.length() == 0 ? tr("setStart") : summary.toString();
     }
 
     private final int mass;

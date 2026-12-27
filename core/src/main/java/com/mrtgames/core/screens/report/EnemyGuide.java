@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.report;
 
+import com.mrtgames.core.ui.Lang;
 import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.entities.enemy.EnemySprites;
@@ -36,13 +37,13 @@ final class EnemyGuide {
         UiTheme.drawTitle(g, tr("field_guide"), 200, 76, UiTheme.CYAN);
         line(g, (regular ? tr("enemy") : tr("boss")) + "    " + (page + 1) + " / " + models.size(), 109);
         g.preview(model,200,210,144,brush -> EnemySprites.drawPreview(brush,model,72,72,144));
-        String name = regular ? role.name() : model.boss() == Boss.MINI ? tr("mini_boss") : model.boss().name();
+        String name = regular ? Lang.name(role) : model.boss() == Boss.MINI ? tr("mini_boss") : Lang.name(model.boss());
         UiTheme.drawCenteredText(g, name, 200, 318, UiTheme.VALUE_FONT, UiTheme.GOLD);
         if (regular) {
             line(g, tr("first_available_wave") + " " + role.unlock, 352);
             line(g, behavior(role), 389);
             var fault = ShipFault.from(role);
-            line(g, fault == null ? tr("contact_hull_hit") : tr("contact") + "   " + fault.label, 427);
+            line(g, fault == null ? tr("contact_hull_hit") : tr("contact") + "   " + tr(fault.label), 427);
         } else {
             var boss = model.boss();
             line(g, switch (boss) {

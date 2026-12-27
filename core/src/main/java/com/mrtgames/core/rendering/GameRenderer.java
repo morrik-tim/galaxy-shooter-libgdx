@@ -1,5 +1,6 @@
 package com.mrtgames.core.rendering;
 
+import com.mrtgames.core.ui.Lang;
 import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.entities.player.PlayerArt;
@@ -187,10 +188,10 @@ public final class GameRenderer {
             alpha = Math.max(0, Math.min(255, alpha));
             int wave = simulation.getWaveNumber();
             var rival = simulation.rival();
-            String group = CreateNewEnemies.group(wave).name();
+            String group = Lang.name(CreateNewEnemies.group(wave));
             var event = simulation.event();
             boolean special = event != WaveEvent.NONE;
-            if (special) group += " / " + event.label;
+            if (special) group += " / " + tr(event.label);
             int center = GamePanel.fieldWidth() / 2;
             int mid = GamePanel.HEIGHT / 2;
             int officers = 0;
@@ -201,7 +202,7 @@ public final class GameRenderer {
             UiTheme.drawCenteredText(g, tr("wave") + "  " + wave, center, waveY, UiTheme.VALUE_FONT, WAVE_COLORS[alpha]);
             UiTheme.drawCenteredText(g, group, center, waveY + 19, UiTheme.LABEL_FONT, UiTheme.MUTED);
             if (special) {
-                UiTheme.drawCenteredText(g, event.hint, center, waveY + 40, UiTheme.LABEL_FONT, UiTheme.GOLD);
+                UiTheme.drawCenteredText(g, tr(event.hint), center, waveY + 40, UiTheme.LABEL_FONT, UiTheme.GOLD);
                 String reward = tr("clear") + event.score + " " + tr("score")
                         + (GamePanel.isHardcoreRun() ? "   +" + WaveEvent.AMMO_REWARD + " " + tr("ammo") : "");
                 UiTheme.drawCenteredText(g, reward, center, waveY + 60, UiTheme.LABEL_FONT, UiTheme.CYAN);
@@ -214,7 +215,7 @@ public final class GameRenderer {
                 int y = waveY + 68;
                 for (var entry : simulation.fleet().entries()) {
                     if (entry.dead()) continue;
-                    UiTheme.drawCenteredText(g, entry.rival().name() + " L" + entry.rival().level() + "   /   "
+                    UiTheme.drawCenteredText(g, entry.rival().name() + " " + tr("shortLevel") + entry.rival().level() + "   /   "
                             + entry.counter(), center, y, UiTheme.LABEL_FONT, UiTheme.CYAN);
                     y += 23;
                 }
@@ -248,41 +249,41 @@ public final class GameRenderer {
             int x = 7 + (2 * system.ordinal() + 1) * systemWidth / 12;
             if (fault != null && fault.system == system) {
                 int seconds = (int) Math.ceil(player.faultTicks() / GamePanel.UPDATE_RATE);
-                UiTheme.drawCenteredText(g, system.label, x, labelY, UiTheme.LABEL_FONT, UiTheme.DANGER);
-                UiTheme.drawCenteredText(g, seconds + "s", x, labelY + 15, UiTheme.LABEL_FONT, UiTheme.DANGER);
+                UiTheme.drawFitted(g, tr(system.label), x, labelY, UiTheme.LABEL_FONT, UiTheme.DANGER, systemWidth / 6 - 4);
+                UiTheme.drawCenteredText(g, seconds + tr("sec"), x, labelY + 15, UiTheme.LABEL_FONT, UiTheme.DANGER);
                 UiTheme.drawProgressBar(g, x - 20, labelY + 18, 40, 4,
                         player.faultTicks() / (double) player.faultDuration(), UiTheme.DANGER);
                 continue;
             }
             boolean highlight = notice != null && notice.system() == system;
             Color accent = highlight ? UiTheme.GOLD : UiTheme.CYAN;
-            UiTheme.drawCenteredText(g, system.label, x, labelY, UiTheme.LABEL_FONT,
-                    highlight ? accent : UiTheme.MUTED);
+            UiTheme.drawFitted(g, tr(system.label), x, labelY, UiTheme.LABEL_FONT,
+                    highlight ? accent : UiTheme.MUTED, systemWidth / 6 - 4);
             drawSystemIcon(g, system, x - 9, labelY + 13, accent);
             UiTheme.drawCenteredText(g, Integer.toString(ship.rank(system)), x + 8, labelY + 19,
                     UiTheme.BODY_FONT, accent);
         }
         int active = 0;
-        for (var perk : Perk.ALL) if (ship.perk(perk) > 0) active++;
+        for (var perk : Perk.ALL) if (ship.effectivePerk(perk) > 0) active++;
         int statusX = wide ? (width - 54) * 3 / 4 : 178;
         int perkX = statusX - (active - 1) * 43;
         for (var perk : Perk.ALL) {
             if (ship.effectivePerk(perk) == 0) continue;
-            UiTheme.drawCenteredText(g, perk.name() + " " + ship.perk(perk) + (ship.effectivePerk(perk) > ship.perk(perk) ? "+" + (ship.effectivePerk(perk)-ship.perk(perk)) : ""), perkX, wide ? labelY : bottomCenterY + 12,
-                    UiTheme.LABEL_FONT, perk.color);
+            UiTheme.drawFitted(g, Lang.name(perk) + " " + ship.perk(perk) + (ship.effectivePerk(perk) > ship.perk(perk) ? "+" + (ship.effectivePerk(perk)-ship.perk(perk)) : ""), perkX, wide ? labelY : bottomCenterY + 12,
+                    UiTheme.LABEL_FONT, perk.color, 80);
             perkX += 86;
         }
         int statusY = bottomCenterY + (wide ? (active > 0 ? 11 : 0) : (active > 0 ? 30 : 20));
         if (simulation.stormWarning() || simulation.stormActive()) {
             boolean warning = simulation.stormWarning();
             String pulse = warning ? tr("solar_pulse_in_1s") : player.suppressed() ? tr("fire_rate_20") : tr("pulse_blocked");
-            UiTheme.drawCenteredText(g, pulse, statusX, statusY + 4, UiTheme.LABEL_FONT, warning ? UiTheme.GOLD : UiTheme.DANGER);
+            UiTheme.drawFitted(g, pulse, statusX, statusY + 4, UiTheme.LABEL_FONT, warning ? UiTheme.GOLD : UiTheme.DANGER, 176);
         } else if (fault != null && player.faultDuration() - player.faultTicks() < 90) {
-            UiTheme.drawCenteredText(g, tr("damage_alt") + "   " + fault.label, statusX, statusY + 4,
-                    UiTheme.LABEL_FONT, UiTheme.DANGER);
+            UiTheme.drawFitted(g, tr("damage_alt") + "   " + tr(fault.label), statusX, statusY + 4,
+                    UiTheme.LABEL_FONT, UiTheme.DANGER, 176);
         } else if (notice != null) {
-            UiTheme.drawCenteredText(g, tr("lv_up") + "   " + notice.message(), statusX, statusY + 4,
-                    UiTheme.LABEL_FONT, UiTheme.GOLD);
+            UiTheme.drawFitted(g, tr("lv_up") + "   " + notice.message(), statusX, statusY + 4,
+                    UiTheme.LABEL_FONT, UiTheme.GOLD, 176);
         } else {
             drawRunStatus(g, simulation, statusX, statusY);
         }
@@ -379,8 +380,8 @@ public final class GameRenderer {
         var rival = simulation.rival();
         String status = GamePanel.isHardcoreRun() ? "F   /   " + (ship.single() ? tr("single") : tr("volley_alt"))
                 : tr("dmg") + "  " + player.damagePercent() + "%   /   x" + player.volleySize();
-        if (rival != null && !GamePanel.isHardcoreRun()) status = rival.name() + " L" + rival.level();
-        UiTheme.drawCenteredText(g, status, statusX, statusY + 4, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        if (rival != null && !GamePanel.isHardcoreRun()) status = rival.name() + " " + tr("shortLevel") + rival.level();
+        UiTheme.drawFitted(g, status, statusX, statusY + 4, UiTheme.LABEL_FONT, UiTheme.MUTED, 176);
     }
 
     /** Рисует затемнённую стеклянную подложку, через которую видны звёзды на фоне. */
@@ -440,7 +441,7 @@ public final class GameRenderer {
     /** Рисует короткий индикатор активного эффекта с компактной подписью. */
     private static void drawStatusBar(UiCanvas g, String label, long elapsed, long duration,
             int centerX, int bottomCenterY, Color accent) {
-        UiTheme.drawCenteredText(g, label, centerX, bottomCenterY - 2, UiTheme.LABEL_FONT, accent);
+        UiTheme.drawFitted(g, label, centerX, bottomCenterY - 2, UiTheme.LABEL_FONT, accent, 68);
         double progress = duration <= 0L ? 0.0 : 1.0 - elapsed / (double) duration;
         UiTheme.drawProgressBar(g, centerX - 34, bottomCenterY + 2, 68, 6, progress, accent);
     }

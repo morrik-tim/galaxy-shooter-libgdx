@@ -1,5 +1,6 @@
 package com.mrtgames.core.main;
 
+import com.mrtgames.core.ui.Lang;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Loadout.Slot;
 import com.mrtgames.core.entities.player.progression.Loadout.Part;
@@ -71,6 +72,15 @@ public final class InterfaceCheck {
 
     private int scoreHash;
     private void capture(String name) {
+        captureFrame(name);
+        if (!name.endsWith("-ru") && Lang.code().equals("en")) {
+            Lang.select("ru");
+            try { captureFrame(name+"-ru"); }
+            finally { Lang.select("en"); }
+        }
+    }
+
+    private void captureFrame(String name) {
         game.renderFrame(stats,-1);
         game.renderFrame(stats,-1);
         if (stats.bytes!=0 || Gdx.gl.glGetError()!=0) throw new AssertionError(name);
@@ -131,7 +141,31 @@ public final class InterfaceCheck {
         enemies.removeAll(group);
     }
 
+    /** Проверяем оба ресурса без подстановки английских строк при пропущенном переводе. */
+    private static void checkLocales() {
+        var english = new java.util.Properties();
+        var russian = new java.util.Properties();
+        try (var en = Lang.class.getResourceAsStream("/i18n/en.properties");
+             var ru = Lang.class.getResourceAsStream("/i18n/ru.properties")) {
+            english.load(new java.io.InputStreamReader(en, java.nio.charset.StandardCharsets.UTF_8));
+            russian.load(new java.io.InputStreamReader(ru, java.nio.charset.StandardCharsets.UTF_8));
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
+        if (!english.keySet().equals(russian.keySet())) throw new AssertionError("Language keys");
+        var format = java.util.regex.Pattern.compile("%[+.0-9]*[fds%]");
+        for (String key : english.stringPropertyNames()) {
+            String ru = russian.getProperty(key);
+            if (ru.isBlank() || ru.contains("�") || !format.matcher(ru).results().map(java.util.regex.MatchResult::group).toList()
+                    .equals(format.matcher(english.getProperty(key)).results().map(java.util.regex.MatchResult::group).toList()))
+                throw new AssertionError(key);
+        }
+        for (Part part : Part.values()) {
+            String key = "part." + part.name();
+            if (!russian.getProperty(key,"").matches(".*[А-ЯЁ].*")) throw new AssertionError(key);
+        }
+    }
+
     public void run() {
+        checkLocales();
         var before=getSavedProgress();
         states=STATES.MENUDEF;
         capture("main");
@@ -306,6 +340,11 @@ public final class InterfaceCheck {
             if (flag == null) System.clearProperty("galaxy.experimental");
             else System.setProperty("galaxy.experimental", flag);
         }
+        states=STATES.MENU;
+        leftMouse=true;
+        mouseX=200;
+        mouseY=493;
+        if (!shipReport.openIfClicked(493)) throw new AssertionError("Open guide");
         mouseY=540;
         shipReport.update();
         capture("guide");

@@ -1,5 +1,7 @@
 package com.mrtgames.core.spawning.rivals;
 
+import static com.mrtgames.core.ui.Lang.tr;
+
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -61,26 +63,26 @@ public record RivalFleet(List<Entry> entries) {
         }
         public String counter() {
             return switch (trait()) {
-                case PLATED -> "+3 PLATES / USE AP";
-                case EVASIVE -> "DODGE / USE CRYO";
-                case INSULATED -> "FIRE -25% / USE CRYO";
-                case HEATED -> "CRYO -25% / USE FIRE";
-                case GROUNDED -> "ENERGY -25% / USE AP";
-                case INTERCEPT -> "MSL -25% / USE GUN";
-                default -> "NO ADAPTATION";
+                case PLATED -> tr("rivalfleet.3_plates_use_ap");
+                case EVASIVE -> tr("rivalfleet.dodge_use_cryo");
+                case INSULATED -> tr("rivalfleet.fire_25_use_cryo");
+                case HEATED -> tr("rivalfleet.cryo_25_use_fire");
+                case GROUNDED -> tr("rivalfleet.energy_25_use_ap");
+                case INTERCEPT -> tr("rivalfleet.msl_25_use_gun");
+                default -> tr("rivalfleet.no_adaptation");
             };
         }
         public String weapon() {
             return switch (rival.level()) {
-                case 1 -> "RAM";
-                case 2 -> "DASH + LOCK";
-                case 3 -> "HEAVY LOCK";
-                default -> "BOSS + SIEGE LOCK";
+                case 1 -> tr("rivalfleet.ram");
+                case 2 -> tr("rivalfleet.dash_lock");
+                case 3 -> tr("rivalfleet.heavy_lock");
+                default -> tr("rivalfleet.boss_siege_lock");
             };
         }
         public String grade() {
             return switch (rival.level()) {
-                case 1 -> "RAIDER"; case 2 -> "CAPTAIN"; case 3 -> "COMMANDER"; default -> "WARLORD";
+                case 1 -> tr("rivalfleet.raider"); case 2 -> tr("rivalfleet.captain"); case 3 -> tr("rivalfleet.commander"); default -> tr("rivalfleet.warlord");
             };
         }
     }

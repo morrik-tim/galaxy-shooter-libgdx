@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.report;
 
+import com.mrtgames.core.ui.Lang;
 import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.entities.player.Player;
 import com.mrtgames.core.entities.player.PlayerArt;
@@ -48,7 +49,8 @@ final class BuildView {
     }
 
     private static void label(UiCanvas g, int x, int y, Color color, String text) {
-        drawCenteredText(g, text, x, y, LABEL_FONT, color);
+        int width = x == 200 ? 324 : y < 270 ? 94 : x == 112 || x == 285 ? 155 : 100;
+        drawFitted(g, text, x, y, LABEL_FONT, color, width);
     }
 
     void draw(UiCanvas g, Player player) {
@@ -79,13 +81,13 @@ final class BuildView {
         }
         var module = gear.at(selected);
         var set = module.part().set;
-        label(g, 200, 287, module.broken() ? DANGER : GOLD, module.label() + module.status() + "   /   " + module.part().rarity);
-        label(g, 200, 307, TEXT, module.broken() ? tr("offline_repair_to_restore") + " " + set :
-                set == SetName.NONE ? tr("standard_part_no_set") : set + "   /   " + gear.count(set) + " " + tr("online") + "   "
+        label(g, 200, 287, module.broken() ? DANGER : GOLD, module.label() + module.status() + "   /   " + Lang.name(module.part().rarity));
+        label(g, 200, 307, TEXT, module.broken() ? tr("offline_repair_to_restore") + " " + Lang.name(set) :
+                set == SetName.NONE ? tr("standard_part_no_set") : Lang.name(set) + "   /   " + gear.count(set) + " " + tr("online") + "   "
                         + Loadout.effect(set, gear.tier(set)));
         var fault = player.fault();
         label(g, 200, 329, fault == null ? MUTED : DANGER, fault != null ?
-                fault.label + "   /   " + (int)Math.ceil(player.faultTicks() / (double) GamePanel.UPDATE_RATE) + "S" :
+                tr(fault.label) + "   /   " + (int)Math.ceil(player.faultTicks() / (double) GamePanel.UPDATE_RATE) + tr("sec") :
                 gear.needsRepair() ? tr("damaged_parts_repair_required") : tr("all_modules_online"));
         g.setColor(MUTED);
         g.drawLine(41, 343, 359, 343);
@@ -93,7 +95,7 @@ final class BuildView {
             var spec = MissileSpec.forShip(player.progress(), selected);
             var active = player.progress().active();
             String title = spec.level() == 0 ? tr("standard_specialize_at_mk_iii")
-                    : spec.head() + "   " + tr("missile_lv") + " " + spec.level();
+                    : Lang.name(spec.head()) + "   " + tr("missile_lv") + " " + spec.level();
             label(g, 200, 367, CYAN, title);
             label(g, 200, 393, TEXT, String.format(Locale.ROOT, tr("speed_0f_u_s_turn_0f_deg_s"),
                     spec.speed() * GamePanel.UPDATE_RATE, Math.toDegrees(spec.turn()) * GamePanel.UPDATE_RATE));
@@ -107,7 +109,7 @@ final class BuildView {
         }
         label(g, 200, 454, player.reservePower() ? DANGER : CYAN, String.format(Locale.ROOT,
                 tr("energy_d_full_charge_1f_s"), player.energyPercent(), player.rechargeSeconds()));
-        String vent = player.ventCooldown() > 0 ? player.ventCooldown() + " S" :
+        String vent = player.ventCooldown() > 0 ? player.ventCooldown() + " " + tr("sec") :
                 player.fault() == com.mrtgames.core.entities.player.progression.ShipFault.EMP
                         || player.energyPercent() < 60 || player.progress().breachThroughWave() > 0 ? tr("wait") : tr("ready");
         label(g, 200, 471, player.overheated() ? DANGER : TEXT, String.format(Locale.ROOT,
@@ -138,7 +140,7 @@ final class BuildView {
             int n = gear.count(set);
             if (set == SetName.NONE || n == 0) continue;
             int tier = gear.tier(set);
-            label(g, 90, y, TEXT, set + " " + n);
+            label(g, 90, y, TEXT, Lang.name(set) + " " + n);
             label(g, 202, y, tier > 0 ? CYAN : MUTED, Loadout.effect(set, tier));
             label(g, 311, y, GOLD, n >= 5 ? tr("max") : (n + 1) + ": " + Loadout.effect(set, tier + 1));
             y += 20;
@@ -149,11 +151,11 @@ final class BuildView {
         for (var a : Perk.ALL) for (var b : Perk.ALL) {
             if (a.ordinal() >= b.ordinal()) continue;
             int level = ship.synergy(a, b);
-            if (level > 0) label(g, 200, 307 + 20 * row++, TEXT, a + " + " + b + "   " + tr("lv_alt") + " " + level);
+            if (level > 0) label(g, 200, 307 + 20 * row++, TEXT, Lang.name(a) + " + " + Lang.name(b) + "   " + tr("lv_alt") + " " + level);
             for (var c : Perk.ALL) {
                 if (c.ordinal() <= b.ordinal()) continue;
                 int triple = ship.synergy(a, b, c);
-                if (triple > 0) label(g, 200, 307 + 20 * row++, GOLD, a + " + " + b + " + " + c + "   " + tr("lv_alt") + " " + triple);
+                if (triple > 0) label(g, 200, 307 + 20 * row++, GOLD, Lang.name(a) + " + " + Lang.name(b) + " + " + Lang.name(c) + "   " + tr("lv_alt") + " " + triple);
             }
         }
         if (row == 0) label(g, 200, 337, MUTED, tr("no_active_combinations"));

@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.menu;
 
+import com.mrtgames.core.ui.Lang;
 import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.entities.player.progression.Loadout;
@@ -91,13 +92,13 @@ public final class PartsMenu {
             int y = 150 + 125*i;
             UiTheme.drawButton(g, (i+1) + "   " + next.at(part.slot).label(), 200, y-31, 316, 34, i==selected, i==selected);
             boolean pod = part.slot == Loadout.Slot.LEFT_SIDE || part.slot == Loadout.Slot.RIGHT_SIDE;
-            String detail = pod ? tr("mk_iii") + " " + MissileSpec.head(part) : next.count(part.set) + " " + tr("pcs");
-            UiTheme.drawCenteredText(g, part.rarity + " / " + part.set + " / " + detail,
+            String detail = pod ? tr("mk_iii") + " " + Lang.name(MissileSpec.head(part)) : next.count(part.set) + " " + tr("pcs");
+            UiTheme.drawCenteredText(g, Lang.name(part.rarity) + " / " + Lang.name(part.set) + " / " + detail,
                     200, y+5, UiTheme.LABEL_FONT, COLORS[part.rarity.ordinal()]);
             var current = player.progress().loadout().at(part.slot);
             String change = current.part() == part ? (current.integrity() < 2 ? tr("repair_upgrade") : tr("upgrade"))
                     : tr("replaces") + " " + current.label();
-            UiTheme.drawCenteredText(g, change + "   /   " + part.slot.name().replace('_', ' '),
+            UiTheme.drawCenteredText(g, change + "   /   " + tr("slot." + part.slot.name()),
                     200, y+25, UiTheme.LABEL_FONT, UiTheme.MUTED);
             UiTheme.drawCenteredText(g, String.format(Locale.ROOT, tr("dmg_d_pp_load_1f_kg_thrust_1f_pp"),
                     player.damagePercent(next) - player.damagePercent(), player.payloadKg(next) - player.payloadKg(),
@@ -108,11 +109,11 @@ public final class PartsMenu {
         var pick = options.get(selected);
         var previous = gear.at(pick.slot).part().set;
         var next = choice();
-        String gain = pick.set + "   /   " + (next.tier(pick.set) == 0 ? tr("1_more_to_activate") :
+        String gain = Lang.name(pick.set) + "   /   " + (next.tier(pick.set) == 0 ? tr("1_more_to_activate") :
                 Loadout.effect(pick.set, next.tier(pick.set)));
         UiTheme.drawCenteredText(g, gain, 200, 470, UiTheme.LABEL_FONT, UiTheme.GOLD);
         if (previous != pick.set && gear.tier(previous) > next.tier(previous)) {
-            UiTheme.drawCenteredText(g, previous + "   " + Loadout.effect(previous, gear.tier(previous)) +
+            UiTheme.drawCenteredText(g, Lang.name(previous) + "   " + Loadout.effect(previous, gear.tier(previous)) +
                     "  >  " + Loadout.effect(previous, next.tier(previous)), 200, 490, UiTheme.LABEL_FONT, UiTheme.DANGER);
         } else {
             UiTheme.drawCenteredText(g, String.format(Locale.ROOT, tr("result_d_dmg_1f_kg_1f_thrust"),

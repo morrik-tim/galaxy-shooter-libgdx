@@ -1,5 +1,7 @@
 package com.mrtgames.core.entities.player.progression;
 
+import static com.mrtgames.core.ui.Lang.tr;
+
 import com.mrtgames.core.main.GameMode;
 
 import java.util.ArrayDeque;
@@ -10,9 +12,9 @@ import java.util.Random;
 /** Развитие корабля за один забег. Уровень вычисляется из систем, чтобы не расходиться с сохранением. */
 public final class ShipProgress {
     public enum SystemType {
-        POWER(10, "POWER", "+15% DAMAGE"), VOLLEY(5, "VOLLEY", "+1 SHOT"),
-        THRUST(5, "THRUST", "+5% SPEED"), HANDLING(5, "AGILITY", "+10% CONTROL"),
-        HULL(10, "HULL", "+20 MAX HP"), ARMOR(5, "ARMOR", "+1 MAX PLATE");
+        POWER(10, "shipprogress.power", "shipprogress.15_damage"), VOLLEY(5, "shipprogress.volley", "shipprogress.1_shot"),
+        THRUST(5, "shipprogress.thrust", "shipprogress.5_speed"), HANDLING(5, "shipprogress.agility", "shipprogress.10_control"),
+        HULL(10, "shipprogress.hull", "shipprogress.20_max_hp"), ARMOR(5, "shipprogress.armor", "shipprogress.1_max_plate");
 
         public final int limit;
         public final String label;
@@ -72,14 +74,14 @@ public final class ShipProgress {
 
     public record Upgrade(SystemType system, int value, boolean evolved) {
         public String message() {
-            return system.label + "  " + (value - 1) + " > " + value + "   /   " + (evolved ? switch (system) {
-                case VOLLEY -> "FIRE RATE";
-                case HULL -> "MAX HP";
-                case ARMOR -> "MAX ARMOR";
-                case HANDLING -> "CONTROL";
-                case THRUST -> "SPEED";
-                case POWER -> "DAMAGE";
-            } : system.effect);
+            return tr(system.label) + "  " + (value - 1) + " > " + value + "   /   " + (evolved ? switch (system) {
+                case VOLLEY -> tr("shipprogress.fire_rate");
+                case HULL -> tr("shipprogress.max_hp");
+                case ARMOR -> tr("shipprogress.max_armor");
+                case HANDLING -> tr("shipprogress.control");
+                case THRUST -> tr("shipprogress.speed");
+                case POWER -> tr("shipprogress.damage");
+            } : tr(system.effect));
         }
     }
 

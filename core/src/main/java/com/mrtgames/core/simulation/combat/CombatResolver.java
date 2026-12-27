@@ -1,5 +1,7 @@
 package com.mrtgames.core.simulation.combat;
 
+import static com.mrtgames.core.ui.Lang.tr;
+
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
@@ -238,7 +240,7 @@ public final class CombatResolver {
                     // Отступление не считается победой: нет очков, распада и добычи.
                     fleet = fleet.record(promoted, e.escapeRecord(waveNumber));
                     GamePanel.enemies.remove(i);
-                    GamePanel.texts.add(new Text(ex, ey, 1700, promoted.name() + " ESCAPED", UiTheme.GOLD));
+                    GamePanel.texts.add(new Text(ex, ey, 1700, promoted.name() + " " + tr("combatresolver.escaped"), UiTheme.GOLD));
                 }
                 break;
             }

@@ -44,16 +44,16 @@ public final class VersionMenu {
         index = 0;
         builds = List.of();
         int id = ++request;
-        message = tr("checking_github");
-        if (source == null) { message = tr("desktop_launcher_required"); return; }
+        message = "checking_github";
+        if (source == null) { message = "desktop_launcher_required"; return; }
         CompletableFuture.supplyAsync(() -> {
             try { return source.releases(); }
             catch (Exception e) { throw new java.util.concurrent.CompletionException(e); }
         }).whenComplete((list, error) -> Gdx.app.postRunnable(() -> {
             if (request != id) return;
-            if (error != null) { message = tr("github_offline_reopen_to_retry"); return; }
+            if (error != null) { message = "github_offline_reopen_to_retry"; return; }
             builds = list;
-            message = builds.isEmpty() ? tr("no_compatible_releases") : "";
+            message = builds.isEmpty() ? "no_compatible_releases" : "";
         }));
     }
 
@@ -70,7 +70,7 @@ public final class VersionMenu {
         if (BACK.clicked()) { back(); return; }
         if (!confirm && CHANNEL.clicked()) {
             try { switchChannel.run(); show(); }
-            catch (RuntimeException e) { message = tr("cannot_switch_check_save_folder"); }
+            catch (RuntimeException e) { message = "cannot_switch_check_save_folder"; }
             return;
         }
         if (builds.isEmpty()) return;
@@ -89,7 +89,7 @@ public final class VersionMenu {
                 System.err.println("Установка версии: " + e);
                 Gdx.app.postRunnable(() -> {
                     busy = confirm = false;
-                    message = tr("install_failed_current_build_kept");
+                    message = "install_failed_current_build_kept";
                 });
             }
         });
@@ -115,7 +115,7 @@ public final class VersionMenu {
             if (!busy) APPLY.draw(g, confirm ? tr("confirm_install") : source.installed() ? tr("install_version") : tr("windows_setup"));
             else line(g, 420, tr("downloading") + "   " + percent + "%");
         }
-        if (!message.isEmpty()) line(g, 376, message);
+        if (!message.isEmpty()) line(g, 376, tr(message));
         if (!busy) BACK.draw(g, confirm ? tr("cancel") : tr("back"));
     }
 }

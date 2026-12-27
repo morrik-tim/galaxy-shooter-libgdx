@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.report;
 
+import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.entities.enemy.EnemySprites;
 import com.mrtgames.core.entities.player.progression.ShipFault;
@@ -32,34 +33,34 @@ final class EnemyGuide {
         var role = model.role();
         boolean regular = model.boss() == Boss.NONE;
         UiTheme.drawPanel(g, 200, 300, 360, 554);
-        UiTheme.drawTitle(g, "FIELD GUIDE", 200, 76, UiTheme.CYAN);
-        line(g, (regular ? "ENEMY" : "BOSS") + "    " + (page + 1) + " / " + models.size(), 109);
+        UiTheme.drawTitle(g, tr("field_guide"), 200, 76, UiTheme.CYAN);
+        line(g, (regular ? tr("enemy") : tr("boss")) + "    " + (page + 1) + " / " + models.size(), 109);
         g.preview(model,200,210,144,brush -> EnemySprites.drawPreview(brush,model,72,72,144));
-        String name = regular ? role.name() : model.boss() == Boss.MINI ? "MINI-BOSS" : model.boss().name();
+        String name = regular ? role.name() : model.boss() == Boss.MINI ? tr("mini_boss") : model.boss().name();
         UiTheme.drawCenteredText(g, name, 200, 318, UiTheme.VALUE_FONT, UiTheme.GOLD);
         if (regular) {
-            line(g, "FIRST AVAILABLE   /   WAVE " + role.unlock, 352);
+            line(g, tr("first_available_wave") + " " + role.unlock, 352);
             line(g, behavior(role), 389);
             var fault = ShipFault.from(role);
-            line(g, fault == null ? "CONTACT   /   HULL HIT" : "CONTACT   /   " + fault.label, 427);
+            line(g, fault == null ? tr("contact_hull_hit") : tr("contact") + "   " + fault.label, 427);
         } else {
             var boss = model.boss();
             line(g, switch (boss) {
-                case MINI -> "First scheduled encounter: wave 10";
-                case DREADNOUGHT -> "First scheduled encounter: wave 25";
-                case FLAGSHIP -> "First scheduled encounter: wave 100";
+                case MINI -> tr("first_scheduled_encounter_wave_10");
+                case DREADNOUGHT -> tr("first_scheduled_encounter_wave_25");
+                case FLAGSHIP -> tr("first_scheduled_encounter_wave_100");
                 default -> throw new IllegalStateException();
             }, 352);
             line(g, switch (boss) {
-                case MINI -> "Opens with a targeted rush.";
-                case DREADNOUGHT -> "Opens with a short-range nova.";
-                case FLAGSHIP -> "Opens by launching drones.";
+                case MINI -> tr("opens_with_a_targeted_rush");
+                case DREADNOUGHT -> tr("opens_with_a_short_range_nova");
+                case FLAGSHIP -> tr("opens_by_launching_drones");
                 default -> throw new IllegalStateException();
             }, 389);
-            line(g, "Target the engine and reactor separately.", 427);
+            line(g, tr("target_the_engine_and_reactor_separately"), 427);
         }
-        ShipReport.PREV.draw(g, "PREV");
-        ShipReport.NEXT.draw(g, "NEXT");
+        ShipReport.PREV.draw(g, tr("prev"));
+        ShipReport.NEXT.draw(g, tr("next"));
     }
 
     void update() {
@@ -69,21 +70,21 @@ final class EnemyGuide {
 
     private static String behavior(Role role) {
         return switch (role) {
-            case SCOUT -> "Small, fast hull with little health.";
-            case FIGHTER -> "Weaves across its flight path.";
-            case HUNTER -> "Turns to follow your ship.";
-            case INTERCEPTOR -> "Pairs flank you before the dash.";
-            case SPLITTER -> "Breaks into fragments when destroyed.";
-            case TANK -> "Heavy hull. Leave room to pass.";
-            case SUPPORT -> "Follows wounded allies to repair them.";
-            case CARRIER -> "Launches drones during the fight.";
-            case PHANTOM -> "Periodically cloaks while weaving.";
-            case GUARDIAN -> "Screens snipers, carriers and leaders.";
-            case MIMIC -> "Changes course when you move.";
-            case ENGINEER -> "Seeks allies without armor.";
-            case SNIPER -> "Move out of its red targeting circle.";
-            case SUPPRESSOR -> "Leave the violet field to restore fire rate.";
-            case BERSERKER -> "Speeds up as its hull takes damage.";
+            case SCOUT -> tr("small_fast_hull_with_little_health");
+            case FIGHTER -> tr("weaves_across_its_flight_path");
+            case HUNTER -> tr("turns_to_follow_your_ship");
+            case INTERCEPTOR -> tr("pairs_flank_you_before_the_dash");
+            case SPLITTER -> tr("breaks_into_fragments_when_destroyed");
+            case TANK -> tr("heavy_hull_leave_room_to_pass");
+            case SUPPORT -> tr("follows_wounded_allies_to_repair_them");
+            case CARRIER -> tr("launches_drones_during_the_fight");
+            case PHANTOM -> tr("periodically_cloaks_while_weaving");
+            case GUARDIAN -> tr("screens_snipers_carriers_and_leaders");
+            case MIMIC -> tr("changes_course_when_you_move");
+            case ENGINEER -> tr("seeks_allies_without_armor");
+            case SNIPER -> tr("move_out_of_its_red_targeting_circle");
+            case SUPPRESSOR -> tr("leave_the_violet_field_to_restore_fire_rat");
+            case BERSERKER -> tr("speeds_up_as_its_hull_takes_damage");
         };
     }
 

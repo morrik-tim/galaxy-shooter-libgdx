@@ -1,5 +1,6 @@
 package com.mrtgames.core.rendering;
 
+import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.entities.player.PlayerArt;
 import com.mrtgames.core.entities.player.progression.Perk;
@@ -197,18 +198,18 @@ public final class GameRenderer {
             int height = (rival == null ? 74 : 108 + 23 * officers) + (special ? 44 : 0);
             int waveY = mid - height / 2 + 31;
             UiTheme.drawPanel(g, center, mid, rival == null && !special ? 280 : 370, height);
-            UiTheme.drawCenteredText(g, "WAVE  " + wave, center, waveY, UiTheme.VALUE_FONT, WAVE_COLORS[alpha]);
+            UiTheme.drawCenteredText(g, tr("wave") + "  " + wave, center, waveY, UiTheme.VALUE_FONT, WAVE_COLORS[alpha]);
             UiTheme.drawCenteredText(g, group, center, waveY + 19, UiTheme.LABEL_FONT, UiTheme.MUTED);
             if (special) {
                 UiTheme.drawCenteredText(g, event.hint, center, waveY + 40, UiTheme.LABEL_FONT, UiTheme.GOLD);
-                String reward = "CLEAR   /   +" + event.score + " SCORE"
-                        + (GamePanel.isHardcoreRun() ? "   +" + WaveEvent.AMMO_REWARD + " AMMO" : "");
+                String reward = tr("clear") + event.score + " " + tr("score")
+                        + (GamePanel.isHardcoreRun() ? "   +" + WaveEvent.AMMO_REWARD + " " + tr("ammo") : "");
                 UiTheme.drawCenteredText(g, reward, center, waveY + 60, UiTheme.LABEL_FONT, UiTheme.CYAN);
                 waveY += 44;
             }
             if (rival != null) {
                 var leader = simulation.fleet().find(rival.shipSeed());
-                String warning = leader.grade() + "   /   " + leader.weapon() + (rival.level() >= 3 ? "   /   +4S BACKUP" : "");
+                String warning = leader.grade() + "   /   " + leader.weapon() + (rival.level() >= 3 ? "   " + tr("4s_backup") : "");
                 UiTheme.drawCenteredText(g, warning, center, waveY + 44, UiTheme.LABEL_FONT, UiTheme.GOLD);
                 int y = waveY + 68;
                 for (var entry : simulation.fleet().entries()) {
@@ -274,21 +275,21 @@ public final class GameRenderer {
         int statusY = bottomCenterY + (wide ? (active > 0 ? 11 : 0) : (active > 0 ? 30 : 20));
         if (simulation.stormWarning() || simulation.stormActive()) {
             boolean warning = simulation.stormWarning();
-            String pulse = warning ? "SOLAR PULSE IN 1S" : player.suppressed() ? "FIRE RATE -20%" : "PULSE BLOCKED";
+            String pulse = warning ? tr("solar_pulse_in_1s") : player.suppressed() ? tr("fire_rate_20") : tr("pulse_blocked");
             UiTheme.drawCenteredText(g, pulse, statusX, statusY + 4, UiTheme.LABEL_FONT, warning ? UiTheme.GOLD : UiTheme.DANGER);
         } else if (fault != null && player.faultDuration() - player.faultTicks() < 90) {
-            UiTheme.drawCenteredText(g, "DAMAGE   /   " + fault.label, statusX, statusY + 4,
+            UiTheme.drawCenteredText(g, tr("damage_alt") + "   " + fault.label, statusX, statusY + 4,
                     UiTheme.LABEL_FONT, UiTheme.DANGER);
         } else if (notice != null) {
-            UiTheme.drawCenteredText(g, "LV UP   /   " + notice.message(), statusX, statusY + 4,
+            UiTheme.drawCenteredText(g, tr("lv_up") + "   " + notice.message(), statusX, statusY + 4,
                     UiTheme.LABEL_FONT, UiTheme.GOLD);
         } else {
             drawRunStatus(g, simulation, statusX, statusY);
         }
 
         boolean emp = fault == ShipFault.EMP;
-        String power = emp ? "EMP" : player.sealing() ? "SEAL" : player.getShifting() ? "BOOST" :
-                player.energyPercent() < 10 ? "CHARGE" : player.reservePower() ? "RESERVE" : "ENERGY";
+        String power = emp ? tr("emp") : player.sealing() ? tr("seal") : player.getShifting() ? tr("boost") :
+                player.energyPercent() < 10 ? tr("charge") : player.reservePower() ? tr("reserve") : tr("energy");
         drawStatusBar(g, power, 100 - player.energyPercent(), 100, statusX + 128, statusY,
                 emp || player.reservePower() ? UiTheme.DANGER : player.getShifting() ? UiTheme.GOLD : UiTheme.CYAN);
         g.translate(-inset, 0);
@@ -307,20 +308,20 @@ public final class GameRenderer {
         int columns = GamePanel.isHardcoreRun() ? 9 : 8;
         int column = 0;
         boolean leak = ship.breachThroughWave() > 0;
-        drawMetric(g, width, columns, column++, leak ? "LEAK" : "HULL", readouts.hull,
+        drawMetric(g, width, columns, column++, leak ? tr("leak") : tr("hull"), readouts.hull,
                 leak ? UiTheme.DANGER : LIFE_COLOR, ship.hp() / (double) ship.maxHp());
-        drawMetric(g, width, columns, column++, "ARMOR", readouts.armor, UiTheme.GOLD, -1);
-        drawMetric(g, width, columns, column++, "WAVE", readouts.wave, UiTheme.CYAN, -1);
-        drawMetric(g, width, columns, column++, "SCORE", readouts.score, UiTheme.TEXT, -1);
+        drawMetric(g, width, columns, column++, tr("armor"), readouts.armor, UiTheme.GOLD, -1);
+        drawMetric(g, width, columns, column++, tr("wave"), readouts.wave, UiTheme.CYAN, -1);
+        drawMetric(g, width, columns, column++, tr("score"), readouts.score, UiTheme.TEXT, -1);
         drawMetric(g, width, columns, column++, readouts.mark, readouts.level, UiTheme.CYAN,
                 ship.ready() ? 1 : ship.xp() / (double) ship.required());
         if (GamePanel.isHardcoreRun()) {
-            drawMetric(g, width, columns, column++, "AMMO", readouts.ammo,
+            drawMetric(g, width, columns, column++, tr("ammo"), readouts.ammo,
                     player.getAmmo() == 0 ? UiTheme.DANGER : UiTheme.TEXT, -1);
         }
-        drawMetric(g, width, columns, column++, "MISSILES", readouts.missiles, UiTheme.TEXT, -1);
+        drawMetric(g, width, columns, column++, tr("missiles"), readouts.missiles, UiTheme.TEXT, -1);
         drawMetric(g, width, columns, column++, readouts.thermal, readouts.heat, heatColor(), player.heatPercent()/100.0);
-        drawMetric(g, width, columns, column, "LOAD", readouts.weight,
+        drawMetric(g, width, columns, column, tr("load"), readouts.weight,
                 player.thrustFactor() < 1 ? UiTheme.GOLD : UiTheme.CYAN, -1);
     }
 
@@ -356,7 +357,7 @@ public final class GameRenderer {
                 74, 48, UiTheme.LABEL_FONT, UiTheme.GOLD);
         UiTheme.drawCenteredText(g, readouts.thermal, 39, 62, UiTheme.SMALL_FONT, heatColor());
         UiTheme.drawProgressBar(g, 67, 55, 64, 5, player.heatPercent()/100.0, heatColor());
-        UiTheme.drawCenteredText(g, "WAVE", 200, 18, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, tr("wave"), 200, 18, UiTheme.LABEL_FONT, UiTheme.MUTED);
         UiTheme.drawCenteredText(g, readouts.wave, 200, 42,
                 wave < 100000 ? UiTheme.VALUE_FONT : UiTheme.SMALL_FONT, UiTheme.CYAN);
         UiTheme.drawCenteredText(g, readouts.score, 200, 61, UiTheme.LABEL_FONT, UiTheme.TEXT);
@@ -373,11 +374,11 @@ public final class GameRenderer {
     private static void drawRunStatus(UiCanvas g, GameSimulation simulation, int statusX, int statusY) {
         var player = GamePanel.player;
         var ship = player.progress();
-        if (simulation.isSlowDownActive()) drawStatusBar(g, "SLOW", simulation.getSlowDownTimerDiff(),
+        if (simulation.isSlowDownActive()) drawStatusBar(g, tr("slow"), simulation.getSlowDownTimerDiff(),
                 simulation.getSlowDownLength(), statusX - 128, statusY, UiTheme.BLUE);
         var rival = simulation.rival();
-        String status = GamePanel.isHardcoreRun() ? "F   /   " + (ship.single() ? "SINGLE" : "VOLLEY")
-                : "DMG  " + player.damagePercent() + "%   /   x" + player.volleySize();
+        String status = GamePanel.isHardcoreRun() ? "F   /   " + (ship.single() ? tr("single") : tr("volley_alt"))
+                : tr("dmg") + "  " + player.damagePercent() + "%   /   x" + player.volleySize();
         if (rival != null && !GamePanel.isHardcoreRun()) status = rival.name() + " L" + rival.level();
         UiTheme.drawCenteredText(g, status, statusX, statusY + 4, UiTheme.LABEL_FONT, UiTheme.MUTED);
     }

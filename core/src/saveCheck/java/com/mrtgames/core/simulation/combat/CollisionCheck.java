@@ -300,6 +300,28 @@ public final class CollisionCheck {
         enemies.clear();
     }
 
+    private static void tracking() {
+        for (int course : new int[]{0, 1, -1}) {
+            int[] tick = {0}, hits = {0};
+            player = new Player() {
+                @Override public int getX() { return 200 + course * (tick[0]-198); }
+                @Override public int getY() { return 280; }
+                @Override public double stepX() { return course; }
+                @Override public void takeEnemyShot(ShipSpec spec, int wave, double x, double y) { hits[0]++; }
+            };
+            var fire = new EnemyFire();
+            enemies.clear();
+            enemies.add(new Enemy(ShipSpec.drone(1),3) {
+                @Override public double getX() { return 100 + 2 * (tick[0]-150); }
+                @Override public double getY() { return 80; }
+                @Override public boolean canShoot() { return true; }
+            });
+            for (tick[0]=1;tick[0]<=300;tick[0]++) fire.update(3,false);
+            check(hits[0]==1, "Стрельба в движении, курс " + course);
+        }
+        enemies.clear();
+    }
+
     private static void enemyFire() {
         var fire = new EnemyFire();
         player = new Player() {
@@ -366,6 +388,7 @@ public final class CollisionCheck {
         ricochet();
         guidance();
         order();
+        tracking();
         enemyFire();
         missiles();
         System.out.println("Collision checks passed");

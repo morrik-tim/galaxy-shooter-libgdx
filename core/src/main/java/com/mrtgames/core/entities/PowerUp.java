@@ -201,9 +201,13 @@ public class PowerUp {
     }
 
     public void attract(int px, int py, int strength, boolean doublePull) {
+        attract(px, py, strength, doublePull, false);
+    }
+
+    public void attract(int px, int py, int strength, boolean doublePull, boolean mastered) {
         if (strength == 0) return;
         double distance = Math.hypot(px - anchorX, py - anchorY);
-        if (distance > Math.min(160, 60 + 20 * strength)) return;
+        if (distance > (mastered ? 220 : Math.min(160, 60 + 20 * strength))) return;
         double step = Math.min(1, (doublePull ? 5 : 2.5) / Math.max(1, distance));
         anchorX += (px - anchorX) * step;
         anchorY += (py - anchorY) * step;

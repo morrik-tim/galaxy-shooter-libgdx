@@ -23,6 +23,8 @@ final class ShipFlight {
     double y;
     private double velocityX;
     private double velocityY;
+    double stepX() { return velocityX * FIXED_STEP_SECONDS; }
+    double stepY() { return velocityY * FIXED_STEP_SECONDS; }
     double headingDegrees;
     boolean worldRelative;
     double forwardJet, lateralJet;
@@ -90,7 +92,7 @@ final class ShipFlight {
         float demand = forwardJet > 0 ? (float)Math.min(1,.78*forwardJet*response*boost/Math.hypot(horizontalInput,1)) : 0;
         exhaust+=(demand-exhaust)*(demand>exhaust ? .34f : .19f);
         if (horizontalInput == 0 && verticalInput == 0) {
-            double drag = Math.exp(-3 * Math.max(0, handling) * response * FIXED_STEP_SECONDS);
+            double drag = Math.exp((player.progress().evolution().mastered(Hull.INTERCEPTOR) ? -4 : -3) * Math.max(0, handling) * response * FIXED_STEP_SECONDS);
             velocityX *= drag;
             velocityY *= drag;
             if (player.fault() == ShipFault.DRIVE) limitSpeed(player, boost);
@@ -137,7 +139,8 @@ final class ShipFlight {
     double cruiseSpeed(Player player) {
         double maxVelocity = (BASE_MAX_VELOCITY + (player.getSpeed() - 3) * SPEED_UPGRADE_BONUS)
                 * Player.softLimit((1 + .05 * player.progress().upgrades(THRUST)) * player.progress().evolution().speed(), 1.32, 1.55);
-        if (player.fault() == ShipFault.DRIVE) maxVelocity *= .70;
+        if (player.fault() == ShipFault.DRIVE && !(shifting && player.progress().evolution().mastered(Hull.OVERDRIVE)))
+            maxVelocity *= .70;
         return maxVelocity * (1 + player.thrustFactor()) / 2;
     }
 

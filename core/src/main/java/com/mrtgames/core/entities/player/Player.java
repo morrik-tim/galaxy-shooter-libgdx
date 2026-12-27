@@ -100,7 +100,7 @@ public class Player {
         double rate = progress.evolution().rate() * (1 + .05 * Math.max(0, progress.upgrades(VOLLEY) - 4));
         double shotsPerInterval = softLimit(rate, 1.5, 2.5);
         if (suppressed()) shotsPerInterval *= .8;
-        if (overheated()) shotsPerInterval *= .60;
+        if (overheated()) shotsPerInterval *= progress.evolution().mastered(Evolution.Hull.VANGUARD) ? .8 : .60;
         return (200 - 10 * powerLevel) / shotsPerInterval;
     }
 
@@ -140,6 +140,7 @@ public class Player {
         double startingKg = STARTING_MISSILES * MISSILE_KG + Math.max(0, gameMode.getStartingAmmo()) * ROUND_KG;
         double excessKg = kg - startingKg;
         double penalty = excessKg > 0 && progress.evolution().hasAbility(Evolution.Hull.TITAN) ? .15 : .30;
+        if (excessKg > 0 && progress.evolution().mastered(Evolution.Hull.TITAN)) penalty = 0;
         return parts.thrustFactor() * (1 - penalty * excessKg / (120 + Math.abs(excessKg)));
     }
 
@@ -303,7 +304,7 @@ public class Player {
         Sfx.DAMAGE.play();
         this.loseLife();
         if (isDead()) clearFault();
-        else if (incoming != null && fault == null) {
+        else if (incoming != null && fault == null && !(incoming == ShipFault.EMP && progress.evolution().mastered(Evolution.Hull.PHANTOM))) {
             fault = incoming;
             if (fault == ShipFault.EMP) {
                 flight.shifting = false;
@@ -488,7 +489,8 @@ public class Player {
         engineering.tick(progress, reactor, fault);
         int guardians = progress.evolution().count(Evolution.Hull.GUARDIAN);
         if (guardians > 0 && armor < progress.maxArmor()) {
-            int recharge = armor == 0 && progress.evolution().hasAbility(Evolution.Hull.GUARDIAN) ? 2 : 1;
+            int recharge = (armor == 0 && progress.evolution().hasAbility(Evolution.Hull.GUARDIAN))
+                    || (armor == 1 && progress.evolution().mastered(Evolution.Hull.GUARDIAN)) ? 2 : 1;
             regenTicks += recharge;
             if (regenTicks >= Math.max(300, 1200 / guardians)) {
                 gainArmor(1);
@@ -537,6 +539,10 @@ public class Player {
             this.recoveryTimer = 0L;
         }
     }
+
+    /** Скорость в координатах арены за один такт независимо от поворота корпуса. */
+    public double stepX() { return flight.stepX(); }
+    public double stepY() { return flight.stepY(); }
 
     public double cruiseSpeed() { return flight.cruiseSpeed(this); }
 

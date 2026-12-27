@@ -15,7 +15,29 @@ public final class EnemyFire {
     private final ArrayList<Shot> shots = new ArrayList<>();
     private Enemy shooter;
     private int cooldown = 150, charge, next, count;
-    private double angle;
+    private static final double NORMAL_SPEED = 3.2, BOSS_SPEED = 4.1;
+    private static final int LOCK_TICKS = 12;
+    private double angle, targetX, targetY;
+
+    /** Замораживаем точку перехвата, а не угол от прежнего положения стрелка.
+     * Последние 0,2 секунды смена курса игрока уже не влияет на прицел. */
+    private void aim(int remaining, double speed, boolean slow) {
+        double x = shooter.getX(), y = shooter.getY();
+        if (remaining >= LOCK_TICKS) {
+            double vx = player.stepX(), vy = player.stepY();
+            targetX = player.getX();
+            targetY = player.getY();
+            // Ограничиваем прогноз при форсаже, замедлении времени и у границ арены.
+            for (int i = 0; i < 4; i++) {
+                double flight = Math.hypot(targetX-x, targetY-y) / (speed * (slow ? .3 : 1));
+                double ticks = Math.min(120, remaining + flight);
+                targetX = Math.max(player.getR(), Math.min(fieldWidth()-player.getR(), player.getX()+vx*ticks));
+                targetY = Math.max(player.getR(), Math.min(HEIGHT-player.getR(), player.getY()+vy*ticks));
+            }
+        }
+        angle = Math.atan2(targetY-y, targetX-x);
+    }
+
 
     public static final class Shot {
         private final ShipSpec source;
@@ -56,6 +78,7 @@ public final class EnemyFire {
     }
 
     public void resize(double ratio) {
+        targetX *= ratio;
         for (Shot shot : shots) shot.x *= ratio;
     }
 
@@ -68,7 +91,7 @@ public final class EnemyFire {
         for (int i = 0; i < enemies.size(); i++) {
             Enemy enemy = enemies.get(i);
             if (enemy.boss() != null && !enemy.isDead()) {
-                bossAttack(enemy);
+                bossAttack(enemy, slow);
                 return;
             }
         }
@@ -77,13 +100,17 @@ public final class EnemyFire {
             if (shooter.boss() != null || !shooter.canShoot() || !enemies.contains(shooter)) {
                 cancel();
                 cooldown = 30;
-            } else if (++charge > WINDUP) {
+                return;
+            }
+            charge++;
+            aim(WINDUP + 1 - charge, NORMAL_SPEED, slow);
+            if (charge > WINDUP) {
                 if (Math.hypot(player.getX()-shooter.getX(), player.getY()-shooter.getY()) < 70) {
                     cancel();
                     cooldown = 30;
                     return;
                 }
-                launch(3.2);
+                launch(NORMAL_SPEED);
                 cooldown = Math.max(115, 210 - Math.min(wave, 95));
                 if (wave < 10) cooldown += 90;
                 cooldown += switch (getGameMode()) {
@@ -103,20 +130,19 @@ public final class EnemyFire {
             double dx = player.getX() - candidate.getX(), dy = player.getY() - candidate.getY();
             if (dx * dx + dy * dy < 140 * 140) continue;
             shooter = candidate;
-            angle = Math.atan2(dy, dx);
+            aim(WINDUP, NORMAL_SPEED, slow);
             count = charge = 1;
             return;
         }
     }
 
-    private void bossAttack(Enemy enemy) {
+    private void bossAttack(Enemy enemy, boolean slow) {
         BossEncounter boss = enemy.boss();
         // Запуск допустим только после полного предупреждения той же фазы.
         if (boss.clock() == 1) {
             cancel();
             if (!boss.enabled() || boss.reactor() <= 0) return;
             shooter = enemy;
-            angle = boss.angle();
             count = 1 + 2 * enemy.spec().boss().ordinal();
         }
         if (shooter != enemy || !boss.enabled() || boss.reactor() <= 0 ||
@@ -125,7 +151,8 @@ public final class EnemyFire {
             return;
         }
         charge = boss.clock();
-        if (charge == BossEncounter.WARNING + 1) launch(4.1);
+        aim(BossEncounter.WARNING + 1 - charge, BOSS_SPEED, slow);
+        if (charge == BossEncounter.WARNING + 1) launch(BOSS_SPEED);
     }
 
     private void launch(double speed) {

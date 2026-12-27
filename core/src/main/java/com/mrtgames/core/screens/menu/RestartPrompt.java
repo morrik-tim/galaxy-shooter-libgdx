@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.menu;
 
+import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
@@ -21,10 +22,10 @@ public final class RestartPrompt {
 
     public static void draw(UiCanvas g) {
         UiTheme.drawPanel(g, CENTER, 300, 348, 268);
-        UiTheme.drawTitle(g, "NEW RUN?", CENTER, 218, UiTheme.CYAN);
-        UiTheme.drawCenteredText(g, "CURRENT PROGRESS WILL BE LOST", CENTER, 254,
+        UiTheme.drawTitle(g, tr("new_run"), CENTER, 218, UiTheme.CYAN);
+        UiTheme.drawCenteredText(g, tr("current_progress_will_be_lost"), CENTER, 254,
                 UiTheme.SMALL_FONT, UiTheme.GOLD);
-        UiTheme.drawButton(g, "CANCEL", CENTER, CANCEL, WIDTH, HEIGHT, overCancel(), true);
-        UiTheme.drawButton(g, "START OVER", CENTER, CONFIRM, WIDTH, HEIGHT, overConfirm(), false);
+        UiTheme.drawButton(g, tr("cancel"), CENTER, CANCEL, WIDTH, HEIGHT, overCancel(), true);
+        UiTheme.drawButton(g, tr("start_over"), CENTER, CONFIRM, WIDTH, HEIGHT, overConfirm(), false);
     }
 }

@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.settings;
 
+import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.ui.MenuButton;
@@ -99,22 +100,22 @@ public enum Controls {
     public static void draw(UiCanvas g) {
         UiTheme.drawPanel(g,200,300,370,540);
         load();
-        UiTheme.drawTitle(g,"CONTROLS",200,79,UiTheme.CYAN);
-        MOVEMENT.draw(g, worldRelative ? "MOVEMENT: WORLD" : "MOVEMENT: SHIP");
+        UiTheme.drawTitle(g,tr("controls"),200,79,UiTheme.CYAN);
+        MOVEMENT.draw(g, worldRelative ? tr("movement_world") : tr("movement_ship"));
         for(var action:values()) {
             int y=action.rowY();
-            UiTheme.drawCenteredText(g,action.name(),72,y+5,UiTheme.BODY_FONT,UiTheme.TEXT);
+            UiTheme.drawCenteredText(g,tr(action.name().toLowerCase(java.util.Locale.ROOT)),72,y+5,UiTheme.BODY_FONT,UiTheme.TEXT);
             for(int i=0;i<2;i++) {
                 int x=175+i*114, code=action.slots[i];
                 boolean hover=action.hovered(i);
-                String label=code==0?"—":code==-1?"LMB":code==-2?"RMB":code<0?"MOUSE "+(-code):Keys.toString(code);
-                UiTheme.drawButton(g,waiting==action && column==i?"PRESS...":label,x,y,108,34,hover,false);
+                String label=code==0?"—":code==-1?tr("lmb"):code==-2?tr("rmb"):code<0?tr("mouse") + " "+(-code):Keys.toString(code);
+                UiTheme.drawButton(g,waiting==action && column==i?tr("press"):label,x,y,108,34,hover,false);
             }
         }
-        UiTheme.drawCenteredText(g, worldRelative ? "Move along screen axes. Mouse aims the ship."
-                : "Thrust follows the nose. Aim turns instantly.",200,465,UiTheme.SMALL_FONT,UiTheme.CYAN);
-        UiTheme.drawCenteredText(g,"Select a slot, then press a key or mouse button.",200,485,UiTheme.SMALL_FONT,UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, worldRelative ? tr("move_along_screen_axes_mouse_aims_the_ship")
+                : tr("thrust_follows_the_nose_aim_turns_instantl"),200,465,UiTheme.SMALL_FONT,UiTheme.CYAN);
+        UiTheme.drawCenteredText(g,tr("select_a_slot_then_press_a_key_or_mouse_bu"),200,485,UiTheme.SMALL_FONT,UiTheme.MUTED);
         boolean back=UiTheme.contains(GamePanel.mouseX,GamePanel.mouseY,200,524,180,36);
-        UiTheme.drawButton(g,"BACK",200,524,180,36,back,false);
+        UiTheme.drawButton(g,tr("back"),200,524,180,36,back,false);
     }
 }

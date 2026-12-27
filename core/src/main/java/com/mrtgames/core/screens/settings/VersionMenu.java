@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.settings;
 
+import static com.mrtgames.core.ui.Lang.tr;
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.main.GameVersion;
 import com.mrtgames.core.ui.MenuButton;
@@ -43,16 +44,16 @@ public final class VersionMenu {
         index = 0;
         builds = List.of();
         int id = ++request;
-        message = "CHECKING GITHUB...";
-        if (source == null) { message = "DESKTOP LAUNCHER REQUIRED"; return; }
+        message = tr("checking_github");
+        if (source == null) { message = tr("desktop_launcher_required"); return; }
         CompletableFuture.supplyAsync(() -> {
             try { return source.releases(); }
             catch (Exception e) { throw new java.util.concurrent.CompletionException(e); }
         }).whenComplete((list, error) -> Gdx.app.postRunnable(() -> {
             if (request != id) return;
-            if (error != null) { message = "GITHUB OFFLINE / REOPEN TO RETRY"; return; }
+            if (error != null) { message = tr("github_offline_reopen_to_retry"); return; }
             builds = list;
-            message = builds.isEmpty() ? "NO COMPATIBLE RELEASES" : "";
+            message = builds.isEmpty() ? tr("no_compatible_releases") : "";
         }));
     }
 
@@ -69,7 +70,7 @@ public final class VersionMenu {
         if (BACK.clicked()) { back(); return; }
         if (!confirm && CHANNEL.clicked()) {
             try { switchChannel.run(); show(); }
-            catch (RuntimeException e) { message = "CANNOT SWITCH / CHECK SAVE FOLDER"; }
+            catch (RuntimeException e) { message = tr("cannot_switch_check_save_folder"); }
             return;
         }
         if (builds.isEmpty()) return;
@@ -88,7 +89,7 @@ public final class VersionMenu {
                 System.err.println("Установка версии: " + e);
                 Gdx.app.postRunnable(() -> {
                     busy = confirm = false;
-                    message = "INSTALL FAILED / CURRENT BUILD KEPT";
+                    message = tr("install_failed_current_build_kept");
                 });
             }
         });
@@ -100,21 +101,21 @@ public final class VersionMenu {
 
     static void draw(UiCanvas g) {
         UiTheme.drawPanel(g, 200, 300, 366, 540);
-        UiTheme.drawTitle(g, "VERSIONS", 200, 84, UiTheme.CYAN);
-        line(g, 111, "CURRENT BUILD   /   " + GameVersion.VERSION);
-        if (!confirm) CHANNEL.draw(g, lab() ? "CHANNEL: EXPERIMENTAL" : "CHANNEL: STABLE");
-        else line(g, 153, source.installed() ? "GAME WILL CLOSE AND RESTART" : "OPENS WINDOWS SETUP / LAB UNCHANGED");
-        line(g, 194, confirm ? (source.installed() ? "SAVE BACKUP BEFORE INSTALL" : "MAY REPLACE YOUR INSTALLED GAME") : "SWITCH CHANNEL   /   SEPARATE SAVES");
+        UiTheme.drawTitle(g, tr("versions"), 200, 84, UiTheme.CYAN);
+        line(g, 111, tr("current_build") + "   " + GameVersion.VERSION);
+        if (!confirm) CHANNEL.draw(g, lab() ? tr("channel_experimental") : tr("channel_stable"));
+        else line(g, 153, source.installed() ? tr("game_will_close_and_restart") : tr("opens_windows_setup_lab_unchanged"));
+        line(g, 194, confirm ? (source.installed() ? tr("save_backup_before_install") : tr("may_replace_your_installed_game")) : tr("switch_channel_separate_saves"));
         if (!builds.isEmpty()) {
             var build = builds.get(index);
-            line(g, 247, (build.experimental() ? "PRE-RELEASE" : "RELEASE") + "   /   " + (index + 1) + " OF " + builds.size());
+            line(g, 247, (build.experimental() ? tr("pre_release") : tr("release")) + "   /   " + (index + 1) + " " + tr("of") + " " + builds.size());
             if (!confirm) { PREV.draw(g, "<"); NEXT.draw(g, ">"); }
             UiTheme.drawCenteredText(g, build.version(), 200, 300, UiTheme.VALUE_FONT, UiTheme.GOLD);
-            line(g, 345, "OLDER BUILDS MAY NOT READ NEW SAVES");
-            if (!busy) APPLY.draw(g, confirm ? "CONFIRM INSTALL" : source.installed() ? "INSTALL VERSION" : "WINDOWS SETUP");
-            else line(g, 420, "DOWNLOADING   " + percent + "%");
+            line(g, 345, tr("older_builds_may_not_read_new_saves"));
+            if (!busy) APPLY.draw(g, confirm ? tr("confirm_install") : source.installed() ? tr("install_version") : tr("windows_setup"));
+            else line(g, 420, tr("downloading") + "   " + percent + "%");
         }
         if (!message.isEmpty()) line(g, 376, message);
-        if (!busy) BACK.draw(g, confirm ? "CANCEL" : "BACK");
+        if (!busy) BACK.draw(g, confirm ? tr("cancel") : tr("back"));
     }
 }

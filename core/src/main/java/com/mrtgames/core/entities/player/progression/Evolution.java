@@ -55,6 +55,10 @@ public final class Evolution {
     public Hull ability() { return ability; }
     public boolean hasAbility(Hull hull) { return ability != null && ability == hull; }
 
+    /** Три выбора именно текущего корпуса открывают дополнительный эффект.
+     * Четвёртый и следующие дают всё меньшую прибавку к силе комплекта. */
+    public boolean mastered(Hull hull) { return hasAbility(hull) && count(hull) >= 3; }
+
     public int bossDamage(int damage) {
         return hasAbility(Hull.DESTROYER) ? damage + (int) Math.round(damage * .15) : damage;
     }

@@ -153,6 +153,8 @@ public final class ProgressSave {
 
         state = LoadState.READY;
         // Переносим оба старых формата рекорда только после успешной записи профиля.
+        // Старый общий рекорд принадлежит стабильному профилю.
+        if (file.getFileName().toString().equals("experimental.sav")) return;
         Path score = file.resolveSibling("rec.score");
         Path legacy = file.resolveSibling("rec.txt");
         int previous = readScore(score);

@@ -14,7 +14,7 @@ import java.util.function.IntConsumer;
 /** Сеть и установка работают вне игрового потока. Номер запроса защищает от запоздалых ответов. */
 public final class VersionMenu {
     public interface Source {
-        List<Build> releases() throws Exception;
+        List<Build> releases(boolean experimental) throws Exception;
         boolean installed();
     }
     public interface Install { void start(IntConsumer progress) throws Exception; }
@@ -38,7 +38,12 @@ public final class VersionMenu {
     public static void onSwitch(Runnable handler) { switchChannel = handler; }
     private static boolean lab() { return Boolean.getBoolean("galaxy.experimental"); }
 
-    static void show() {
+    private static boolean browsingLab;
+
+    static void show() { browse(lab()); }
+
+    private static void browse(boolean experimental) {
+        browsingLab = experimental;
         open = true;
         confirm = false;
         index = 0;
@@ -47,7 +52,7 @@ public final class VersionMenu {
         message = "checking_github";
         if (source == null) { message = "desktop_launcher_required"; return; }
         CompletableFuture.supplyAsync(() -> {
-            try { return source.releases(); }
+            try { return source.releases(experimental); }
             catch (Exception e) { throw new java.util.concurrent.CompletionException(e); }
         }).whenComplete((list, error) -> Gdx.app.postRunnable(() -> {
             if (request != id) return;
@@ -69,7 +74,11 @@ public final class VersionMenu {
         if (busy) return;
         if (BACK.clicked()) { back(); return; }
         if (!confirm && CHANNEL.clicked()) {
-            try { switchChannel.run(); show(); }
+            try {
+                // Просмотр другой ветки не должен открывать её профиль в старой версии игры.
+                if (source != null && source.installed()) browse(!browsingLab);
+                else { switchChannel.run(); show(); }
+            }
             catch (RuntimeException e) { message = "cannot_switch_check_save_folder"; }
             return;
         }
@@ -102,8 +111,8 @@ public final class VersionMenu {
     static void draw(UiCanvas g) {
         UiTheme.drawPanel(g, 200, 300, 366, 540);
         UiTheme.drawTitle(g, tr("versions"), 200, 84, UiTheme.CYAN);
-        line(g, 111, tr("current_build") + "   " + GameVersion.VERSION);
-        if (!confirm) CHANNEL.draw(g, lab() ? tr("channel_experimental") : tr("channel_stable"));
+        line(g, 111, tr("current_build") + "   " + GameVersion.VERSION + (lab() ? " LAB" : ""));
+        if (!confirm) CHANNEL.draw(g, browsingLab ? tr("channel_experimental") : tr("channel_stable"));
         else line(g, 153, source.installed() ? tr("game_will_close_and_restart") : tr("opens_windows_setup_lab_unchanged"));
         line(g, 194, confirm ? (source.installed() ? tr("save_backup_before_install") : tr("may_replace_your_installed_game")) : tr("switch_channel_separate_saves"));
         if (!builds.isEmpty()) {

@@ -17,6 +17,12 @@ public final class GameDataDirectory {
     }
 
     public static void loadChannel() {
+        // Установленный пакет задаёт канал независимо от старой настройки переносной Lab.
+        String channel = System.getProperty("galaxy.releaseChannel");
+        if (channel != null) {
+            System.setProperty("galaxy.experimental", Boolean.toString("experimental".equals(channel)));
+            return;
+        }
         try {
             String name = Files.readString(resolve("channel.txt")).trim();
             if (name.equals("experimental") || name.equals("stable"))

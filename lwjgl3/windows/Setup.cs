@@ -53,7 +53,10 @@ internal sealed class Setup {
                 if (picker.ShowDialog() == Forms.DialogResult.OK) folder.Text = picker.SelectedPath;
             }
         };
-        bool same = existing != null && FileVersionInfo.GetVersionInfo(Path.Combine(existing, "Galaxy Shooter.exe")).ProductVersion == Version;
+        // При совпадении номера канал сборки всё равно может отличаться.
+        string cfg = existing == null ? null : Path.Combine(existing, "app", "Galaxy Shooter.cfg");
+        bool installedLab = File.Exists(cfg) && File.ReadAllText(cfg).Contains("-Dgalaxy.releaseChannel=experimental");
+        bool same = existing != null && installedLab == GameWindow.Preview && FileVersionInfo.GetVersionInfo(Path.Combine(existing, "Galaxy Shooter.exe")).ProductVersion == Version;
         Find<TextBlock>("Heading").Text = existing == null ? "Установка игры" : same ? "Игра уже установлена" : "Обновление игры";
         Find<TextBlock>("Description").Text = existing == null ? "Выберите папку для игры. Java уже входит в комплект." :
             same ? "Можно запустить игру или закрыть это окно." : "Новая версия будет установлена в текущую папку игры.";

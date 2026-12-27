@@ -8,6 +8,11 @@ using System.Windows.Media.Imaging;
 
 internal sealed class GameWindow {
     private static readonly Assembly Assembly = typeof(GameWindow).Assembly;
+#if LAB
+    internal static readonly bool Preview = true;
+#else
+    internal static readonly bool Preview = false;
+#endif
     public readonly Window window;
     public T Find<T>(string name) where T : FrameworkElement { return (T)window.FindName(name); }
     public GameWindow() {
@@ -18,7 +23,7 @@ internal sealed class GameWindow {
         Find<TextBlock>("Brand").FontFamily = new FontFamily(new Uri("pack://application:,,,/"),
             "/" + Assembly.GetName().Name + ";component/fonts/#Rajdhani");
         Find<TextBlock>("Brand").FontWeight = FontWeights.Bold;
-        Find<TextBlock>("BuildLabel").Text = "WINDOWS x64    /    " + Assembly.GetName().Version.ToString(3);
+        Find<TextBlock>("BuildLabel").Text = "WINDOWS x64    /    " + Assembly.GetName().Version.ToString(3) + (Preview ? "    /    LAB" : "");
     }
     private static BitmapImage Picture(string name, int width) {
         using (var stream = Assembly.GetManifestResourceStream(name)) {

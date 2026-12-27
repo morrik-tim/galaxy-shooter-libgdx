@@ -1,9 +1,12 @@
 package com.mrtgames.core.simulation.combat;
 
+import static com.mrtgames.core.ui.Lang.tr;
+
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.effects.PickupEffect;
 import com.mrtgames.core.effects.Text;
 import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.entities.player.progression.MissileSpec.Head;
 import com.mrtgames.core.entities.player.progression.RunStats.Key;
 import com.mrtgames.core.entities.player.progression.Loadout.Part;
 import com.mrtgames.core.effects.Explosion;
@@ -79,11 +82,21 @@ public final class CombatResolver {
         if (part == BossEncounter.Part.MISS || !shot.registerHit(enemy)) return false;
         enemy.contactPoint(shot.getX(),shot.getY());
         var stats = GamePanel.player.progress().stats();
-        if (shot.contacts() == 1) stats.add(Key.CONNECTED, 1);
+        if (shot.contacts() == 1) {
+            stats.add(Key.CONNECTED, 1);
+            if (!shot.missile) GamePanel.player.buffs().bulletResult(true);
+        }
         stats.add(Key.HITS, 1);
         int before = enemy.remainingHealth();
         int damage = GamePanel.player.damagePercent(shot.firingParts) * (shot.missile ? shot.firingParts.missileFactor() : 1);
+        if (shot.wornWing) damage = Math.max(1, damage * 3 / 4);
         if (enemy.boss() != null) damage = GamePanel.player.progress().evolution().bossDamage(damage);
+        if (enemy.boss() != null && part != BossEncounter.Part.CORE
+                && GamePanel.player.progress().evolution().mastered(com.mrtgames.core.entities.player.progression.Evolution.Hull.DESTROYER))
+            damage += damage / 4;
+        // Первый контакт после отскока ещё не является пробитием. У AP бонус уже есть.
+        if (shot.contacts() > shot.beforeBounce() + 1 && shot.round != Part.AP && enemy.corroding())
+            damage += damage / 4;
         if (shot.beforeBounce() > 0) {
             int rank = GamePanel.player.progress().synergy(PIERCE, BOUNCE);
             damage += damage * rank * Math.min(shot.beforeBounce(), 3) / 10;
@@ -105,7 +118,8 @@ public final class CombatResolver {
                 }
             }
         }
-        if (!shot.missile || shot.round == Part.EXPLOSIVE || shot.firingParts.blastPercent()>0) resolveCombos(shot, enemy, damage);
+        if (shot.missile && shot.guidance.head() != Head.STANDARD) warhead(shot, enemy, damage);
+        else if (!shot.missile || shot.firingParts.blastPercent()>0) resolveCombos(shot, enemy, damage);
         int dealt = before - enemy.remainingHealth();
         stats.add(shot.missile ? Key.MISSILE : Key.GUN, dealt);
         if (part == BossEncounter.Part.ENGINE) stats.add(Key.ENGINE, dealt);
@@ -137,7 +151,8 @@ public final class CombatResolver {
             }
         }
         if (wave > 0 && shot.spendWave()) {
-            int victims = blast(enemy, Math.max(1, damage * wave / 100));
+            int victims = blast(enemy, Math.max(1, damage * wave / 100),
+                    shot.missile ? shot.guidance.radius() : 55, Head.STANDARD);
             if (victims > 0) repair = Math.max(repair, 20 * ship.synergy(SHOCK, SALVAGE));
             if (victims >= 2 && ship.synergy(PIERCE, SHOCK, SALVAGE) > 0) repair = 100;
         }
@@ -147,19 +162,37 @@ public final class CombatResolver {
         }
     }
 
-    /** Взрыв не порождает новые снаряды. Вторичные цели не меняют список до выдачи наград. */
-    private static int blast(Enemy center, int damage) {
+    /** Кассета при контакте разлетается на три разные соседние цели, минуя основную. */
+    private static void warhead(Bullet shot, Enemy center, int damage) {
+        var spec = shot.guidance;
+        int bonus = shot.firingParts.blastPercent();
+        int percent = switch (spec.head()) {
+            case CLUSTER -> 35;
+            case THERMOBARIC -> 55;
+            default -> 0;
+        };
+        boolean field = spec.head() == Head.EMP || spec.head() == Head.CRYO;
+        if (field) center.missileField(spec.head() == Head.EMP);
+        blast(center, damage * (percent + bonus) / 100, spec.radius(), spec.head());
+    }
+
+    /** Вторичные попадания не запускают новые взрывы и не изменяют список целей. */
+    private static int blast(Enemy center, int damage, int radius, Head head) {
+        int fragments = 3;
         int victims = 0;
         double x = center.getX(), y = center.getY();
-        GamePanel.explosions.add(new Explosion(x, y, 2, 55));
+        GamePanel.explosions.add(new Explosion(x, y, 2, radius));
         for (var target : GamePanel.enemies) {
             if (target == center || target.isDead()) continue;
-            double dx = target.getX() - x, dy = target.getY() - y, reach = 55 + target.getR();
+            double dx = target.getX() - x, dy = target.getY() - y, reach = radius + target.getR();
             if (dx * dx + dy * dy > reach * reach) continue;
             int before = target.remainingHealth();
-            target.hit(damage);
+            if (damage > 0) target.hit(damage);
+            if (head == Head.EMP || head == Head.CRYO) target.missileField(head == Head.EMP);
+            if (head == Head.CLUSTER) GamePanel.explosions.add(new Explosion(target.getX(), target.getY(), 2, 18));
             if (target.isDead()) victims++;
             GamePanel.player.progress().stats().add(Key.BLAST, before - target.remainingHealth());
+            if (head == Head.CLUSTER && --fragments == 0) break;
         }
         return victims;
     }
@@ -214,7 +247,7 @@ public final class CombatResolver {
                     // Отступление не считается победой: нет очков, распада и добычи.
                     fleet = fleet.record(promoted, e.escapeRecord(waveNumber));
                     GamePanel.enemies.remove(i);
-                    GamePanel.texts.add(new Text(ex, ey, 1700, promoted.name() + " ESCAPED", UiTheme.GOLD));
+                    GamePanel.texts.add(new Text(ex, ey, 1700, promoted.name() + " " + tr("combatresolver.escaped"), UiTheme.GOLD));
                 }
                 break;
             }

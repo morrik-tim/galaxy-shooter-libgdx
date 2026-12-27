@@ -1,5 +1,7 @@
 package com.mrtgames.core.simulation.combat;
 
+import static com.mrtgames.core.ui.Lang.tr;
+
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.effects.Explosion;
 import com.mrtgames.core.effects.Text;
@@ -96,8 +98,8 @@ final class EnemyRewards {
         int plates = player.gainArmor(tier - 1);
         int ammo = player.gainAmmo(20 * tier);
         player.progress().earn(bonus, runSeed);
-        String text = "BOSS +" + bonus + " XP" + (repaired > 0 ? "  +" + repaired + " HP" : "")
-                + (plates > 0 ? "  +" + plates + " ARM" : "") + (ammo > 0 ? "  +" + ammo + " AMMO" : "");
+        String text = tr("enemyrewards.boss") + bonus + " " + tr("enemyrewards.xp") + (repaired > 0 ? "  +" + repaired + " " + tr("enemyrewards.hp") : "")
+                + (plates > 0 ? "  +" + plates + " " + tr("enemyrewards.arm") : "") + (ammo > 0 ? "  +" + ammo + " " + tr("enemyrewards.ammo") : "");
         GamePanel.texts.add(new Text(GamePanel.fieldWidth() / 2, 100, 2200, text, UiTheme.GOLD));
     }
 

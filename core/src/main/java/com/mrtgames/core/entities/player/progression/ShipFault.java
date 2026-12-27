@@ -5,11 +5,11 @@ import com.mrtgames.core.spawning.ShipSpec;
 
 /** Повреждения действуют в пределах одной волны. Время измеряем шагами симуляции. */
 public enum ShipFault {
-    DRIVE(ShipProgress.SystemType.THRUST, 8, "THRUST -30%"),
-    MANEUVER(ShipProgress.SystemType.HANDLING, 10, "AGILITY -25%"),
-    OVERHEAT(ShipProgress.SystemType.POWER, 6, "OVERHEAT / RATE -40%"),
-    GUN_JAM(ShipProgress.SystemType.VOLLEY, 8, "GUN JAM"),
-    EMP(ShipProgress.SystemType.THRUST, 5, "EMP / BOOST OFF");
+    DRIVE(ShipProgress.SystemType.THRUST, 8, "shipfault.thrust_30"),
+    MANEUVER(ShipProgress.SystemType.HANDLING, 10, "shipfault.agility_25"),
+    OVERHEAT(ShipProgress.SystemType.POWER, 6, "shipfault.overheat_rate_40"),
+    GUN_JAM(ShipProgress.SystemType.VOLLEY, 8, "shipfault.gun_jam"),
+    EMP(ShipProgress.SystemType.THRUST, 5, "shipfault.emp_aux_off");
 
     public final ShipProgress.SystemType system;
     public final int duration;

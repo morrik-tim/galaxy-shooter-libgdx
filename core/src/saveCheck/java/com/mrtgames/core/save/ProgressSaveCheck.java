@@ -131,6 +131,18 @@ public final class ProgressSaveCheck {
                 new ProgressSave(file).save(queued);
                 check(upgraded.eliteChoice() && queued.equals(new ProgressSave(file).checkpoint()), "Награда босса");
                 upgraded.restore(GameMode.HARDCORE, new ProgressSave(file).checkpoint().ship());
+                check(upgraded.loadout().at(Slot.LEFT_WING).worn() && upgraded.active().fireTier()==4
+                        && Files.readAllLines(file).get(1).startsWith("22|"), "Сохранение частичного повреждения");
+                upgraded.damageModule(Slot.LEFT_WING);
+                var disabled = new Checkpoint(21, 80, 2, 3, 1, 5, GameMode.HARDCORE, 1250, 2, true,
+                        loaded.runSeed(), upgraded.snapshot(), loaded.fleet(), 3);
+                new ProgressSave(file).save(disabled);
+                var resumed = new ProgressSave(file).checkpoint();
+                check(disabled.equals(resumed), "Контрольная точка с отключённым крылом");
+                upgraded.restore(GameMode.HARDCORE, resumed.ship());
+                check(upgraded.loadout().at(Slot.LEFT_WING).broken()
+                        && !upgraded.active().installed(Slot.LEFT_WING)
+                        && upgraded.loadout().massKg()==mixed.massKg(), "Масса и отказ крыла после загрузки");
                 check(upgraded.active().fireTier()==3 && upgraded.active().missileFactor()==5, "Отключение крыла");
                 upgraded.repair();
                 upgraded.repair();
@@ -281,7 +293,7 @@ public final class ProgressSaveCheck {
 
     private static void checkProfileProtection(Path file, Checkpoint wave) throws IOException {
         String original = Files.readString(file);
-        for (String future : new String[]{"5|12345", "4|12345\n22|future"}) {
+        for (String future : new String[]{"5|12345", "4|12345\n23|future"}) {
             Files.writeString(file, future);
             var profile = new ProgressSave(file);
             check(!profile.ready(), "Новая версия должна блокировать запуск");
@@ -552,7 +564,7 @@ public final class ProgressSaveCheck {
         player.setShifting(true);
         player.takeDamage(ShipFault.from(Role.PHANTOM));
         player.setShifting(true);
-        check(!player.getShifting(), "ЭМИ отключает текущий и новый рывок");
+        check(!player.getShifting() && player.energyPercent()==75, "ЭМИ разряжает накопитель и отключает рывок");
         for (int i = 0; i < ShipFault.EMP.duration; i++) player.update();
         player.setShifting(true);
         check(player.getShifting(), "Рывок доступен после ЭМИ");

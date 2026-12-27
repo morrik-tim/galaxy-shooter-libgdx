@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.menu;
 
+import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.Gdx;
@@ -84,38 +85,38 @@ public class MainMenu {
         int centerX = GamePanel.WIDTH / 2;
         int centerY = GamePanel.HEIGHT / 2;
         UiTheme.drawPanel(g, centerX, centerY, 340, 480);
-        UiTheme.drawTitle(g, "GALAXY SHOOTER", centerX, 115, UiTheme.CYAN);
-        UiTheme.drawBadge(g, "VERSION " + GameVersion.VERSION, centerX, 142);
-        UiTheme.drawStatCard(g, "BEST SCORE", GamePanel.getBestScore(),
+        UiTheme.drawTitle(g, tr("galaxy_shooter"), centerX, 115, UiTheme.CYAN);
+        UiTheme.drawBadge(g, tr("version") + " " + GameVersion.VERSION, centerX, 142);
+        UiTheme.drawStatCard(g, tr("best_score"), GamePanel.getBestScore(),
                 centerX, 192, 220, 56, UiTheme.GOLD);
         GameMode selectedMode = GamePanel.getSelectedMode();
-        UiTheme.drawButton(g, "MODE: " + selectedMode.getDisplayName(), centerX, MODE_CENTER_Y,
+        UiTheme.drawButton(g, tr("mode") + " " + tr(selectedMode.name().toLowerCase(java.util.Locale.ROOT)), centerX, MODE_CENTER_Y,
                 MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT, modeHovered, false);
-        UiTheme.drawButton(g, "SETTINGS",
+        UiTheme.drawButton(g, tr("settings"),
                 centerX, CONTROLS_CENTER_Y, MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT, controlsHovered, false);
         ProgressSave.Checkpoint checkpoint = GamePanel.getSavedProgress();
         if (checkpoint == null) {
-            UiTheme.drawButton(g, GamePanel.profileReady() ? "START GAME" : GamePanel.profileMessage(), centerX, 342, BUTTON_WIDTH, BUTTON_HEIGHT,
+            UiTheme.drawButton(g, GamePanel.profileReady() ? tr("start_game") : GamePanel.profileMessage(), centerX, 342, BUTTON_WIDTH, BUTTON_HEIGHT,
                     startHovered, true);
-            UiTheme.drawButton(g, "EXIT", centerX, 422, BUTTON_WIDTH, BUTTON_HEIGHT,
+            UiTheme.drawButton(g, tr("exit"), centerX, 422, BUTTON_WIDTH, BUTTON_HEIGHT,
                     exitHovered, false);
         } else {
-            UiTheme.drawCenteredText(g, "CHECKPOINT · WAVE " + checkpoint.waveNumber()
-                    + " · " + checkpoint.gameMode().getDisplayName(), centerX, CHECKPOINT_DESCRIPTION_Y,
+            UiTheme.drawCenteredText(g, tr("checkpoint_wave") + " " + checkpoint.waveNumber()
+                    + " · " + tr(checkpoint.gameMode().name().toLowerCase(java.util.Locale.ROOT)), centerX, CHECKPOINT_DESCRIPTION_Y,
                     UiTheme.SMALL_FONT, UiTheme.CYAN);
-            UiTheme.drawButton(g, "CONTINUE WAVE " + checkpoint.waveNumber(), centerX, CONTINUE_BUTTON_Y,
+            UiTheme.drawButton(g, tr("continue_wave") + " " + checkpoint.waveNumber(), centerX, CONTINUE_BUTTON_Y,
                     BUTTON_WIDTH, SAVED_BUTTON_HEIGHT, continueHovered, true);
-            UiTheme.drawButton(g, "NEW GAME", centerX, NEW_GAME_BUTTON_Y,
+            UiTheme.drawButton(g, tr("new_game"), centerX, NEW_GAME_BUTTON_Y,
                     BUTTON_WIDTH, SAVED_BUTTON_HEIGHT, newGameHovered, false);
-            UiTheme.drawButton(g, "EXIT", centerX, SAVED_EXIT_BUTTON_Y,
+            UiTheme.drawButton(g, tr("exit"), centerX, SAVED_EXIT_BUTTON_Y,
                     BUTTON_WIDTH, SAVED_BUTTON_HEIGHT, exitHovered, false);
         }
-        String controls = "MOUSE AIM   ·   SETTINGS FOR CONTROLS";
+        String controls = tr("mouse_aim_settings_for_controls");
         UiTheme.drawCenteredText(g, controls, centerX, 512,
                 UiTheme.SMALL_FONT, UiTheme.MUTED);
-        UiTheme.drawCenteredText(g, "DEVELOPED BY MARAT", centerX, GamePanel.HEIGHT - 43,
+        UiTheme.drawCenteredText(g, tr("developed_by_marat"), centerX, GamePanel.HEIGHT - 43,
                 UiTheme.SMALL_FONT, new Color(205, 220, 237));
-        UiTheme.drawCenteredText(g, "MUSIC  ·  ZARINA NUGMANOVA", centerX, GamePanel.HEIGHT - 22,
+        UiTheme.drawCenteredText(g, tr("music_zarina_nugmanova"), centerX, GamePanel.HEIGHT - 22,
                 UiTheme.SMALL_FONT, UiTheme.MUTED);
     }
 }

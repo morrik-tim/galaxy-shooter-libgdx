@@ -1,5 +1,6 @@
 package com.mrtgames.core.main;
 
+import com.mrtgames.core.ui.Lang;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Loadout.Slot;
 import com.mrtgames.core.entities.player.progression.Loadout.Part;
@@ -71,6 +72,15 @@ public final class InterfaceCheck {
 
     private int scoreHash;
     private void capture(String name) {
+        captureFrame(name);
+        if (!name.endsWith("-ru") && Lang.code().equals("en")) {
+            Lang.select("ru");
+            try { captureFrame(name+"-ru"); }
+            finally { Lang.select("en"); }
+        }
+    }
+
+    private void captureFrame(String name) {
         game.renderFrame(stats,-1);
         game.renderFrame(stats,-1);
         if (stats.bytes!=0 || Gdx.gl.glGetError()!=0) throw new AssertionError(name);
@@ -83,14 +93,15 @@ public final class InterfaceCheck {
             if (bright<100) throw new AssertionError("Empty UI: "+name);
             if (name.equals("hud") || name.equals("score")) {
                 int w=pixels.getWidth(), h=pixels.getHeight();
-                int center=w*7/(isHardcoreRun()?16:14);
+                int columns = isHardcoreRun() ? 9 : 8;
+                int center=w*7/(2*columns);
                 int hash=1;
                 for (int y=24*h/frameHeight(); y<44*h/frameHeight(); y++)
                     for (int x=center-30; x<center+30; x++)
                         hash=31*hash+(pixels.getPixel(x,h-1-y)>>>31);
                 if (name.equals("score") && hash==scoreHash) throw new AssertionError("Stale score");
                 scoreHash=hash;
-                int hull=pixels.getPixel(w/(isHardcoreRun()?16:14),h-1-48*h/frameHeight());
+                int hull=pixels.getPixel(w/(2*columns),h-1-48*h/frameHeight());
                 if ((hull>>>24)<150) throw new AssertionError("Hull progress missing");
             }
             PixmapIO.writePNG(Gdx.files.local("ui/"+name+".png"),pixels,2,true);
@@ -130,7 +141,31 @@ public final class InterfaceCheck {
         enemies.removeAll(group);
     }
 
+    /** Проверяем оба ресурса без подстановки английских строк при пропущенном переводе. */
+    private static void checkLocales() {
+        var english = new java.util.Properties();
+        var russian = new java.util.Properties();
+        try (var en = Lang.class.getResourceAsStream("/i18n/en.properties");
+             var ru = Lang.class.getResourceAsStream("/i18n/ru.properties")) {
+            english.load(new java.io.InputStreamReader(en, java.nio.charset.StandardCharsets.UTF_8));
+            russian.load(new java.io.InputStreamReader(ru, java.nio.charset.StandardCharsets.UTF_8));
+        } catch (java.io.IOException e) { throw new AssertionError(e); }
+        if (!english.keySet().equals(russian.keySet())) throw new AssertionError("Language keys");
+        var format = java.util.regex.Pattern.compile("%[+.0-9]*[fds%]");
+        for (String key : english.stringPropertyNames()) {
+            String ru = russian.getProperty(key);
+            if (ru.isBlank() || ru.contains("�") || !format.matcher(ru).results().map(java.util.regex.MatchResult::group).toList()
+                    .equals(format.matcher(english.getProperty(key)).results().map(java.util.regex.MatchResult::group).toList()))
+                throw new AssertionError(key);
+        }
+        for (Part part : Part.values()) {
+            String key = "part." + part.name();
+            if (!russian.getProperty(key,"").matches(".*[А-ЯЁ].*")) throw new AssertionError(key);
+        }
+    }
+
     public void run() {
+        checkLocales();
         var before=getSavedProgress();
         states=STATES.MENUDEF;
         capture("main");
@@ -140,7 +175,25 @@ public final class InterfaceCheck {
         GameSettings.load();
         if (!GameSettings.detail().name().equals("HIGH")) throw new AssertionError("Default quality");
         capture("settings");
-        mouseX = 200;
+        mouseX = 271;
+        mouseY = 471;
+        leftMouse = true;
+        GameSettings.update();
+        leftMouse = false;
+        GameSettings.load();
+        if (!com.mrtgames.core.ui.Lang.tr("paused").equals("ПАУЗА")) throw new AssertionError("Language");
+        capture("settings-ru");
+        GameSettings.open = false;
+        capture("main-ru");
+        states = STATES.MENU;
+        capture("pause-ru");
+        states = STATES.MENUDEF;
+        GameSettings.open = true;
+        leftMouse = true;
+        GameSettings.update();
+        leftMouse = false;
+        if (!com.mrtgames.core.ui.Lang.tr("paused").equals("PAUSED")) throw new AssertionError("English");
+        mouseX = 129;
         mouseY = 471;
         leftMouse = true;
         GameSettings.update();
@@ -180,6 +233,18 @@ public final class InterfaceCheck {
         }
         Controls.open=true;
         capture("controls");
+        var bindings = com.badlogic.gdx.Gdx.app.getPreferences("GalaxyShooterControls");
+        boolean initialMovement = Controls.worldRelative();
+        for (boolean choice : new boolean[]{!initialMovement, initialMovement}) {
+            mouseX=200;
+            mouseY=115;
+            leftMouse=true;
+            Controls.update();
+            leftMouse=false;
+            if (Controls.worldRelative()!=choice || bindings.getBoolean("worldRelative",!choice)!=choice)
+                throw new AssertionError("Movement mode");
+            if (choice) capture("controls-world");
+        }
         Controls.open=GameSettings.open=false;
         states=STATES.MENU;
         capture("pause");
@@ -208,6 +273,18 @@ public final class InterfaceCheck {
                     .with(Slot.LEFT_SIDE,Part.RICOCHET_LEFT_SIDE).with(Slot.RIGHT_SIDE,Part.RICOCHET_RIGHT_SIDE)
                     .with(Slot.COCKPIT,Part.PLASMA_COCKPIT).with(Slot.STERN,Part.PLASMA_STERN));
             capture("mixed-sets");
+            mouseX = 81;
+            mouseY = 196;
+            shipReport.update();
+            capture("missile-pod");
+            mouseY = 149;
+            shipReport.update();
+            capture("wing-slot");
+            var intact = player.progress().loadout();
+            player.progress().damageModule(Slot.LEFT_WING);
+            player.progress().damageModule(Slot.LEFT_WING);
+            capture("wing-offline");
+            player.progress().equip(intact);
             mouseX = 319;
             mouseY = 243;
             shipReport.update();
@@ -271,6 +348,11 @@ public final class InterfaceCheck {
             if (flag == null) System.clearProperty("galaxy.experimental");
             else System.setProperty("galaxy.experimental", flag);
         }
+        states=STATES.MENU;
+        leftMouse=true;
+        mouseX=200;
+        mouseY=493;
+        if (!shipReport.openIfClicked(493)) throw new AssertionError("Open guide");
         mouseY=540;
         shipReport.update();
         capture("guide");
@@ -310,10 +392,23 @@ public final class InterfaceCheck {
                 com.mrtgames.core.spawning.ShipSpec.Rarity.COMMON,java.util.Set.of(),
                 com.mrtgames.core.spawning.ShipSpec.Boss.FLAGSHIP,0,33);
         var boss = new com.mrtgames.core.entities.enemy.Enemy(model,100);
-        for (int i=0;i<180;i++) boss.update();
+        int originalSize = enemies.size();
         enemies.add(boss);
+        var fire = activeSimulation().fire();
+        fire.reset();
+        for (int i=0; i<500 && boss.boss().clock()<80; i++) {
+            boss.update();
+            fire.update(100,false);
+            if (boss.boss().clock()==51) {
+                if (fire.rays()!=7) throw new AssertionError("Flagship aim");
+                capture("boss-aim");
+            }
+        }
+        if (fire.size()==0) throw new AssertionError("Flagship shots");
         capture("boss");
-        enemies.remove(boss);
+        fire.reset();
+        // Флагман во время залпа также выпускает дронов.
+        enemies.subList(originalSize, enemies.size()).clear();
         game.resize(480,900);
         capture("compact");
         game.resize(1920,1080);

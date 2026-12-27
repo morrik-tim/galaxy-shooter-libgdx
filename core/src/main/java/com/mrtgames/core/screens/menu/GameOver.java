@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.menu;
 
+import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.main.GamePanel;
@@ -42,19 +43,19 @@ public class GameOver {
         int centerX = GamePanel.WIDTH / 2;
         int centerY = GamePanel.HEIGHT / 2;
         UiTheme.drawPanel(g, centerX, centerY, 340, 460);
-        UiTheme.drawTitle(g, "GAME OVER", centerX, 145, UiTheme.DANGER);
-        UiTheme.drawStatCard(g, "FINAL SCORE", Integer.toString(GamePanel.player.getScore()),
-                centerX, 204, 220, 66, UiTheme.DANGER);
-        UiTheme.drawCenteredText(g, "BEST SCORE  " + GamePanel.getBestScore(), centerX, 263,
+        UiTheme.drawTitle(g, tr("game_over"), centerX, 145, UiTheme.DANGER);
+        UiTheme.drawStatCard(g, tr("final_score"), Integer.toString(GamePanel.player.getScore()),
+                centerX, 198, 220, 66, UiTheme.DANGER);
+        UiTheme.drawCenteredText(g, tr("best_score") + "  " + GamePanel.getBestScore(), centerX, 253,
                 UiTheme.BODY_FONT, UiTheme.GOLD);
-        UiTheme.drawCenteredText(g, "WAVE " + GamePanel.getWaveNumber() + "   ·   LV " + GamePanel.player.progress().level()
-                + "   ·   " + GamePanel.player.progress().evolution().label() + "   ·   BOSSES " + GamePanel.player.progress().bosses(),
-                centerX, 282, UiTheme.LABEL_FONT, UiTheme.CYAN);
-        UiTheme.drawButton(g, "TRY AGAIN", centerX, RESTART_Y, BUTTON_WIDTH, BUTTON_HEIGHT,
+        UiTheme.drawCenteredText(g, tr("wave") + " " + GamePanel.getWaveNumber() + "   " + tr("lv") + " " + GamePanel.player.progress().level()
+                + "   ·   " + GamePanel.player.progress().evolution().label() + "   " + tr("bosses") + " " + GamePanel.player.progress().bosses(),
+                centerX, 273, UiTheme.LABEL_FONT, UiTheme.CYAN);
+        UiTheme.drawButton(g, tr("try_again"), centerX, RESTART_Y, BUTTON_WIDTH, BUTTON_HEIGHT,
                 restartHovered, true);
-        UiTheme.drawButton(g, "MAIN MENU", centerX, MENU_Y, BUTTON_WIDTH, BUTTON_HEIGHT,
+        UiTheme.drawButton(g, tr("main_menu"), centerX, MENU_Y, BUTTON_WIDTH, BUTTON_HEIGHT,
                 mainMenuHovered, false);
-        UiTheme.drawButton(g, "EXIT TO DESKTOP", centerX, EXIT_Y, BUTTON_WIDTH, BUTTON_HEIGHT,
+        UiTheme.drawButton(g, tr("exit_to_desktop"), centerX, EXIT_Y, BUTTON_WIDTH, BUTTON_HEIGHT,
                 exitHovered, false);
         GamePanel.shipReport.drawOpenButton(g, 494);
     }

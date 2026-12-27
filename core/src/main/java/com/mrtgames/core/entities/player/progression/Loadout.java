@@ -1,5 +1,7 @@
 package com.mrtgames.core.entities.player.progression;
 
+import static com.mrtgames.core.ui.Lang.tr;
+
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
@@ -89,7 +91,16 @@ public final class Loadout {
         DEMOLITION_LEFT_SIDE(Slot.LEFT_SIDE, "BLAST L POD", Rarity.LEGENDARY, SetName.DEMOLITION, 6, 4, 0),
         DEMOLITION_RIGHT_SIDE(Slot.RIGHT_SIDE, "BLAST R POD", Rarity.COMMON, SetName.DEMOLITION, 6, 4, 0),
         DEMOLITION_STERN(Slot.STERN, "BLAST DRIVE", Rarity.UNCOMMON, SetName.DEMOLITION, 6, 0, 3),
-        TURBINE(Slot.STERN, "BOOSTER", Rarity.UNCOMMON, SetName.ARSENAL, 10, 0, 15);
+        TURBINE(Slot.STERN, "BOOSTER", Rarity.UNCOMMON, SetName.ARSENAL, 10, 0, 15),
+        IMPULSE(Slot.NOSE, "IMPULSE", Rarity.UNCOMMON, SetName.VELOCITY, 6, -10, 0),
+        CORROSIVE(Slot.NOSE, "CORROSIVE", Rarity.RARE, SetName.DEADEYE, 9, -10, 0),
+        RAIDER_DRIVE(Slot.STERN, "RAIDER DRIVE", Rarity.LEGENDARY, SetName.VELOCITY, 12, 0, 18),
+        SIEGE_CORE(Slot.HULL, "SIEGE CORE", Rarity.LEGENDARY, SetName.BASTION, 20, 12, 0),
+        COMMAND_LINK(Slot.COCKPIT, "COMMAND LINK", Rarity.LEGENDARY, SetName.ARSENAL, 8, 8, 5);
+
+        public boolean trophy() {
+            return this == RAIDER_DRIVE || this == SIEGE_CORE || this == COMMAND_LINK;
+        }
 
         public final Slot slot;
         public final String label;
@@ -110,14 +121,21 @@ public final class Loadout {
     }
 
     public static final int MAX_RANK = 3;
-    public record Module(Part part, int rank, boolean broken) {
-        public Module(Part part, int rank) { this(part,rank,false); }
+    public record Module(Part part, int rank, int integrity) {
+        public boolean broken() { return integrity == 0; }
+        public boolean worn() { return integrity == 1; }
+        public String status() { return broken() ? " " + tr("disabled") : worn() ? " 1/2" : ""; }
+        // Повреждение ослабляет только положительный вклад, не снимая штрафов и массы.
+        private double contribution(int value) { return worn() && value > 0 ? value * .5 : value; }
+        public Module(Part part, int rank) { this(part,rank,2); }
         public String label() {
-            if (part == Part.STOCK) return part.label;
-            return part.label + switch (rank) { case 1 -> " I"; case 2 -> " II"; default -> " III"; };
+            if (part == Part.STOCK) return com.mrtgames.core.ui.Lang.tr("part." + part.name());
+            return com.mrtgames.core.ui.Lang.tr("part." + part.name()) + switch (rank) { case 1 -> " I"; case 2 -> " II"; default -> " III"; };
         }
         public Module {
             Objects.requireNonNull(part);
+            if (integrity < 0 || integrity > 2 || part == Part.STOCK && integrity != 2)
+                throw new IllegalArgumentException("Прочность детали");
             if (rank < 1 || rank > MAX_RANK || (part == Part.STOCK && rank != 1))
                 throw new IllegalArgumentException("Недопустимый ранг детали");
         }
@@ -140,22 +158,22 @@ public final class Loadout {
     private int boost() { return 3 * tier(SetName.VELOCITY); }
     public int plasma() { return tier(SetName.PLASMA); }
     public int frost() { return tier(SetName.CRYO); }
-    private static String seconds(int halves) { return halves/2 + (halves%2==0 ? "S" : ".5S"); }
+    private static String seconds(int halves) { return halves/2 + (halves%2==0 ? "" : ".5") + tr("sec"); }
 
     /** Подпись текущей или следующей ступени. Неработающие детали не идут в зачёт. */
     public static String effect(SetName set, int tier) {
-        if (tier <= 0) return "INACTIVE";
+        if (tier <= 0) return tr("loadout.inactive");
         return switch (set) {
-            case BASTION -> "REPAIR +" + 4 * tier;
-            case ARSENAL -> "MSL x" + (4 + tier);
-            case DEADEYE -> "DMG +" + 3 * tier + "%";
-            case INFERNO -> "BURN +" + tier * 5 + "%";
-            case PLASMA -> "EMP +" + seconds(tier);
-            case RICOCHET -> "BNC +" + tier + " / " + BANK_RANGE + " U";
-            case REAPER -> "+" + tier + "HP/4K";
-            case VELOCITY -> "THR +" + 3 * tier + "%";
-            case CRYO -> "ICE +" + seconds(tier);
-            case DEMOLITION -> "AOE " + 10 * tier + "%";
+            case BASTION -> tr("loadout.repair") + 4 * tier;
+            case ARSENAL -> tr("loadout.msl_x") + (4 + tier);
+            case DEADEYE -> tr("loadout.dmg") + 3 * tier + "%";
+            case INFERNO -> tr("loadout.burn") + tier * 5 + "%";
+            case PLASMA -> tr("loadout.emp") + seconds(tier);
+            case RICOCHET -> tr("loadout.bnc") + tier + " / " + BANK_RANGE + " " + tr("units");
+            case REAPER -> "+" + tier + tr("loadout.hp_4k");
+            case VELOCITY -> tr("loadout.thr") + 3 * tier + "%";
+            case CRYO -> tr("loadout.ice") + seconds(tier);
+            case DEMOLITION -> tr("loadout.aoe") + " " + 10 * tier + "%";
             case NONE -> "";
         };
     }
@@ -163,30 +181,34 @@ public final class Loadout {
     public String bonuses() {
         var summary = new StringJoiner("   ");
         for (var set : SetName.values()) if (tier(set) > 0) summary.add(effect(set, tier(set)));
-        return summary.length() == 0 ? "SET BONUS AT 2 PARTS" : summary.toString();
+        return summary.length() == 0 ? tr("setStart") : summary.toString();
     }
 
     private final int mass;
     private final Loadout active;
     public Loadout active() { return active; }
-    public boolean needsRepair() { return active != this; }
+    public boolean needsRepair() { return worn || active != this; }
     private final double damage, thrust;
+    private final boolean worn;
+    public boolean hasWear() { return worn; }
 
     private Loadout(Map<Slot, Module> parts) {
         this.parts = Map.copyOf(parts);
-        int kg = 0, power = 0, drive = 0;
+        worn = parts.values().stream().anyMatch(Module::worn);
+        int kg = 0;
+        double power = 0, drive = 0;
         for (Module module : parts.values()) {
             kg += module.part.kg;
-            if (module.broken) continue;
+            if (module.broken()) continue;
             counts[module.part.set.ordinal()]++;
             // У оружия с отрицательным базовым модификатором уменьшается штраф.
             int bonus = 3 * (module.rank - 1);
-            power += module.part.damage + (module.part.improvesThrust() ? 0 : bonus);
-            drive += module.part.thrust + (module.part.improvesThrust() ? bonus : 0);
+            power += module.contribution(module.part.damage + (module.part.improvesThrust() ? 0 : bonus));
+            drive += module.contribution(module.part.thrust + (module.part.improvesThrust() ? bonus : 0));
         }
         if (parts.values().stream().anyMatch(Module::broken)) {
             var working = new EnumMap<Slot, Module>(Slot.class);
-            parts.forEach((slot,module) -> { if (!module.broken) working.put(slot,module); });
+            parts.forEach((slot,module) -> { if (!module.broken()) working.put(slot,module); });
             active = working.isEmpty() ? STOCK : new Loadout(working);
         } else active = this;
         mass = kg;
@@ -213,12 +235,12 @@ public final class Loadout {
     public double damageFactor() { return damage; }
     public double thrustFactor() { return thrust; }
 
-    /** Одна единица прочности на модуль. Сломанная деталь сохраняет массу и место. */
+    /** Первый удар ослабляет деталь, второй отключает её. Сломанная деталь сохраняет массу и место. */
     public Loadout damage(Slot slot) {
         if (!active.installed(slot)) return this;
         var copy = new EnumMap<Slot, Module>(Slot.class);
         copy.putAll(parts);
-        copy.put(slot,new Module(at(slot).part,at(slot).rank,true));
+        copy.put(slot,new Module(at(slot).part,at(slot).rank,at(slot).integrity - 1));
         return new Loadout(copy);
     }
     public Loadout repaired() {
@@ -270,7 +292,7 @@ public final class Loadout {
         var result = new StringJoiner(",");
         for (Slot slot : Slot.values()) {
             Module module = parts.get(slot);
-            if (module != null) result.add(slot.name() + ":" + module.part.name() + ":" + module.rank + (module.broken ? ":OFF" : ""));
+            if (module != null) result.add(slot.name() + ":" + module.part.name() + ":" + module.rank + (module.broken() ? ":OFF" : module.worn() ? ":WORN" : ""));
         }
         return result.toString();
     }
@@ -279,7 +301,7 @@ public final class Loadout {
         Loadout result = STOCK;
         for (String token : value.split(",", -1)) {
             String[] fields = token.split(":", -1);
-            if ((fields.length != 3 && !(fields.length == 4 && fields[3].equals("OFF"))) || fields[2].length()!=1 || !Character.isDigit(fields[2].charAt(0))) throw new IllegalArgumentException("Формат модуля");
+            if ((fields.length != 3 && !(fields.length == 4 && (fields[3].equals("OFF") || fields[3].equals("WORN")))) || fields[2].length()!=1 || !Character.isDigit(fields[2].charAt(0))) throw new IllegalArgumentException("Формат модуля");
             Slot slot = Slot.valueOf(fields[0]);
             Part part = Part.valueOf(fields[1]);
             if (part == Part.STOCK || result.parts.containsKey(slot)) throw new IllegalArgumentException("Слот");
@@ -287,7 +309,11 @@ public final class Loadout {
             if (rank<1 || rank>MAX_RANK) throw new IllegalArgumentException("Ранг детали");
             result = result.with(slot, part);
             for (int i=1;i<rank;i++) result = result.upgrade(slot);
-            if (fields.length == 4) result = result.damage(slot);
+            if (fields.length == 4) {
+                result = result.damage(slot);
+                // В профилях 2.3 OFF уже означал полное отключение.
+                if (fields[3].equals("OFF")) result = result.damage(slot);
+            }
         }
         return result;
     }

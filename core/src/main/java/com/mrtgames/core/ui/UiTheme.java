@@ -104,10 +104,27 @@ public final class UiTheme {
     }
 
     /** Рисует строку с выравниванием по горизонтальному центру. */
+    // Rajdhani не содержит кириллицы. Для измерения и отрисовки выбираем один шрифт.
+    private static final java.util.Map<Font, Font> CYRILLIC = new java.util.HashMap<>();
+    public static Font face(Font font, String text) {
+        if (font.canDisplayUpTo(text) < 0) return font;
+        return CYRILLIC.computeIfAbsent(font, f -> new Font(Font.SANS_SERIF,
+                f == TITLE_FONT || f == BUTTON_FONT || f == VALUE_FONT ? Font.BOLD : Font.PLAIN, 1)
+                .deriveFont(f.getSize2D() * .82f));
+    }
+
     public static void drawCenteredText(UiCanvas g, String text, int centerX, int baselineY, Font font, Color color) {
+        drawFitted(g,text,centerX,baselineY,font,color,centerX == 200 ? 320 : 360);
+    }
+
+    /** Для длинного перевода уменьшаем только конкретную строку в пределах её колонки. */
+    public static void drawFitted(UiCanvas g, String text, int centerX, int baselineY, Font font, Color color, int width) {
         Font oldFont = g.getFont();
         Color oldColor = g.getColor();
-        g.setFont(font);
+        Font actual = face(font,text);
+        int pixels = g.getFontMetrics(actual).stringWidth(text);
+        if (pixels > width) actual = actual.deriveFont(actual.getSize2D() * width / pixels);
+        g.setFont(actual);
         g.setColor(color);
         FontMetrics metrics = g.getFontMetrics();
         g.drawString(text, centerX - metrics.stringWidth(text) / 2, baselineY);
@@ -119,7 +136,7 @@ public final class UiTheme {
     public static void drawBadge(UiCanvas g, String text, int centerX, int centerY) {
         Font oldFont = g.getFont();
         Color oldColor = g.getColor();
-        int width = g.getFontMetrics(SMALL_FONT).stringWidth(text) + 24;
+        int width = g.getFontMetrics(face(SMALL_FONT,text)).stringWidth(text) + 24;
         int height = 24;
         int arcDiameter = Math.min(width, height);
         int x = centerX - width / 2;
@@ -128,7 +145,7 @@ public final class UiTheme {
         g.fillRoundRect(x, y, width, height, arcDiameter, arcDiameter);
         g.setColor(BADGE_BORDER);
         g.drawRoundRect(x, y, width - 1, height - 1, arcDiameter, arcDiameter);
-        g.setFont(SMALL_FONT);
+        g.setFont(face(SMALL_FONT,text));
         g.setColor(CYAN);
         FontMetrics metrics = g.getFontMetrics();
         g.drawString(text, centerX - metrics.stringWidth(text) / 2, centerY + metrics.getAscent() / 2 - 1);
@@ -147,7 +164,7 @@ public final class UiTheme {
         g.fillRoundRect(x, y, width, height, 18, 18);
         g.setColor(ColorPalette.withAlpha(accent, 100));
         g.drawRoundRect(x, y, width - 1, height - 1, 18, 18);
-        g.setFont(LABEL_FONT);
+        g.setFont(face(LABEL_FONT,label));
         g.setColor(MUTED);
         FontMetrics labelMetrics = g.getFontMetrics();
         g.drawString(label, centerX - labelMetrics.stringWidth(label) / 2, y + 18);
@@ -181,7 +198,10 @@ public final class UiTheme {
         g.setStroke(BUTTON_STROKE);
         g.setColor(primary ? BUTTON_PRIMARY_BORDER : BUTTON_SECONDARY_BORDER);
         g.drawRoundRect(x, y, width - 1, height - 1, 18, 18);
-        g.setFont(BUTTON_FONT);
+        Font button = face(BUTTON_FONT,label);
+        int pixels = g.getFontMetrics(button).stringWidth(label);
+        if (pixels > width-12 && width > 12) button = button.deriveFont(button.getSize2D() * (width-12) / pixels);
+        g.setFont(button);
         g.setColor(primary ? BUTTON_PRIMARY_TEXT : TEXT);
         FontMetrics metrics = g.getFontMetrics();
         g.drawString(label, centerX - metrics.stringWidth(label) / 2,

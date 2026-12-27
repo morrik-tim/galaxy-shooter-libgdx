@@ -1,5 +1,8 @@
 package com.mrtgames.core.entities.enemy;
 
+import static com.mrtgames.core.ui.Lang.tr;
+
+import com.mrtgames.core.ui.Lang;
 import com.mrtgames.core.rendering.sprites.CombatFx;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.effects.HullDamage;
@@ -136,24 +139,45 @@ final class BossArt {
         if (fight.projector()>0) node(g,ships,x,y,r,-1,UiTheme.CYAN,fight.projector());
         if (fight.turret()>0) node(g,ships,x,y,r,1,UiTheme.DANGER,fight.turret());
         if (fight.hangar()>0) node(g,ships,x,y,r,1,UiTheme.GOLD,fight.hangar());
+        var weak = fight.weakPoint();
+        if (weak != BossEncounter.Part.MISS) {
+            int wx = (int)Math.round(weak.x*r), wy = (int)Math.round(weak.y*r);
+            int size = Math.max(5, (int)Math.round(weak.radius*r));
+            Color mark = fight.criticalFlash() ? Color.WHITE : UiTheme.GOLD;
+            if (ships != null) {
+                var target = ships.effects().at(x+wx,y+wy,1,0,1);
+                target.ring(size+1, 4, NIGHT, .95);
+                target.ring(size, 2, mark, 1);
+                target.dot(0,0,4,mark,1);
+            } else {
+                g.setColor(NIGHT);
+                g.setStroke(new BasicStroke(4));
+                g.drawOval(wx-size,wy-size,size*2,size*2);
+                g.setColor(mark);
+                g.setStroke(new BasicStroke(2));
+                g.drawOval(wx-size,wy-size,size*2,size*2);
+                g.fillOval(wx-2,wy-2,4,4);
+            }
+        }
         if (ships != null) {
             var fx=ships.effects();
             if (stage>=3) HullDamage.plume(fx.at(x,y,r/50.0,0,1),stage,type.ordinal());
             fx.at(x,y,1,0,1);
-            for (int side=-1; side<=1; side+=2) {
-                int ticks=fight.burst(side<0);
+            for (var part : BossEncounter.MODULES) {
+                int ticks=fight.burst(part);
                 if (ticks==0) continue;
                 for (int i=0; i<11; i++) {
                     double a=i*2*Math.PI/11;
-                    fx.line(side*r*.7+Math.cos(a)*(29-ticks),Math.sin(a)*(29-ticks),6,1,
+                    fx.line(part.x*r+Math.cos(a)*(29-ticks),part.y*r+Math.sin(a)*(29-ticks),6,1,
                             Math.toDegrees(a),UiTheme.GOLD,ticks*11/255.0);
                 }
             }
             if (hit) fx.dot(0,0,r*.5,Color.WHITE,.67);
         } else {
             HullDamage.drawPlume(g, stage, r, type.ordinal());
-            burst(g, fight.burst(true), -r * .7);
-            burst(g, fight.burst(false), r * .7);
+            for (var part : BossEncounter.MODULES) {
+                burst(g, fight.burst(part), part.x * r, part.y * r);
+            }
             if (hit) {
                 g.setColor(new Color(255,255,255,170));
                 g.fillOval(-r/4, -r/4, r/2, r/2);
@@ -173,34 +197,43 @@ final class BossArt {
         if (fight.engine() > 0) meter(g, -r, r/2, r/2, fight.engine(), UiTheme.CYAN);
         if (fight.reactor() > 0) meter(g, r/2, r/2, r/2, fight.reactor(), ACCENTS[type.ordinal()]);
         int bar = y < r + 26 ? r + 3 : -r - 5;
-        meter(g, -r, bar, 2*r, hp, UiTheme.GOLD);
+        meter(g, -r, bar, 2*r, hp, fight.enraged() ? UiTheme.DANGER : UiTheme.GOLD);
         g.setColor(NIGHT);
         for (var phase : fight.phases()) {
             if (phase.startPercent() < 100) g.fillRect(-r + 2*r*phase.startPercent()/100, bar, 2, 4);
         }
-        String label = (rival > 0 ? "RIVAL " : "") + (fight.phase()+1) + "/" + fight.phases().size()
-                + "  " + (fight.enabled() ? fight.move().name() : "OFFLINE");
-        int cx = (int) Math.max(70-x, Math.min(GamePanel.fieldWidth()-70-x, 0));
+        String label = (rival > 0 ? tr("bossart.rival") + " " : "") + (fight.phase()+1) + "/" + fight.phases().size()
+                + "  " + (fight.exposed() ? tr("bossart.open") : fight.enabled() ? Lang.name(fight.move()) : tr("bossart.offline"));
+        if (fight.comboStep() != 0) label += " · " + tr("bossart.combo") + " " + fight.comboStep() + "/2";
+        if (fight.enraged()) label = tr("bossart.rage") + " · " + label;
+        var part = fight.recentHit();
+        if (part != null) {
+            int percent = (int) Math.ceil(fight.integrity(part) * 100);
+            label += (fight.criticalFlash() ? " · " + tr("bossart.crit") + " " : " · ") + tr("bossart." + part.name()) + " " + (percent == 0 ? tr("bossart.offline") : percent + "%");
+        }
         int baseline = bar < 0 ? bar-5 : bar+18;
         g.setFont(UiTheme.LABEL_FONT);
-        int width = g.getFontMetrics().stringWidth(label) + 12;
+        int width = g.getFontMetrics(UiTheme.face(UiTheme.LABEL_FONT,label)).stringWidth(label) + 12;
+        width = Math.min(width, GamePanel.fieldWidth() - 6);
+        int margin = (width + 1) / 2 + 2;
+        int cx = (int) Math.max(margin-x, Math.min(GamePanel.fieldWidth()-margin-x, 0));
         g.setColor(NIGHT);
         g.fillRoundRect(cx-width/2, baseline-13, width, 17, 8, 8);
-        UiTheme.drawCenteredText(g, label, cx, baseline, UiTheme.LABEL_FONT, fight.warning() ? UiTheme.DANGER : UiTheme.TEXT);
+        UiTheme.drawFitted(g, label, cx, baseline, UiTheme.LABEL_FONT, fight.warning() ? UiTheme.DANGER : UiTheme.TEXT, width - 12);
         g.setFont(oldFont);
         g.setColor(oldColor);
         g.translate(-x,-y);
     }
 
-    private static void burst(Graphics2D g, int ticks, double center) {
+    private static void burst(Graphics2D g, int ticks, double center, double cy) {
         if (ticks == 0) return;
         int radius = 26 - ticks;
         g.setColor(new Color(255, 190, 68, ticks * 11));
         for (int i = 0; i < 11; i++) {
             double angle = i * Math.PI * 2 / 11;
             double dx = Math.cos(angle), dy = Math.sin(angle);
-            g.drawLine((int)(center + dx * radius), (int)(dy * radius),
-                    (int)(center + dx * (radius + 6)), (int)(dy * (radius + 6)));
+            g.drawLine((int)(center + dx * radius), (int)(cy + dy * radius),
+                    (int)(center + dx * (radius + 6)), (int)(cy + dy * (radius + 6)));
         }
     }
 
@@ -229,7 +262,7 @@ final class BossArt {
     private static void signal(CombatFx fx, BossEncounter fight, int r) {
         var move=fight.move();
         int range=move==NOVA ? BossEncounter.NOVA_RADIUS : move==GRAVITY ? BossEncounter.GRAVITY_RADIUS : r+6;
-        var tint=move==GRAVITY || move==BARRIER ? UiTheme.CYAN : UiTheme.DANGER;
+        var tint = warningColor(fight);
         fx.dot(0,0,2*range,tint,(fight.warning() ? 32 : 62)/255.0);
         fx.ring(range,1.5,tint,1);
         if (!fight.warning()) return;
@@ -240,10 +273,16 @@ final class BossArt {
         }
     }
 
+    private static Color warningColor(BossEncounter fight) {
+        if (fight.comboStep() == 2) return UiTheme.GOLD;
+        if (fight.enraged()) return UiTheme.DANGER;
+        return fight.move() == GRAVITY || fight.move() == BARRIER ? UiTheme.CYAN : UiTheme.DANGER;
+    }
+
     private static void signal(Graphics2D g, BossEncounter fight, int r) {
         var move = fight.move();
         int range = move == NOVA ? BossEncounter.NOVA_RADIUS : move == GRAVITY ? BossEncounter.GRAVITY_RADIUS : r+6;
-        var color = move == GRAVITY || move == BARRIER ? UiTheme.CYAN : UiTheme.DANGER;
+        var color = warningColor(fight);
         g.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), fight.warning() ? 32 : 62));
         g.fillOval(-range,-range,range*2,range*2);
         g.setColor(color);

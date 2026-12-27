@@ -56,7 +56,7 @@ public final class Text {
         float alpha = fadeIn * fadeOut;
         float popProgress = 1.0f - Math.min(1.0f, elapsed / 130.0f);
         int fontIndex = Math.round(popProgress * POP_FONT_STEPS);
-        Font font = POP_FONTS[fontIndex];
+        Font font = UiTheme.face(POP_FONTS[fontIndex],message);
 
         Font oldFont = g.getFont();
         Color oldColor = g.getColor();
@@ -110,7 +110,7 @@ public final class Text {
     }
 
     private Card bakeCard(Graphics2D context) {
-        var font = POP_FONTS[0];
+        var font = UiTheme.face(POP_FONTS[0],message);
         var metrics = context.getFontMetrics(font);
         int w = metrics.stringWidth(message)+26, h = metrics.getHeight()+12;
         double density = Math.min(3, 512.0/(w+4));

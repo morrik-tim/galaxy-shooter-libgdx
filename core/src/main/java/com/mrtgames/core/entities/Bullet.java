@@ -3,6 +3,7 @@ package com.mrtgames.core.entities;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Perk;
+import com.mrtgames.core.entities.player.progression.MissileSpec;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.main.GamePanel;
 
@@ -36,9 +37,11 @@ public class Bullet {
     public int contacts() { return contacts; }
     private boolean consumed;
     public final boolean missile;
+    public final MissileSpec guidance;
     // Смена орудия не меняет снаряды, уже находящиеся в полёте.
     public final Loadout.Part round;
     public final Loadout firingParts;
+    public final boolean wornWing;
 
     /** Создаёт снаряд в точке выстрела; угол задаётся в градусах. */
     public Bullet(double angle, int x, int y, ShipProgress ship) {
@@ -51,16 +54,19 @@ public class Bullet {
 
     public Bullet(double angle, int x, int y, ShipProgress ship, boolean missile, Loadout.Slot mount) {
         this.missile = missile;
+        guidance = missile ? MissileSpec.forShip(ship, mount) : null;
         firingParts = ship.active();
-        round = mount == null || (mount != Loadout.Slot.NOSE && ship.evolution().mark() < 3)
-                ? Loadout.Part.STOCK : firingParts.ammo(mount);
+        wornWing = !missile && (mount == Loadout.Slot.LEFT_WING || mount == Loadout.Slot.RIGHT_WING)
+                && firingParts.at(mount).worn();
+        round = ship.roundFor(mount);
         bounces = missile ? 0 : ship.effectivePerk(Perk.BOUNCE) + firingParts.ricochets();
         penetration = missile ? 0 : ship.effectivePerk(Perk.PIERCE);
         this.x = x;
         this.y = y;
         double rad = Math.toRadians(angle);
-        this.dx = Math.cos(rad) * SPEED;
-        this.dy = Math.sin(rad) * SPEED;
+        double speed = missile ? guidance.speed() : SPEED;
+        this.dx = Math.cos(rad) * speed;
+        this.dy = Math.sin(rad) * speed;
     }
 
     private boolean alreadyHit(Enemy enemy) {
@@ -167,8 +173,8 @@ public class Bullet {
             if (target != null) {
                 double angle = Math.atan2(dy,dx);
                 double turn = Math.IEEEremainder(Math.atan2(target.getY()-y,target.getX()-x)-angle, 2*Math.PI);
-                angle += Math.max(-.18,Math.min(.18,turn));
-                dx = 5*Math.cos(angle); dy = 5*Math.sin(angle);
+                angle += Math.max(-guidance.turn(),Math.min(guidance.turn(),turn));
+                dx = guidance.speed()*Math.cos(angle); dy = guidance.speed()*Math.sin(angle);
             }
         }
         this.x += this.dx;

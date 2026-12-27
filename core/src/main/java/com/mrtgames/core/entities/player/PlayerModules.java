@@ -18,6 +18,11 @@ final class PlayerModules {
 
     /** Превью и боевой спрайт собираются из одних и тех же деталей. */
     static void draw(Graphics2D g, PlayerDesign model, BufferedImage sprite, boolean hit) {
+        assemble(g,model,sprite,hit);
+        if (model.loadout().needsRepair()) ModuleDamage.paint(g,model);
+    }
+
+    private static void assemble(Graphics2D g, PlayerDesign model, BufferedImage sprite, boolean hit) {
         var hull = model.hull();
         Color accent = hit ? UiTheme.DANGER : hull == null ? UiTheme.CYAN : hull.color;
         if (hull != null) wings(g,hull,accent);

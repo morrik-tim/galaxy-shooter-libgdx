@@ -1,6 +1,9 @@
 package com.mrtgames.core.main;
 
 import com.mrtgames.core.entities.PowerUp;
+import com.mrtgames.core.entities.player.progression.Loadout;
+import com.mrtgames.core.entities.player.progression.Loadout.Part;
+import com.mrtgames.core.entities.player.progression.Loadout.Slot;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.save.ProgressSave;
 import com.mrtgames.core.simulation.CombatClock;
@@ -12,6 +15,42 @@ import static com.mrtgames.core.main.GamePanel.*;
 public final class PauseCheck {
     private static void check(boolean ok, String message) {
         if (!ok) throw new AssertionError(message);
+    }
+
+    private static void checkReactor(GamePanel panel, float step) {
+        restartRun();
+        panel.advanceFrame(step);
+        var ship = player.progress();
+        ship.earn(ship.xpToEvolution(),42);
+        ship.evolve(ship.evolution().choices(42).get(0),42);
+        // Во время выбора награды симуляция остановлена. Сначала завершаем все выборы MK I.
+        while (ship.awaitingPart()) ship.choosePart(new com.mrtgames.core.screens.menu.PartsMenu(42,ship).choice());
+        ship.equip(Loadout.STOCK.with(Slot.LEFT_WING,Part.INFERNO_LEFT_WING)
+                .with(Slot.RIGHT_WING,Part.INFERNO_RIGHT_WING));
+        var snapshot = ship.snapshot();
+        int center = player.volleySize()-2;
+        for (int wings=0;wings<=2;wings++) {
+            bullets.clear();
+            player.restoreFromCheckpoint(snapshot,0,0,0,3,GameMode.HARDCORE,center+wings,0);
+            player.setFiring(true);
+            for (int i=0;i<20 && bullets.isEmpty();i++) panel.advanceFrame(step);
+            check(player.getAmmo()==0 && bullets.size()==center+wings && player.energyPercent()==100-wings
+                    && player.heatPercent()==(90 + 12*(center+wings-1))/60,
+                    "Расход энергии за фактический залп " + wings + " / " + bullets.size() + " / " + player.energyPercent());
+        }
+        int heat = player.heatPercent();
+        states = STATES.MENU;
+        for (int i=0;i<60;i++) panel.advanceFrame(step);
+        check(heat>0 && player.heatPercent()==heat, "На паузе тепло не меняется");
+        states = STATES.PLAY;
+        player.restoreFromCheckpoint(snapshot,0,0,0,3,GameMode.NORMAL,0,0);
+        check(player.heatPercent()==0, "Контрольная точка с холодными орудиями");
+        player.setShifting(true);
+        for (int i=0;i<384;i++) player.update();
+        check(player.reservePower() && player.volleySize()==center,"Основное орудие в резерве");
+        player.setShifting(false);
+        for (int i=0;i<72;i++) player.update();
+        check(!player.reservePower() && player.volleySize()==center+2,"Возврат боковых орудий");
     }
 
     private static void checkResupply(ProgressSave profile, GamePanel panel, float step) {
@@ -143,7 +182,7 @@ public final class PauseCheck {
             states = STATES.PLAY;
             setBoostHeld(true);
             panel.advanceFrame(step);
-            check(!player.isVulnerable() && sim.getShiftDiffTimer() == 33 && sim.getSlowDownTimerDiff() == 16,
+            check(!player.isVulnerable() && player.getShifting() && player.energyPercent() == 99 && sim.getSlowDownTimerDiff() == 16,
                     "После паузы защита и бонусы продолжаются с прежнего места");
             check(bullets.isEmpty() && !texts.isEmpty() && !pickupEffects.isEmpty(), "Пауза не ускоряет стрельбу и эффекты");
             for (int tick = 3; tick <= 181; tick++) {
@@ -166,8 +205,11 @@ public final class PauseCheck {
                 if (tick == 361) check(!sim.isSlowDownActive(), "Замедление длится шесть секунд");
                 if (tick == 479) check(player.getShifting(), "Рывок ещё активен");
             }
+            check(player.energyPercent() == 99, "Новая волна восстанавливает заряд");
+            for (int tick = 1; tick < 480; tick++) player.update();
             setBoostHeld(true);
-            check(!player.getShifting(), "Без повторного нажатия рывок не начинается заново");
+            check(!player.getShifting() && player.energyPercent() == 0, "Без повторного нажатия рывок не начинается заново");
+            checkReactor(panel, step);
             checkResupply(temporary, panel, step);
             checkCombat(panel, step);
             checkScreens(panel, step);

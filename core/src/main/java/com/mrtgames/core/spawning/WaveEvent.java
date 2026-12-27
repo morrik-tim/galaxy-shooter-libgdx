@@ -5,9 +5,9 @@ import java.util.SplittableRandom;
 /** Расписание восстанавливается по ключу забега без перебора пройденных волн. */
 public enum WaveEvent {
     NONE("", "", 0),
-    DEBRIS("WRECK FIELD", "RECOVER SCRAP, ARMOR AND A MISSILE", 30),
-    ELITE("ELITE WING", "TWO ELITE ESCORTS", 60),
-    SOLAR("SOLAR STORM", "FIRE RATE -20% FOR 1S EVERY 4S", 45);
+    DEBRIS("waveevent.wreck_field", "waveevent.recover_scrap_armor_and_a_missile", 30),
+    ELITE("waveevent.elite_wing", "waveevent.two_elite_escorts", 60),
+    SOLAR("waveevent.solar_storm", "waveevent.fire_rate_20_for_1s_every_4s", 45);
 
     private static final WaveEvent[] EVENTS = {DEBRIS, ELITE, SOLAR};
     public static final int AMMO_REWARD = 30;

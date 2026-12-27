@@ -40,7 +40,18 @@ public class Enemy {
     private final int maxHealth;
     private int burnTicks, burnClock, burnDamage, chillTicks, overloadTicks;
     private static final int SECOND = CombatClock.TICKS_PER_SECOND;
+    private int impulseTicks, corrosionTicks, corrosionClock, shockCooldown;
+    private static final Color ACID = new Color(0xbafa38);
+    private static final Color IMPULSE = new Color(0x36ffbe);
     private static final Color FLAME = new Color(0xff7936);
+    /** Снайпер и лидер уже стреляют по области. Скрытый корабль не выдаёт себя выстрелом. */
+    public boolean canShoot() {
+        return ready && !dead && !cloaked && !chilled() && !overloaded()
+                && spec.role() != Role.SNIPER && !(huntLeader && rivalLevel >= 2);
+    }
+
+    public boolean corroding() { return corrosionTicks > 0; }
+    public boolean pulsed() { return impulseTicks > 0; }
     public boolean burning() { return burnTicks > 0; }
     public boolean chilled() { return chillTicks > 0; }
     public boolean overloaded() { return overloadTicks > 0; }
@@ -117,6 +128,15 @@ public class Enemy {
         resolveShot(damage, part, Part.STOCK, Loadout.STOCK, true);
     }
 
+    /** Поле боеголовки не наносит повторный урон и не запускает цепочки попаданий. */
+    public void missileField(boolean emp) {
+        if (dead) return;
+        int duration = 3 * SECOND / (boss != null || has(Mod.RESIST) ? 2 : 1);
+        if (emp) {
+            if (shielded() && !overloaded()) overloadTicks = duration;
+        } else if (!shielded()) chillTicks = Math.max(chillTicks, duration);
+    }
+
     public void restoreRival(RivalFleet.Entry entry) {
         dossier = entry;
         callsign = entry.rival().name();
@@ -152,13 +172,30 @@ public class Enemy {
         damage = tactic.directDamage(attack, damage);
         // Усиление действует на пули и ракеты, но не на таран и ударную волну.
         int multiplier = tripleDamage ? 3 : doubDamage ? 2 : 1;
-        hit(damage * multiplier, part);
+        // Проверяем состояние до попадания. Сам выстрел не активирует свой же бонус.
+        int bonus = 0;
+        if (!protectedHit) {
+            if (round == Part.ENERGY && overloaded()) bonus += 25;
+            if (round == Part.AP && corroding()) bonus += 25;
+            if (shockCooldown == 0 && ((round == Part.CRYO && burning())
+                    || (round == Part.INCENDIARY && chilled()))) {
+                bonus += 20;
+                shockCooldown = SECOND;
+            }
+        }
+        hit((damage + damage * bonus / 100) * multiplier, part);
         if (dead) return;
         int resistance = boss != null || has(Mod.RESIST) ? 2 : 1;
         // Комплект добавляет полсекунды за ступень. Повторный выстрел не продлевает перегрузку.
         int pulse = (round == Part.ENERGY ? 6 : 0) + gear.plasma();
         if (pulse > 0 && protectedHit && !overloaded()) overloadTicks = pulse * SECOND / (2 * resistance);
+        // Кислота действует и при поглощении удара бронёй, но не проходит сквозь щит.
+        if (round == Part.CORROSIVE && !protectedHit) {
+            if (!corroding()) corrosionClock = SECOND;
+            corrosionTicks = 3 * SECOND / resistance;
+        }
         if (health >= before) return;
+        if (round == Part.IMPULSE) impulseTicks = SECOND / resistance;
         int cold = (round == Part.CRYO ? 6 : 0) + gear.frost();
         if (cold > 0) chillTicks = Math.max(chillTicks, cold * SECOND / (2 * resistance));
         if (round == Part.INCENDIARY || fireTier > 0) {
@@ -185,6 +222,14 @@ public class Enemy {
                 health -= loss;
                 dead = health <= 0;
                 GamePanel.player.progress().stats().add(RunStats.Key.FIRE, loss);
+            }
+        }
+        if (shockCooldown > 0) shockCooldown--;
+        if (corrosionTicks > 0) {
+            corrosionTicks--;
+            if (--corrosionClock == 0) {
+                if (armor > 0) armor--;
+                corrosionClock = SECOND;
             }
         }
         if (overloadTicks > 0) overloadTicks--;
@@ -335,6 +380,15 @@ public class Enemy {
         else if (!overloaded() && protection > 0) protection = 0;
         else if (armor > 0) armor--;
         else {
+            // Броня и щит поглощают попадание до проверки уязвимой секции.
+            if (boss != null && part == boss.weakPoint() && damagePercent > 0) {
+                damagePercent += damagePercent / 2;
+                boss.criticalHit();
+            }
+            if (boss != null && part == BossEncounter.Part.CORE) {
+                if (boss.exposed()) damagePercent += damagePercent / 2;
+                else if (boss.warning()) damagePercent = Math.max(1, damagePercent * 2 / 3);
+            }
             health -= damagePercent;
             if (boss != null) {
                 boss.damage(part, damagePercent);
@@ -403,7 +457,17 @@ public class Enemy {
             steer(Math.atan2(py-y, px-x) + turn);
             return;
         }
-        if (role != Role.GUARDIAN && role != Role.SUPPORT && role != Role.ENGINEER) return;
+        int distance = switch (role) {
+            case SNIPER -> 220;
+            case CARRIER -> 165;
+            case SUPPRESSOR -> FIELD - 30;
+            default -> 0;
+        };
+        if (distance > 0) {
+            steer(SquadTactics.standoff(this, px, py, distance));
+            return;
+        }
+        if (role != Role.GUARDIAN && role != Role.SUPPORT && role != Role.ENGINEER && role != Role.TANK) return;
         boolean retreat = integrity() < 1.0 / 3;
         Enemy ally = SquadTactics.partner(this, GamePanel.enemies);
         if (ally == null) {
@@ -489,13 +553,14 @@ public class Enemy {
                         GamePanel.player.takeDamage(ShipFault.DRIVE);
                 }
                 case HANGAR -> {
-                    for (int i = 0; i < 3 && drones < 12 && GamePanel.enemies.size() < 24; i++) {
-                        launchDrone(boss.angle() + i * Math.PI * 2 / 3);
+                    for (int i = 0; i < boss.droneCount() && drones < 12 && GamePanel.enemies.size() < 24; i++) {
+                        launchDrone(boss.angle() + i * Math.PI * 2 / boss.droneCount());
                         drones++;
                     }
                 }
-                case BARRIER -> shields = Math.max(shields, 3);
+                case BARRIER -> shields = Math.max(shields, boss.barrierCharges());
                 case OVERDRIVE -> steer(boss.angle());
+                case PINPOINT, RING_FIRE, CROSSFIRE -> { /* Залп выполняет EnemyFire. */ }
                 case GRAVITY -> { /* Тяга действует каждый такт активной фазы. */ }
             }
         }
@@ -511,7 +576,11 @@ public class Enemy {
         if (ready) abilities();
         int px = GamePanel.player.getX(), py = GamePanel.player.getY();
         double movement = slow ? (has(Mod.RESIST) ? 0.7 : 0.3) : 1;
-        if (chillTicks > 0) { movement *= .75; chillTicks--; }
+        // Холод и импульс идут параллельно, скорость ограничивает сильнейший эффект.
+        if (pulsed()) movement *= .60;
+        else if (chilled()) movement *= .75;
+        if (impulseTicks > 0) impulseTicks--;
+        if (chillTicks > 0) chillTicks--;
         if (has(Mod.HASTE) || boosted > 0) movement *= 1.15;
         if (spec.role() == Role.BERSERKER) movement *= 1 + 0.65 * (1 - health / (100.0 * maxHealth));
         if (ready) hunt(px, py);
@@ -632,6 +701,8 @@ public class Enemy {
         if (ready && spec.role()==Role.SUPPRESSOR && !overloaded())
             fx.at(x,y,1,0,1).ring(FIELD,1.5,JAM_FIELD,.6);
         drawLock(fx);
+        if (corroding()) fx.at(x,y,1,0,1).arc(r+6,ticks*.06,3.2,2,ACID);
+        if (pulsed()) fx.at(x,y,1,0,1).ring(r+5+impulseTicks%12*.35,1.5,IMPULSE,.8);
         if (burning()) fx.at(x,y,1,0,1).arc(r+3, ticks*.09, 3.8, 2, FLAME);
         if (chilled()) fx.at(x,y,1,0,1).ring(r+2,1.5,UiTheme.CYAN,.8);
         if (overloaded()) fx.at(x,y,1,0,1).arc(r+4,-ticks*.12,2.1,2,UiTheme.GOLD);

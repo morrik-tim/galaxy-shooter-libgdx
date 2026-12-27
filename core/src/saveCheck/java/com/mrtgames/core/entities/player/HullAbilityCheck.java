@@ -31,6 +31,9 @@ final class HullAbilityCheck {
                 check(fourth.ability() == hull && !hull.description().isBlank(), "MK IV " + hull);
                 var other = hull == Hull.TITAN ? Hull.REAPER : Hull.TITAN;
                 check(!fourth.with(other).hasAbility(hull), "Сложение способностей " + hull);
+                check(fourth.mastered(hull) && !third.mastered(hull), "Порог мастерства");
+                var mixed = new Evolution(List.of(hull, other, hull, other, hull));
+                check(mixed.mastered(hull) && !mixed.with(other).mastered(hull), "Смена профиля");
                 var player = ship(hull);
                 var saved = player.progress().snapshot();
                 var restored = new ShipProgress();
@@ -39,6 +42,11 @@ final class HullAbilityCheck {
             }
             check(Math.abs(step(Hull.INTERCEPTOR) / strafe - 1.25) < 1e-6, "Стрейф");
             check(Math.abs(step(Hull.OVERDRIVE) / boost - 1.15) < 1e-6, "Форсаж");
+            var master = new ShipProgress();
+            master.restore(GameMode.NORMAL, new ShipProgress.Snapshot(List.of(1,1,1,1,1,1),0,100,false,
+                    List.of(Hull.FORTRESS,Hull.TITAN,Hull.FORTRESS,Hull.TITAN,Hull.FORTRESS)));
+            master.lightShot();
+            check(master.hp()==96, "Защита лёгкого калибра");
             var fortress = ship(Hull.FORTRESS);
             fortress.gainArmor(1);
             fortress.takeDamage();

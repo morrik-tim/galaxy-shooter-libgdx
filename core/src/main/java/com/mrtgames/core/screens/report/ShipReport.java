@@ -1,5 +1,7 @@
 package com.mrtgames.core.screens.report;
 
+import com.mrtgames.core.ui.Lang;
+import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.entities.player.progression.Perk;
@@ -44,7 +46,7 @@ public final class ShipReport {
     }
 
     public void drawOpenButton(UiCanvas g, int y) {
-        UiTheme.drawButton(g, "SHIP REPORT", CENTER, y, 270, 32, hover(CENTER, y, 270), false);
+        UiTheme.drawButton(g, tr("ship_report"), CENTER, y, 270, 32, hover(CENTER, y, 270), false);
     }
 
     public boolean openIfClicked(int y) {
@@ -83,7 +85,7 @@ public final class ShipReport {
         return source == GamePanel.STATES.MENU && Boolean.getBoolean("galaxy.experimental");
     }
 
-    private static final Part[] NOSES = {Part.STOCK, Part.CANNON, Part.AP, Part.INCENDIARY, Part.ENERGY, Part.CRYO, Part.EXPLOSIVE};
+    private static final Part[] NOSES = {Part.STOCK, Part.CANNON, Part.AP, Part.INCENDIARY, Part.ENERGY, Part.CRYO, Part.EXPLOSIVE, Part.IMPULSE, Part.CORROSIVE};
     private void nextNose() {
         for (int i = 0; i < NOSES.length; i++) {
             if (candidate.at(Slot.NOSE).part() == NOSES[i]) {
@@ -163,9 +165,9 @@ public final class ShipReport {
         if (section == Page.BUILD || section == Page.LINKS) {
             if (section == Page.BUILD) {
                 build.draw(g, GamePanel.player);
-                LINKS.draw(g, "SETS + SYNERGIES");
+                LINKS.draw(g, tr("sets_synergies"));
             } else build.drawLinks(g, GamePanel.player.progress());
-            RETURN.draw(g, "BACK");
+            RETURN.draw(g, tr("back"));
             return;
         }
         if (section == Page.STATS) { drawStats(g); return; }
@@ -173,91 +175,91 @@ public final class ShipReport {
         if (section == Page.DOSSIER) { drawDossier(g); return; }
         if (section == Page.GUIDE) {
             guide.draw(g);
-            RETURN.draw(g, "BACK");
+            RETURN.draw(g, tr("back"));
             return;
         }
         var player = GamePanel.player;
         var ship = player.progress();
         var history = ship.evolution().history();
         UiTheme.drawPanel(g, CENTER, 300, 360, 554);
-        UiTheme.drawTitle(g, "SHIP REPORT", CENTER, 71, UiTheme.CYAN);
-        line(g, "WAVE " + GamePanel.getWaveNumber() + "    LV " + ship.level() + "    " + ship.evolution().label(), 102);
-        line(g, "KILLS " + ship.kills() + "    BOSSES " + ship.bosses() + "    SCORE " + player.getScore(), 126);
-        line(g, "HULL " + ship.hp() + "/" + ship.maxHp() + "    ARMOR " + player.getArmor() + "/" + ship.maxArmor(), 150);
-        line(g, "DAMAGE " + player.damagePercent() + "%    VOLLEY " + player.volleySize(), 177);
-        line(g, String.format(Locale.ROOT, "%.2f VOLLEYS/S    SPEED %.0f UNITS/S", player.volleysPerSecond(), player.cruiseSpeed()), 201);
-        line(g, String.format(Locale.ROOT, "LOAD %.1f KG    THRUST %+.1f%%",
+        UiTheme.drawTitle(g, tr("ship_report"), CENTER, 71, UiTheme.CYAN);
+        line(g, tr("wave") + " " + GamePanel.getWaveNumber() + "    " + tr("lv_alt_alt") + " " + ship.level() + "    " + ship.evolution().label(), 102);
+        line(g, tr("kills") + " " + ship.kills() + "    " + tr("bosses_alt") + " " + ship.bosses() + "    " + tr("score") + " " + player.getScore(), 126);
+        line(g, tr("hull") + " " + ship.hp() + "/" + ship.maxHp() + "    " + tr("armor") + " " + player.getArmor() + "/" + ship.maxArmor(), 150);
+        line(g, tr("damage") + " " + player.damagePercent() + tr("volley") + " " + player.volleySize(), 177);
+        line(g, String.format(Locale.ROOT, tr("2f_volleys_s_speed_0f_units_s"), player.volleysPerSecond(), player.cruiseSpeed()), 201);
+        line(g, String.format(Locale.ROOT, tr("load_1f_kg_thrust_1f"),
                 player.payloadKg(), (player.thrustFactor() - 1) * 100), 222);
         for (var system : ShipProgress.SYSTEMS) {
             int index = system.ordinal();
-            UiTheme.drawCenteredText(g, system.label + "  " + ship.rank(system) + "/" + system.limit,
+            UiTheme.drawCenteredText(g, tr(system.label) + "  " + ship.rank(system) + "/" + system.limit,
                     120 + 160 * (index % 2), 246 + 22 * (index / 2), UiTheme.BODY_FONT, UiTheme.CYAN);
         }
         for (var perk : Perk.ALL) {
             int index = perk.ordinal();
-            UiTheme.drawCenteredText(g, perk.name() + "  " + ship.perk(perk) + "/" + Perk.LIMIT + (ship.effectivePerk(perk) > ship.perk(perk) ? " +" + (ship.effectivePerk(perk)-ship.perk(perk)) : ""),
+            UiTheme.drawCenteredText(g, Lang.name(perk) + "  " + ship.perk(perk) + "/" + Perk.LIMIT + (ship.effectivePerk(perk) > ship.perk(perk) ? " +" + (ship.effectivePerk(perk)-ship.perk(perk)) : ""),
                     120 + 160 * (index % 2), 318 + 22 * (index / 2), UiTheme.BODY_FONT, perk.color);
         }
-        if (ship.breachThroughWave() > 0) line(g, "HULL LEAK THROUGH WAVE " + ship.breachThroughWave(), 361);
+        if (ship.breachThroughWave() > 0) line(g, tr("hull_leak_through_wave") + " " + ship.breachThroughWave(), 361);
         var ability = ship.evolution().ability();
-        if (ability == null) line(g, "EVOLUTION HISTORY", 384);
-        else UiTheme.drawCenteredText(g, ability.name() + "   /   " + ability.description(), CENTER, 384, UiTheme.LABEL_FONT, ability.color);
-        if (history.isEmpty()) line(g, "MK I   ·   ORIGINAL HULL", 416);
+        if (ability == null) line(g, tr("evolution_history"), 384);
+        else UiTheme.drawCenteredText(g, Lang.name(ability) + " x" + ship.evolution().count(ability) + " / " + tr((ship.evolution().mastered(ability) ? "master." : "ability.") + ability.name()), CENTER, 384, UiTheme.LABEL_FONT, ability.color);
+        if (history.isEmpty()) line(g, tr("mk_i_original_hull"), 416);
         int start = page * PAGE_SIZE;
         for (int i = start; i < Math.min(start + PAGE_SIZE, history.size()); i++) {
-            line(g, "MK " + (i + 2) + "   ·   " + history.get(i).name(), 407 + 21 * (i - start));
+            line(g, tr("mk") + " " + (i + 2) + "   ·   " + Lang.name(history.get(i)), 407 + 21 * (i - start));
         }
-        MAP.draw(g, "MAP");
-        STATS.draw(g, "STATS");
+        MAP.draw(g, tr("map"));
+        STATS.draw(g, tr("stats"));
         if (page > 0) OLDER.draw(g, "<");
         if (start + PAGE_SIZE < history.size()) NEWER.draw(g, ">");
-        if (workshop()) MODULES.draw(g, "PARTS");
-        RIVALS.draw(g, "RIVALS");
-        GUIDE.draw(g, "FIELD GUIDE");
-        BACK.draw(g, "BACK");
+        if (workshop()) MODULES.draw(g, tr("parts"));
+        RIVALS.draw(g, tr("rivals"));
+        GUIDE.draw(g, tr("field_guide"));
+        BACK.draw(g, tr("back"));
     }
 
     /** Журнал открывается из сводки как во время забега, так и после поражения. */
     private void drawDossier(UiCanvas g) {
         var fleet = GamePanel.rivalFleet();
         UiTheme.drawPanel(g, CENTER, 300, 360, 554);
-        UiTheme.drawTitle(g, "RIVAL DOSSIER", CENTER, 74, UiTheme.CYAN);
+        UiTheme.drawTitle(g, tr("rival_dossier"), CENTER, 74, UiTheme.CYAN);
         if (fleet.entries().isEmpty()) {
-            line(g, "NO KNOWN RIVALS", 245);
-            line(g, "Survivors of a collision can return.", 275);
+            line(g, tr("no_known_rivals"), 245);
+            line(g, tr("survivors_of_a_collision_can_return"), 275);
         } else {
             var entry = fleet.entries().get(officer);
             var rival = entry.rival();
             line(g, (officer+1) + " / " + fleet.entries().size(), 104);
             UiTheme.drawCenteredText(g, rival.name(), CENTER, 146, UiTheme.VALUE_FONT, UiTheme.GOLD);
-            line(g, rival.title().label, 171);
-            line(g, entry.grade() + "   /   " + (entry.dead() ? "DESTROYED" :
-                    officer == 0 ? "FLEET LEADER" : "ACTIVE"), 203);
+            line(g, tr(rival.title().label), 171);
+            line(g, entry.grade() + "   /   " + (entry.dead() ? tr("destroyed") :
+                    officer == 0 ? tr("fleet_leader") : tr("active")), 203);
             UiTheme.drawCenteredText(g, entry.counter(), CENTER, 228, UiTheme.BODY_FONT, UiTheme.GOLD);
             String weapon = officer == 0 && !entry.dead() ? entry.weapon()
-                    : rival.level() == 4 ? "BOSS" : rival.level() >= 2 ? "DASH" : "RAM";
-            String backup = officer == 0 && !entry.dead() && rival.level() >= 3 ? "  /  RESERVE +4S" : "";
+                    : rival.level() == 4 ? tr("boss") : rival.level() >= 2 ? tr("dash") : tr("ram");
+            String backup = officer == 0 && !entry.dead() && rival.level() >= 3 ? "  " + tr("reserve_4s") : "";
             UiTheme.drawCenteredText(g, weapon + backup, CENTER, 249, UiTheme.LABEL_FONT, UiTheme.CYAN);
-            line(g, "ENCOUNTERS", 278);
-            if (entry.history().isEmpty()) line(g, "Earlier encounters were not recorded.", 310);
+            line(g, tr("encounters"), 278);
+            if (entry.history().isEmpty()) line(g, tr("earlier_encounters_were_not_recorded"), 310);
             for (int i = 0; i < entry.history().size(); i++) {
                 var m = entry.history().get(i);
                 String result = switch (m.outcome()) {
-                    case RAM -> "RAM / ESCAPED";
-                    case GUNFIRE -> "UNDER FIRE / ESCAPED";
-                    case DESTROYED -> "DESTROYED";
-                    default -> m.outcome() + " / ESCAPED";
+                    case RAM -> tr("ram_escaped");
+                    case GUNFIRE -> tr("under_fire_escaped");
+                    case DESTROYED -> tr("destroyed");
+                    default -> Lang.name(m.outcome()) + " " + tr("escaped");
                 };
                 int rank = rival.level() - entry.history().size() + i + 1 + (entry.dead() ? 1 : 0);
                 String grade = m.outcome() == com.mrtgames.core.spawning.rivals.RivalFleet.Outcome.DESTROYED
-                        ? "" : "  /  L" + Math.max(1, rank);
-                UiTheme.drawCenteredText(g, "W" + m.wave() + grade + "   " + result + (m.scar() ? "  / SCAR" : ""),
+                        ? "" : "  /  " + tr("shortLevel") + Math.max(1, rank);
+                UiTheme.drawCenteredText(g, tr("shortWave") + m.wave() + grade + "   " + result + (m.scar() ? "  " + tr("scar") : ""),
                         CENTER, 306 + 26*i, UiTheme.LABEL_FONT, UiTheme.TEXT);
             }
-            if (officer > 0) PREV.draw(g, "PREV");
-            if (officer+1 < fleet.entries().size()) NEXT.draw(g, "NEXT");
+            if (officer > 0) PREV.draw(g, tr("prev"));
+            if (officer+1 < fleet.entries().size()) NEXT.draw(g, tr("next"));
         }
-        RETURN.draw(g, "BACK");
+        RETURN.draw(g, tr("back"));
     }
 
     private void drawRefits(UiCanvas g) {
@@ -265,40 +267,40 @@ public final class ShipReport {
         int start = refitPage * REFITS_PER_PAGE;
         int total = stats.refits();
         UiTheme.drawPanel(g, CENTER, 300, 360, 554);
-        UiTheme.drawTitle(g, "REFIT LOG", CENTER, 74, UiTheme.CYAN);
+        UiTheme.drawTitle(g, tr("refit_log"), CENTER, 74, UiTheme.CYAN);
         if (total == 0) {
-            line(g, stats.get(SWAPS) == 0 ? "NO REFITS YET" : "NO RECORDED DETAILS", 260);
-            line(g, "NEW CHANGES WILL APPEAR HERE", 290);
+            line(g, stats.get(SWAPS) == 0 ? tr("no_refits_yet") : tr("no_recorded_details"), 260);
+            line(g, tr("new_changes_will_appear_here"), 290);
         }
         for (int i = start; i < Math.min(total, start + REFITS_PER_PAGE); i++) {
             var entry = stats.refit(i);
             int y = 116 + 56 * (i - start);
-            UiTheme.drawCenteredText(g, "WAVE " + entry.wave() + "   /   LV " + entry.level() + "   /   "
-                    + entry.slot().name().replace('_', ' '), CENTER, y, UiTheme.LABEL_FONT, UiTheme.GOLD);
-            UiTheme.drawCenteredText(g, entry.before().label() + (entry.before().broken() ? " OFF" : "")
-                    + "  >  " + entry.after().label() + (entry.after().broken() ? " OFF" : ""),
+            UiTheme.drawCenteredText(g, tr("wave") + " " + entry.wave() + "   " + tr("lv_alt") + " " + entry.level() + "   /   "
+                    + tr("slot." + entry.slot().name()), CENTER, y, UiTheme.LABEL_FONT, UiTheme.GOLD);
+            UiTheme.drawCenteredText(g, entry.before().label() + entry.before().status()
+                    + "  >  " + entry.after().label() + entry.after().status(),
                     CENTER, y + 22, UiTheme.LABEL_FONT, UiTheme.TEXT);
         }
         if (total > 0) line(g, (start + 1) + " - " + Math.min(total, start + REFITS_PER_PAGE) + " / " + total, 451);
-        if (start > 0) PREV.draw(g, "NEWER");
-        if (start + REFITS_PER_PAGE < total) NEXT.draw(g, "OLDER");
-        RETURN.draw(g, "BACK TO STATS");
+        if (start > 0) PREV.draw(g, tr("newer"));
+        if (start + REFITS_PER_PAGE < total) NEXT.draw(g, tr("older"));
+        RETURN.draw(g, tr("back_to_stats"));
     }
 
     private void drawStats(UiCanvas g) {
         var ship = GamePanel.player.progress();
         var stats = ship.stats();
         UiTheme.drawPanel(g, CENTER, 300, 360, 554);
-        UiTheme.drawTitle(g, "RUN STATS", CENTER, 74, UiTheme.CYAN);
-        line(g, "SHOTS  " + stats.get(FIRED) + "     HITS  " + stats.get(HITS), 114);
-        line(g, String.format(Locale.ROOT, "ACCURACY   %.1f%%", stats.accuracy()), 141);
+        UiTheme.drawTitle(g, tr("run_stats"), CENTER, 74, UiTheme.CYAN);
+        line(g, tr("shots") + "  " + stats.get(FIRED) + "     " + tr("hits") + "  " + stats.get(HITS), 114);
+        line(g, String.format(Locale.ROOT, tr("accuracy_1f"), stats.accuracy()), 141);
         // Повреждение модулей босса уже входит в урон оружия.
         double total = 0;
         for (var key : DAMAGE_ROWS) total += stats.get(key);
         int y = 178;
         for (var key : DAMAGE_ROWS) {
             double share = total == 0 ? 0 : stats.get(key) / total;
-            UiTheme.drawCenteredText(g, key.name(), 79, y, UiTheme.LABEL_FONT, UiTheme.TEXT);
+            UiTheme.drawCenteredText(g, Lang.name(key), 79, y, UiTheme.LABEL_FONT, UiTheme.TEXT);
             UiTheme.drawProgressBar(g, 121, y - 9, 91, 8, share, UiTheme.CYAN);
             UiTheme.drawCenteredText(g, String.format(Locale.ROOT, "%.0f%%", share * 100), 239, y,
                     UiTheme.LABEL_FONT, UiTheme.CYAN);
@@ -306,17 +308,17 @@ public final class ShipReport {
                     312, y, UiTheme.LABEL_FONT, UiTheme.TEXT);
             y += 27;
         }
-        UiTheme.drawCenteredText(g, String.format(Locale.ROOT, "TOTAL DAMAGE   %.2f", total / 100),
+        UiTheme.drawCenteredText(g, String.format(Locale.ROOT, tr("total_damage_2f"), total / 100),
                 CENTER, 322, UiTheme.BODY_FONT, UiTheme.GOLD);
-        UiTheme.drawCenteredText(g, String.format(Locale.ROOT, "BOSS PARTS    ENGINE %.2f   /   REACTOR %.2f",
+        UiTheme.drawCenteredText(g, String.format(Locale.ROOT, tr("boss_parts_engine_2f_reactor_2f"),
                 stats.get(ENGINE) / 100.0, stats.get(REACTOR) / 100.0), CENTER, 351, UiTheme.LABEL_FONT, UiTheme.MUTED);
-        line(g, "HULL LOST  " + stats.get(TAKEN) + "     REPAIRED  " + stats.get(REPAIRED), 383);
-        line(g, "BLOCKED  " + stats.get(BLOCKED) + "     REFITS  " + stats.get(SWAPS), 411);
-        line(g, "KILLS  " + ship.kills() + "     BOSSES  " + ship.bosses(), 439);
-        if (!stats.cause().equals("-")) line(g, "DESTROYED BY  " + stats.cause(), 470);
-        BUILD.draw(g, "LOADOUT");
-        REFITS.draw(g, "HISTORY");
-        RETURN.draw(g, "BACK");
+        line(g, tr("hull_lost") + "  " + stats.get(TAKEN) + "     " + tr("repaired") + "  " + stats.get(REPAIRED), 383);
+        line(g, tr("blocked") + "  " + stats.get(BLOCKED) + "     " + tr("refits") + "  " + stats.get(SWAPS), 411);
+        line(g, tr("kills") + "  " + ship.kills() + "     " + tr("bosses_alt") + "  " + ship.bosses(), 439);
+        if (!stats.cause().equals("-")) line(g, tr("destroyed_by") + "  " + Lang.cause(stats.cause()), 470);
+        BUILD.draw(g, tr("loadout"));
+        REFITS.draw(g, tr("history"));
+        RETURN.draw(g, tr("back"));
     }
 
     private static final java.util.List<com.mrtgames.core.entities.player.progression.RunStats.Key> DAMAGE_ROWS =
@@ -328,22 +330,22 @@ public final class ShipReport {
         var player = GamePanel.player;
         var design = PlayerDesign.preview(player, candidate);
         UiTheme.drawPanel(g, CENTER, 300, 360, 554);
-        UiTheme.drawTitle(g, "SHIP PARTS", CENTER, 76, UiTheme.CYAN);
+        UiTheme.drawTitle(g, tr("ship_parts"), CENTER, 76, UiTheme.CYAN);
         g.preview(new Preview(design,112), CENTER, 146, 112, brush -> {
             brush.translate(56, 56);
             brush.scale(3.5, 3.5);
             PlayerArt.drawPreview(brush, design);
         });
-        line(g, "CLICK A PART TO SWAP", 214);
-        NOSE.draw(g, "NOSE   /   " + candidate.at(Slot.NOSE).label());
-        STERN.draw(g, "STERN   /   " + candidate.at(Slot.STERN).label());
-        line(g, "DAMAGE    " + player.damagePercent() + "%   >   " + player.damagePercent(candidate) + "%", 354);
-        line(g, String.format(Locale.ROOT, "LOAD    %.1f   >   %.1f KG", player.payloadKg(), player.payloadKg(candidate)), 382);
-        line(g, String.format(Locale.ROOT, "THRUST    %.1f%%   >   %.1f%%",
+        line(g, tr("click_a_part_to_swap"), 214);
+        NOSE.draw(g, tr("nose") + "   " + candidate.at(Slot.NOSE).label());
+        STERN.draw(g, tr("stern") + "   " + candidate.at(Slot.STERN).label());
+        line(g, tr("damage") + "    " + player.damagePercent() + "%   >   " + player.damagePercent(candidate) + "%", 354);
+        line(g, String.format(Locale.ROOT, tr("load_1f_1f_kg"), player.payloadKg(), player.payloadKg(candidate)), 382);
+        line(g, String.format(Locale.ROOT, tr("thrust_1f_1f"),
                 100 * player.thrustFactor(), 100 * player.thrustFactor(candidate)), 410);
-        APPLY.draw(g, "APPLY");
+        APPLY.draw(g, tr("apply"));
         UiTheme.drawCenteredText(g, candidate.bonuses(), CENTER, 509, UiTheme.LABEL_FONT, UiTheme.GOLD);
-        RETURN.draw(g, "CANCEL");
+        RETURN.draw(g, tr("cancel"));
     }
 
     private void line(UiCanvas g, String text, int y) {

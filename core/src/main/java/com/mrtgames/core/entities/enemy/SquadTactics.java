@@ -25,6 +25,17 @@ final class SquadTactics {
         return 1;
     }
 
+    /** Дистанционные роли сближаются, отходят или смещаются поперёк линии прицела. */
+    static double standoff(Enemy self, int px, int py, int distance) {
+        double dx = px - self.getX(), dy = py - self.getY();
+        double bearing = Math.atan2(dy, dx);
+        double range = Math.hypot(dx, dy);
+        double side = (self.spec().seed() & 1) == 0 ? 1 : -1;
+        if (range > distance + 25) return bearing;
+        if (range < distance - 25) return bearing + side * Math.PI * .83;
+        return bearing + side * Math.PI / 2;
+    }
+
     static Enemy partner(Enemy self, List<Enemy> fleet) {
         boolean retreat = self.integrity() < 1.0 / 3;
         Enemy best = null;
@@ -44,7 +55,10 @@ final class SquadTactics {
                 if (role == self.spec().role()) continue;
                 double priority = other.boss() != null || other.rivalLevel() > 0 ? 2 :
                         role == Role.SNIPER || role == Role.CARRIER || role == Role.SUPPRESSOR ? 1 : 0;
+                if (self.spec().role() == Role.TANK && role != Role.SNIPER
+                        && role != Role.CARRIER && role != Role.SUPPORT) continue;
                 score = switch (self.spec().role()) {
+                    case TANK -> 2 - other.integrity();
                     case SUPPORT -> 5 * (1 - other.integrity()) + priority * .25;
                     case ENGINEER -> (other.armored() ? 0 : 4) + priority + (distance <= 105 * 105 ? 1 : 0);
                     case GUARDIAN -> priority + (1 - other.integrity());
@@ -64,7 +78,11 @@ final class SquadTactics {
     static double heading(Enemy self, Enemy ally, int px, int py) {
         double angle = Math.atan2(py - ally.getY(), px - ally.getX());
         boolean retreat = self.integrity() < 1.0 / 3;
-        double forward = retreat ? -75 : self.spec().role() == Role.GUARDIAN ? 45 : -55;
+        double forward = retreat ? -75 : switch (self.spec().role()) {
+            case TANK -> 75;
+            case GUARDIAN -> 45;
+            default -> -55;
+        };
         double side = retreat ? 0 : switch (self.spec().role()) {
             case ENGINEER -> 32;
             case SUPPORT -> -32;

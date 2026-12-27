@@ -70,10 +70,12 @@ public final class PlayerArt {
                 }
             }
             if (ships.hull(sprite,
-                    drawCenterX,drawCenterY,16*scale,heading,1,stage,fault==ShipFault.OVERHEAT)) {
+                    drawCenterX,drawCenterY,16*scale,heading,1,stage,player.overheated())) {
                 ships.playerLights(flight.exhaust,flash);
                 if (stage >= 3) HullDamage.plume(fx.at(drawCenterX,drawCenterY,scale*Player.SPRITE_HEIGHT/100,heading,1),stage,0);
                 fx.at(drawCenterX,drawCenterY,scale,heading,1);
+                if (ships.detail() != Detail.LOW && design.loadout().needsRepair())
+                    ModuleDamage.sparks(fx, design, CombatClock.nanos());
                 if (progress.breachThroughWave()>0) {
                     int drift=(int)(flight.flamePhase*2)%7;
                     fx.line(-7.5-drift,4+drift,4,1,146,UiTheme.CYAN,1);
@@ -87,7 +89,7 @@ public final class PlayerArt {
                         case EMP -> 0;
                     };
                     for (int i=0; i<3; i++) {
-                        int age=(fault.duration-faultTicks+5*i)%15;
+                        int age=(player.faultDuration()-faultTicks+5*i)%15;
                         fx.line(side*9+(side+i-1)*age/4,y+age/2,2,1,90,i==0 ? UiTheme.GOLD : UiTheme.DANGER,1);
                     }
                 }
@@ -116,7 +118,7 @@ public final class PlayerArt {
                 case EMP -> 0;
             };
             for (int i = 0; i < 3; i++) {
-                int age = (fault.duration - faultTicks + 5 * i) % 15;
+                int age = (player.faultDuration() - faultTicks + 5 * i) % 15;
                 shipGraphics.setColor(i == 0 ? UiTheme.GOLD : UiTheme.DANGER);
                 shipGraphics.fillRect(x0 + (side + i - 1) * age / 4, y0 + age / 2, 1, 2);
             }
@@ -138,13 +140,13 @@ public final class PlayerArt {
 
     static BufferedImage sprite(Player player, boolean hit, int stage) {
         var ship = player.progress();
-        if (design == null || design.loadout() != ship.active() || lastEvolution != ship.evolution() || lastLevel != ship.level()
+        if (design == null || design.loadout() != ship.loadout() || lastEvolution != ship.evolution() || lastLevel != ship.level()
                 || lastArmor != player.getArmor() || lastPower != player.getPowerLevel()) {
             lastEvolution = ship.evolution();
             lastLevel = ship.level();
             lastArmor = player.getArmor();
             lastPower = player.getPowerLevel();
-            design = PlayerDesign.of(ship,lastArmor,lastPower,ship.active());
+            design = PlayerDesign.of(ship,lastArmor,lastPower,ship.loadout());
             current = MODELS.computeIfAbsent(design, k -> new BufferedImage[2]);
             if (MODELS.size()>32) MODELS.remove(MODELS.keySet().iterator().next());
         }
@@ -159,24 +161,24 @@ public final class PlayerArt {
     private static final Color BLUE = new Color(136,215,255), WHITE = new Color(239,249,255);
 
     private static void engines(CombatFx fx, ShipFlight f, int thrust) {
-        if (f.up && !f.down) {
+        if (f.forwardJet > .2) {
             double length=9+thrust*.7+2*Math.sin(f.flamePhase);
             fx.fire(0,10,5+thrust*.6,length,OUTER,.82);
             fx.fire(0,10,3.3,length*.72,INNER,.92);
             fx.fire(0,10,1.6,length*.43,UiTheme.GOLD,1);
         }
-        if (f.down && !f.up) {
+        if (f.forwardJet < -.2) {
             double step=2+.2*Math.sin(f.flamePhase*1.4);
             for (int side=-1; side<=1; side+=2) for (int i=0; i<3; i++) {
                 double d=1.5+i*step;
                 puff(fx,side*(3+d*.35),-9-d,4-i/2,205-i*48);
             }
         }
-        if (f.left != f.right) {
+        if (Math.abs(f.lateralJet) > .2) {
             double step=1.95+.25*Math.sin(f.flamePhase*1.7+.8);
             for (int i=0; i<4; i++) {
                 double d=1.5+i*step;
-                puff(fx,(f.left ? 1 : -1)*(9+d),1+d*.45,4-i/2,205-i*38);
+                puff(fx,(f.lateralJet < 0 ? 1 : -1)*(9+d),1+d*.45,4-i/2,205-i*38);
             }
         }
     }

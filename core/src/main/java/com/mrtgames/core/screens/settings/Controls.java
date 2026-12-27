@@ -1,7 +1,9 @@
 package com.mrtgames.core.screens.settings;
 
+import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
+import com.mrtgames.core.ui.MenuButton;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
 import com.mrtgames.core.main.GamePanel;
@@ -17,10 +19,20 @@ public enum Controls {
     private static int column;
     public static boolean open;
     private static boolean loaded, skipClick;
+    private static final MenuButton MOVEMENT = new MenuButton(200, 115, 286, 32);
+    private static boolean worldRelative;
+
+    public static boolean worldRelative() {
+        load();
+        return worldRelative;
+    }
+
+    private int rowY() { return 158 + 45 * ordinal(); }
     Controls(int first, int second) { slots = new int[]{first, second}; }
     private static void load() {
         if (loaded) return;
         var prefs = Gdx.app.getPreferences("GalaxyShooterControls");
+        worldRelative = prefs.getBoolean("worldRelative", prefs.getBoolean("cursorRelative", false));
         for (var action : values()) for (int i=0;i<2;i++)
             action.slots[i] = prefs.getInteger(action.name()+i, action.slots[i]);
         loaded = true;
@@ -60,6 +72,11 @@ public enum Controls {
         skipClick = false;
         if (!click) return;
         Sfx.CLICK.play();
+        if (MOVEMENT.clicked()) {
+            worldRelative = !worldRelative;
+            Gdx.app.getPreferences("GalaxyShooterControls").putBoolean("worldRelative", worldRelative).flush();
+            return;
+        }
         if (UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 200, 524, 180, 36)) {
             waiting = null;
             open = false;
@@ -77,24 +94,37 @@ public enum Controls {
     }
 
     private boolean hovered(int i) {
-        return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 175 + i * 114, 146 + 47 * ordinal(), 108, 34);
+        return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 175 + i * 114, rowY(), 108, 34);
     }
 
     public static void draw(UiCanvas g) {
         UiTheme.drawPanel(g,200,300,370,540);
-        UiTheme.drawTitle(g,"CONTROLS",200,90,UiTheme.CYAN);
+        load();
+        UiTheme.drawTitle(g,tr("controls"),200,79,UiTheme.CYAN);
+        MOVEMENT.draw(g, worldRelative ? tr("movement_world") : tr("movement_ship"));
         for(var action:values()) {
-            int y=146+47*action.ordinal();
-            UiTheme.drawCenteredText(g,action.name(),72,y+5,UiTheme.BODY_FONT,UiTheme.TEXT);
+            int y=action.rowY();
+            UiTheme.drawCenteredText(g,tr(action.name().toLowerCase(java.util.Locale.ROOT)),72,y+5,UiTheme.BODY_FONT,UiTheme.TEXT);
             for(int i=0;i<2;i++) {
                 int x=175+i*114, code=action.slots[i];
                 boolean hover=action.hovered(i);
-                String label=code==0?"—":code==-1?"LMB":code==-2?"RMB":code<0?"MOUSE "+(-code):Keys.toString(code);
-                UiTheme.drawButton(g,waiting==action && column==i?"PRESS...":label,x,y,108,34,hover,false);
+                String label=code==0?"—":code==-1?tr("lmb"):code==-2?tr("rmb"):code<0?tr("mouse") + " "+(-code):switch(code) {
+                    case Keys.UP -> tr("keyUp");
+                    case Keys.DOWN -> tr("keyDown");
+                    case Keys.LEFT -> tr("keyLeft");
+                    case Keys.RIGHT -> tr("keyRight");
+                    case Keys.SPACE -> tr("keySpace");
+                    case Keys.SHIFT_LEFT -> tr("keyLShift");
+                    case Keys.SHIFT_RIGHT -> tr("keyRShift");
+                    default -> Keys.toString(code);
+                };
+                UiTheme.drawButton(g,waiting==action && column==i?tr("press"):label,x,y,108,34,hover,false);
             }
         }
-        UiTheme.drawCenteredText(g,"Select a slot, then press a key or mouse button.",200,480,UiTheme.SMALL_FONT,UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, worldRelative ? tr("move_along_screen_axes_mouse_aims_the_ship")
+                : tr("thrust_follows_the_nose_aim_turns_instantl"),200,465,UiTheme.SMALL_FONT,UiTheme.CYAN);
+        UiTheme.drawCenteredText(g,tr("select_a_slot_then_press_a_key_or_mouse_bu"),200,485,UiTheme.SMALL_FONT,UiTheme.MUTED);
         boolean back=UiTheme.contains(GamePanel.mouseX,GamePanel.mouseY,200,524,180,36);
-        UiTheme.drawButton(g,"BACK",200,524,180,36,back,false);
+        UiTheme.drawButton(g,tr("back"),200,524,180,36,back,false);
     }
 }

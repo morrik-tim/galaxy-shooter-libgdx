@@ -7,7 +7,7 @@ import com.mrtgames.core.main.GamePanel;
 
 import static com.mrtgames.core.entities.player.progression.ShipProgress.SystemType.*;
 
-/** Кинематика корабля. Направление тяги меняется с прицелом, скорость сохраняется в координатах поля. */
+/** Кинематика корабля. Скорость хранится в координатах поля независимо от режима управления. */
 final class ShipFlight {
     /** Запас по краям учитывает разворот спрайта и его небольшую тряску при попадании. */
     static int movementMargin(double size) {
@@ -23,7 +23,11 @@ final class ShipFlight {
     double y;
     private double velocityX;
     private double velocityY;
+    double stepX() { return velocityX * FIXED_STEP_SECONDS; }
+    double stepY() { return velocityY * FIXED_STEP_SECONDS; }
     double headingDegrees;
+    boolean worldRelative;
+    double forwardJet, lateralJet;
     double flamePhase;
     float exhaust;
     long firedAt;
@@ -38,7 +42,7 @@ final class ShipFlight {
         if (firedBarrels==0) return 0;
         return Math.max(0,1-(com.mrtgames.core.simulation.CombatClock.nanos()-firedAt)/95_000_000f);
     }
-    /** W/S задают продольную тягу, A/D — боковую относительно корабля. */
+    /** Команды движения до перевода в выбранную систему координат. */
     boolean left;
     boolean right;
     boolean up;
@@ -53,7 +57,7 @@ final class ShipFlight {
         this.y = (double) GamePanel.HEIGHT / 2 + 200;
         this.velocityX = 0.0;
         this.velocityY = 0.0;
-        this.headingDegrees = 0.0;
+        this.headingDegrees = forwardJet = lateralJet = 0.0;
         this.flamePhase = 0.0;
         exhaust=0;
         firedBarrels=0;
@@ -65,13 +69,14 @@ final class ShipFlight {
     }
 
     void advance(Player player) {
+        headingDegrees = bearing();
         updateVelocity(player);
         updatePosition(player);
-        aim();
+        headingDegrees = bearing();
         flamePhase += 0.47;
     }
 
-    /** Тяга задаётся относительно носа. Поворот меняет направление ускорения, накопленная скорость сохраняется. */
+    /** В режиме WORLD прицел не поворачивает вектор тяги. В обоих режимах сохраняется инерция. */
     private void updateVelocity(Player player) {
         double boost = this.shifting ? BOOST_MULTIPLIER : 1.0;
         int horizontalInput = (this.right ? 1 : 0) - (this.left ? 1 : 0);
@@ -79,10 +84,15 @@ final class ShipFlight {
         double handling = handling(player);
         double response = response(player);
         // Плавное зажигание и затухание, дрейф без тяги не разжигает сопло.
-        float demand=verticalInput<0 ? (float)Math.min(1,.78*response*boost/Math.hypot(horizontalInput,1)) : 0;
+        // Переводим команду тяги в систему корпуса для корректного выбора сопел при довороте.
+        double offset = worldRelative ? -Math.toRadians(headingDegrees) : 0;
+        double lateral = horizontalInput * lateralFactor(player);
+        forwardJet = -verticalInput * Math.cos(offset) - lateral * Math.sin(offset);
+        lateralJet = lateral * Math.cos(offset) - verticalInput * Math.sin(offset);
+        float demand = forwardJet > 0 ? (float)Math.min(1,.78*forwardJet*response*boost/Math.hypot(horizontalInput,1)) : 0;
         exhaust+=(demand-exhaust)*(demand>exhaust ? .34f : .19f);
         if (horizontalInput == 0 && verticalInput == 0) {
-            double drag = Math.exp(-3 * Math.max(0, handling) * response * FIXED_STEP_SECONDS);
+            double drag = Math.exp((player.progress().evolution().mastered(Hull.INTERCEPTOR) ? -4 : -3) * Math.max(0, handling) * response * FIXED_STEP_SECONDS);
             velocityX *= drag;
             velocityY *= drag;
             if (player.fault() == ShipFault.DRIVE) limitSpeed(player, boost);
@@ -91,8 +101,7 @@ final class ShipFlight {
 
         double inputLength = Math.hypot(horizontalInput, verticalInput);
         double acceleration = acceleration(player, handling, response, boost) * FIXED_STEP_SECONDS / inputLength;
-        double lateral = horizontalInput * lateralFactor(player);
-        double heading = Math.toRadians(headingDegrees);
+        double heading = worldRelative ? 0 : Math.toRadians(headingDegrees);
         double cos = Math.cos(heading);
         double sin = Math.sin(heading);
         velocityX += (lateral * cos - verticalInput * sin) * acceleration;
@@ -130,7 +139,8 @@ final class ShipFlight {
     double cruiseSpeed(Player player) {
         double maxVelocity = (BASE_MAX_VELOCITY + (player.getSpeed() - 3) * SPEED_UPGRADE_BONUS)
                 * Player.softLimit((1 + .05 * player.progress().upgrades(THRUST)) * player.progress().evolution().speed(), 1.32, 1.55);
-        if (player.fault() == ShipFault.DRIVE) maxVelocity *= .70;
+        if (player.fault() == ShipFault.DRIVE && !(shifting && player.progress().evolution().mastered(Hull.OVERDRIVE)))
+            maxVelocity *= .70;
         return maxVelocity * (1 + player.thrustFactor()) / 2;
     }
 
@@ -145,12 +155,10 @@ final class ShipFlight {
     }
 
     /** Нос корабля следует за прицелом в координатах игрового поля. */
-    void aim() {
+    private double bearing() {
         double dx = GamePanel.mouseX - this.x;
         double dy = GamePanel.mouseY - (this.y + Player.SPRITE_CENTER_OFFSET_Y);
-        if (dx * dx + dy * dy >= 1.0) {
-            this.headingDegrees = Math.toDegrees(Math.atan2(dx, -dy));
-        }
+        return dx * dx + dy * dy >= 1.0 ? Math.toDegrees(Math.atan2(dx, -dy)) : headingDegrees;
     }
 
     /** Поле притяжения сдвигает корабль плавно, оставляя возможность выйти из зоны. */

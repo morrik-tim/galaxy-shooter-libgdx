@@ -1,5 +1,6 @@
 package com.mrtgames.core.screens.menu;
 
+import static com.mrtgames.core.ui.Lang.tr;
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.Gdx;
@@ -48,19 +49,19 @@ public class Menu {
         int centerX = GamePanel.WIDTH / 2;
         int centerY = GamePanel.HEIGHT / 2;
         UiTheme.drawPanel(g, centerX, centerY, 360, 460);
-        UiTheme.drawTitle(g, "PAUSED", centerX, 119, UiTheme.CYAN);
-        UiTheme.drawCenteredText(g, "BEST  " + GamePanel.getBestScore(), centerX, 134, UiTheme.SMALL_FONT, UiTheme.GOLD);
-        UiTheme.drawStatCard(g, "SCORE", Integer.toString(GamePanel.player.getScore()),
-                centerX - 76, 165, 136, 58, UiTheme.CYAN);
-        UiTheme.drawStatCard(g, "WAVE", Integer.toString(GamePanel.getWaveNumber()),
-                centerX + 76, 165, 136, 58, UiTheme.BLUE);
-        UiTheme.drawButton(g, "RESUME", centerX, GamePanel.HEIGHT / 2 - 63,
+        UiTheme.drawTitle(g, tr("paused"), centerX, 110, UiTheme.CYAN);
+        UiTheme.drawCenteredText(g, tr("best") + "  " + GamePanel.getBestScore(), centerX, 131, UiTheme.SMALL_FONT, UiTheme.GOLD);
+        UiTheme.drawStatCard(g, tr("score"), Integer.toString(GamePanel.player.getScore()),
+                centerX - 76, 172, 136, 58, UiTheme.CYAN);
+        UiTheme.drawStatCard(g, tr("wave"), Integer.toString(GamePanel.getWaveNumber()),
+                centerX + 76, 172, 136, 58, UiTheme.BLUE);
+        UiTheme.drawButton(g, tr("resume"), centerX, GamePanel.HEIGHT / 2 - 63,
                 BUTTON_WIDTH, BUTTON_HEIGHT, resumeHovered, true);
-        UiTheme.drawButton(g, "RESTART RUN", centerX, GamePanel.HEIGHT / 2 + 1,
+        UiTheme.drawButton(g, tr("restart_run"), centerX, GamePanel.HEIGHT / 2 + 1,
                 BUTTON_WIDTH, BUTTON_HEIGHT, restartHovered, false);
-        UiTheme.drawButton(g, "MAIN MENU", centerX, GamePanel.HEIGHT / 2 + 65,
+        UiTheme.drawButton(g, tr("main_menu"), centerX, GamePanel.HEIGHT / 2 + 65,
                 BUTTON_WIDTH, BUTTON_HEIGHT, mainMenuHovered, false);
-        UiTheme.drawButton(g, "EXIT TO DESKTOP", centerX, GamePanel.HEIGHT / 2 + 129,
+        UiTheme.drawButton(g, tr("exit_to_desktop"), centerX, GamePanel.HEIGHT / 2 + 129,
                 BUTTON_WIDTH, BUTTON_HEIGHT, exitHovered, false);
         GamePanel.shipReport.drawOpenButton(g, 493);
     }

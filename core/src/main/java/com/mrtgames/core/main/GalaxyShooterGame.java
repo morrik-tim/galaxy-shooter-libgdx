@@ -1,5 +1,7 @@
 package com.mrtgames.core.main;
 
+import static com.mrtgames.core.ui.Lang.tr;
+
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.badlogic.gdx.ApplicationAdapter;
@@ -80,26 +82,27 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         whitePixel = new Texture(pixel);
         pixel.dispose();
         splash=new LaunchScreen();
-        splash.add("LOADING PROFILE",()->{
+        com.mrtgames.core.ui.Lang.select(Gdx.app.getPreferences("GalaxyShooterSettings").getString("language", "en"));
+        splash.add(tr("galaxyshootergame.loading_profile"),()->{
             legacyEngine.initialize();
             GameSettings.load();
         });
-        splash.add("PREPARING EFFECTS",()->projectiles=new ProjectileRenderer());
-        splash.add("BUILDING ATLAS",()->{
+        splash.add(tr("galaxyshootergame.preparing_effects"),()->projectiles=new ProjectileRenderer());
+        splash.add(tr("galaxyshootergame.building_atlas"),()->{
             ships=new ShipAtlas(true);
             legacyEngine.setShipAtlas(ships);
             ships.beginFrame(GameSettings.detail());
         });
-        splash.add("PREPARING GRAPHICS",this::warmShip);
-        splash.add("PREPARING MATERIALS",()->ships.preload(PlayerArt.prepare(GamePanel.player,true)));
+        splash.add(tr("galaxyshootergame.preparing_graphics"),this::warmShip);
+        splash.add(tr("galaxyshootergame.preparing_materials"),()->ships.preload(PlayerArt.prepare(GamePanel.player,true)));
         for (var role : new ShipSpec.Role[]{ShipSpec.Role.SCOUT,ShipSpec.Role.FIGHTER}) {
             for (int i=0;i<3;i++) {
                 var spec=new ShipSpec(role,1,ShipSpec.Rarity.COMMON,java.util.Set.of(),ShipSpec.Boss.NONE,0,i);
-                splash.add("PREPARING FLEET",()->ships.preload(EnemySprites.prepare(spec,false,arenaScale())));
-                splash.add("PREPARING FLEET",()->ships.preload(EnemySprites.prepare(spec,true,arenaScale())));
+                splash.add(tr("galaxyshootergame.preparing_fleet"),()->ships.preload(EnemySprites.prepare(spec,false,arenaScale())));
+                splash.add(tr("galaxyshootergame.preparing_fleet"),()->ships.preload(EnemySprites.prepare(spec,true,arenaScale())));
             }
         }
-        splash.add("PREPARING ARMOR",()->{
+        splash.add(tr("galaxyshootergame.preparing_armor"),()->{
             // У Easy на старте на одну пару бронепластин больше.
             var easy=new com.mrtgames.core.entities.player.Player();
             easy.resetForNewRun(GameMode.EASY);
@@ -356,6 +359,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         if (GamePanel.player != null) {
             boolean mouse = overField && (!leftDown || firingWithMouse);
             GamePanel.player.setFiring(playing && Controls.FIRE.held(mouse));
+            GamePanel.player.setWorldRelative(Controls.worldRelative());
             GamePanel.player.setUp(playing && Controls.UP.held(mouse));
             GamePanel.player.setDown(playing && Controls.DOWN.held(mouse));
             GamePanel.player.setLeft(playing && Controls.LEFT.held(mouse));
@@ -459,7 +463,9 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     }
                 }
                 case Keys.F -> {
-                    if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.player.progress().toggleFire();
+                    if (GamePanel.states == GamePanel.STATES.PLAY && GamePanel.player.canSwitchFire()) {
+                        GamePanel.player.progress().toggleFire();
+                    }
                 }
                 case Keys.F8, Keys.NUMPAD_ADD, Keys.NUMPAD_SUBTRACT, Keys.NUM_1, Keys.NUM_2,
                         Keys.NUM_3, Keys.NUM_4, Keys.NUM_5, Keys.NUM_6 -> {

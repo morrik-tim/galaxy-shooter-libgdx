@@ -33,16 +33,73 @@ public class Player {
 
     public ShipProgress progress() { return progress; }
 
+    private final Reactor reactor = new Reactor();
+    public int energyPercent() { return reactor.percent(); }
+    public boolean reservePower() { return reactor.reserve(); }
+    public double rechargeSeconds() { return reactor.recoverySeconds(progress.loadout()); }
+    private final ShipEngineering engineering = new ShipEngineering();
+    private final CombatBuffs buffs = new CombatBuffs();
+    public CombatBuffs buffs() { return buffs; }
+    private Slot damagedSlot;
+
+    public void rechargeForWave() {
+        reactor.fill();
+        engineering.reset();
+        buffs.reset();
+        damagedSlot = null;
+    }
+
+    /** Подсказка исчезает вместе с защитой после удара, а при ремонте — сразу. */
+    public Slot recentModuleHit() {
+        return recovering && damagedSlot != null && progress.loadout().at(damagedSlot).integrity() < 2
+                ? damagedSlot : null;
+    }
+    public int heatPercent() { return engineering.percent(); }
+    public int coolingRate() { return ShipEngineering.cooling(progress.loadout()) + buffs.coolingBonus(); }
+    public boolean overheated() { return engineering.hot() || fault == ShipFault.OVERHEAT; }
+    public boolean venting() { return engineering.venting(); }
+    public int ventCooldown() { return engineering.cooldownSeconds(); }
+    public boolean sealing() { return engineering.sealing(); }
+
+    public enum WingState { EMPTY, OFFLINE, PASSIVE, EMP, RESERVE, SINGLE, JAMMED, AMMO, READY }
+
+    /** Левое орудие получает первый свободный патрон после центрального залпа. */
+    public WingState wingState(Slot slot) {
+        if (slot != Slot.LEFT_WING && slot != Slot.RIGHT_WING) throw new IllegalArgumentException(slot.name());
+        if (!progress.loadout().installed(slot)) return WingState.EMPTY;
+        if (!progress.active().installed(slot)) return WingState.OFFLINE;
+        if (progress.evolution().mark() < 2) return WingState.PASSIVE;
+        if (fault == ShipFault.EMP) return WingState.EMP;
+        if (reactor.reserve()) return WingState.RESERVE;
+        if (progress.single()) return WingState.SINGLE;
+        int index = centralGuns() + (slot == Slot.RIGHT_WING && progress.active().installed(Slot.LEFT_WING) ? 1 : 0);
+        if (index >= availableGuns()) return WingState.JAMMED;
+        return index >= volleySize() ? WingState.AMMO : WingState.READY;
+    }
+
+    private int centralGuns() {
+        return Math.min(5, 1 + progress.upgrades(VOLLEY));
+    }
+
     private int wingGuns() {
-        if (progress.single() || progress.evolution().mark() < 2) return 0;
+        if (reactor.reserve() || fault == ShipFault.EMP) return 0;
+        if (progress.evolution().mark() < 2) return 0;
         return (progress.active().installed(Slot.LEFT_WING) ? 1 : 0)
                 + (progress.active().installed(Slot.RIGHT_WING) ? 1 : 0);
     }
 
+    private int availableGuns() {
+        int count = centralGuns() + wingGuns();
+        return fault == ShipFault.GUN_JAM ? Math.max(1, count - 1) : count;
+    }
+
+    /** Проверяем полный залп даже в одиночном режиме, иначе нельзя вернуться обратно. */
+    public boolean canSwitchFire() {
+        return gameMode.hasLimitedAmmo() && ammo > 1 && availableGuns() > 1;
+    }
+
     public int volleySize() {
-        int count = progress.single() ? 1 : Math.min(5, 1 + progress.upgrades(VOLLEY));
-        count += wingGuns();
-        if (fault == ShipFault.GUN_JAM) count = Math.max(1, count - 1);
+        int count = progress.single() ? 1 : availableGuns();
         return gameMode.hasLimitedAmmo() ? Math.min(count, ammo) : count;
     }
 
@@ -51,7 +108,7 @@ public class Player {
 
     public int damagePercent(Loadout parts) {
         return (int) Math.round((100 + 15 * progress.upgrades(POWER) + 10 * powerLevel)
-                * progress.evolution().damage() * parts.damageFactor() * progress.evolution().setPower(parts));
+                * progress.evolution().damage() * parts.damageFactor() * progress.evolution().setPower(parts) * buffs.damageFactor());
     }
 
     public void evolve(Evolution.Hull hull, long seed) {
@@ -84,9 +141,11 @@ public class Player {
 
     private double fireDelay() {
         double rate = progress.evolution().rate() * (1 + .05 * Math.max(0, progress.upgrades(VOLLEY) - 4));
-        double shotsPerInterval = softLimit(rate, 1.5, 2.5);
+        double shotsPerInterval = softLimit(rate, 1.5, 2.5) * buffs.rateFactor();
+        // При отказе носового модуля остаётся резервное базовое орудие.
+        shotsPerInterval *= .70 + .15 * progress.loadout().at(Slot.NOSE).integrity();
         if (suppressed()) shotsPerInterval *= .8;
-        if (fault == ShipFault.OVERHEAT) shotsPerInterval *= .60;
+        if (overheated()) shotsPerInterval *= progress.evolution().mastered(Evolution.Hull.VANGUARD) ? .8 : .60;
         return (200 - 10 * powerLevel) / shotsPerInterval;
     }
 
@@ -126,6 +185,7 @@ public class Player {
         double startingKg = STARTING_MISSILES * MISSILE_KG + Math.max(0, gameMode.getStartingAmmo()) * ROUND_KG;
         double excessKg = kg - startingKg;
         double penalty = excessKg > 0 && progress.evolution().hasAbility(Evolution.Hull.TITAN) ? .15 : .30;
+        if (excessKg > 0 && progress.evolution().mastered(Evolution.Hull.TITAN)) penalty = 0;
         return parts.thrustFactor() * (1 - penalty * excessKg / (120 + Math.abs(excessKg)));
     }
 
@@ -148,7 +208,7 @@ public class Player {
     /** В Easy и Normal значение -1 означает бесконечный боезапас. */
     private int ammo = GameMode.NORMAL.getStartingAmmo();
     private ShipFault fault;
-    private int faultTicks;
+    private int faultTicks, faultDuration;
     private int regenTicks;
     private int armor = GameMode.NORMAL.getStartingArmor();
 
@@ -200,6 +260,7 @@ public class Player {
 
     public void gainLife() {
         progress.repair();
+        engineering.repair();
         progress.sealBreach();
         clearFault();
     }
@@ -207,6 +268,7 @@ public class Player {
     /** Повреждает корпус, уменьшает счёт на 3 очка и включает 1,3 секунды защиты и визуальной реакции на урон. */
     public void loseLife() {
         progress.damage();
+        buffs.hullHit(progress.hp(), progress.maxHp());
         if (this.score >= 3) {
             this.score -= 3;
         }
@@ -230,6 +292,7 @@ public class Player {
 
     public ShipFault fault() { return fault; }
     public int faultTicks() { return faultTicks; }
+    public int faultDuration() { return faultDuration; }
 
     /** Угол контакта переводится в локальные координаты корабля. */
     public void takeImpact(ShipSpec enemy, int wave, double x, double y) {
@@ -248,14 +311,33 @@ public class Player {
         if (progress.active().installed(slot)) {
             progress.damageModule(slot);
             takeDamage();
+            damagedSlot = slot;
             if (isDead()) progress.stats().destroyedBy(enemy.role().name());
         } else takeImpact(enemy, wave);
+    }
+
+    /** Лёгкий выстрел не ломает модули. Залп босса действует как прямое попадание. */
+    public void takeEnemyShot(ShipSpec source, int wave, double x, double y) {
+        if (source.boss() != ShipSpec.Boss.NONE) {
+            takeImpact(source, wave, x, y);
+        } else if (armor > 0) {
+            takeDamage();
+        } else {
+            Sfx.DAMAGE.play();
+            progress.lightShot();
+            buffs.hullHit(progress.hp(), progress.maxHp());
+            startDamageRecovery();
+            if (isDead()) {
+                clearFault();
+                progress.stats().destroyedBy(source.role().name());
+            }
+        }
     }
 
     public void clearFault() {
         suppression = 0;
         fault = null;
-        faultTicks = 0;
+        faultTicks = faultDuration = 0;
     }
 
     /** Броня поглощает и удар, и неисправность. Повторный удар не продлевает таймер. */
@@ -264,20 +346,28 @@ public class Player {
             Sfx.ARMOR.play();
             progress.stats().add(Key.BLOCKED, 1);
             --this.armor;
+            buffs.plateLost();
             this.startDamageRecovery();
             return;
         }
         Sfx.DAMAGE.play();
         this.loseLife();
         if (isDead()) clearFault();
-        else if (incoming != null && fault == null) {
+        else if (incoming != null && fault == null && !(incoming == ShipFault.EMP && progress.evolution().mastered(Evolution.Hull.PHANTOM))) {
             fault = incoming;
-            if (fault == ShipFault.EMP) flight.shifting = false;
+            if (fault == ShipFault.EMP) {
+                flight.shifting = false;
+                reactor.emp();
+            }
             faultTicks = progress.evolution().hasAbility(Evolution.Hull.PHANTOM) ? incoming.duration * 7 / 10 : incoming.duration;
+            if (fault == ShipFault.EMP || fault == ShipFault.MANEUVER)
+                faultTicks = ShipEngineering.stabilizedDuration(progress.loadout(), faultTicks);
+            faultDuration = faultTicks;
         }
     }
 
     private void startDamageRecovery() {
+        damagedSlot = null;
         this.recovering = true;
         this.recoveryTimer = CombatClock.nanos();
     }
@@ -354,8 +444,10 @@ public class Player {
         this.firing = b;
     }
 
+    public void setWorldRelative(boolean enabled) { flight.worldRelative = enabled; }
+
     public void setShifting(boolean b) {
-        flight.shifting = b && fault != ShipFault.EMP;
+        flight.shifting = b && fault != ShipFault.EMP && (flight.shifting || reactor.canBoost());
     }
 
     public float engineDemand() {
@@ -399,6 +491,7 @@ public class Player {
     /** Сбрасывает забег и выдаёт стартовые ресурсы выбранного режима. */
     public void resetForNewRun(GameMode mode) {
         flight.reset();
+        rechargeForWave();
         speed = 3;
         this.firing = false;
         this.firingTimer = CombatClock.nanos();
@@ -442,11 +535,14 @@ public class Player {
     /** Обновляет движение и стрельбу; этот метод вызывается фиксированным шагом симуляции. */
     public void update() {
         if (suppression > 0) suppression--;
-        flight.aim();
         progress.tick();
+        double threshold = .75 * cruiseSpeed() / CombatClock.TICKS_PER_SECOND;
+        buffs.tick(stepX() * stepX() + stepY() * stepY() >= threshold * threshold);
+        engineering.tick(progress, reactor, fault, buffs.coolingBonus());
         int guardians = progress.evolution().count(Evolution.Hull.GUARDIAN);
         if (guardians > 0 && armor < progress.maxArmor()) {
-            int recharge = armor == 0 && progress.evolution().hasAbility(Evolution.Hull.GUARDIAN) ? 2 : 1;
+            int recharge = (armor == 0 && progress.evolution().hasAbility(Evolution.Hull.GUARDIAN))
+                    || (armor == 1 && progress.evolution().mastered(Evolution.Hull.GUARDIAN)) ? 2 : 1;
             regenTicks += recharge;
             if (regenTicks >= Math.max(300, 1200 / guardians)) {
                 gainArmor(1);
@@ -454,6 +550,7 @@ public class Player {
             }
         } else regenTicks = 0;
         flight.advance(this);
+        flight.shifting = reactor.tick(progress.loadout(), flight.shifting, fault == ShipFault.EMP);
 
         if (this.firing && ((CombatClock.nanos() - this.firingTimer) / 1000000L) > fireDelay()
                 && (!this.gameMode.hasLimitedAmmo() || this.ammo > 0)) {
@@ -464,7 +561,7 @@ public class Player {
             double spreadY = Math.sin(headingRadians);
             double forwardX = Math.sin(headingRadians);
             double forwardY = -Math.cos(headingRadians);
-            int central = Math.min(projectileCount, Math.min(5, 1 + progress.upgrades(VOLLEY)));
+            int central = Math.min(projectileCount, centralGuns());
             for (int projectile = 0; projectile < projectileCount; projectile++) {
                 boolean wing = projectile >= central;
                 int side = projectile == central && progress.active().installed(Slot.LEFT_WING) ? -1 : 1;
@@ -478,6 +575,9 @@ public class Player {
                 GamePanel.bullets.add(new Bullet(270.0 + 5 * offset + flight.headingDegrees,
                         spawnX, spawnY, progress, false, mount));
             }
+            // Учитываем только реально выпущенные боковые снаряды, включая неполный залп в Hardcore.
+            reactor.fire(projectileCount - central);
+            engineering.volley(projectileCount, progress, reactor, fault);
             if (this.gameMode.hasLimitedAmmo()) this.ammo -= projectileCount;
             if (projectileCount > 0) {
                 progress.stats().add(Key.FIRED, projectileCount);
@@ -491,6 +591,10 @@ public class Player {
             this.recoveryTimer = 0L;
         }
     }
+
+    /** Скорость в координатах арены за один такт независимо от поворота корпуса. */
+    public double stepX() { return flight.stepX(); }
+    public double stepY() { return flight.stepY(); }
 
     public double cruiseSpeed() { return flight.cruiseSpeed(this); }
 

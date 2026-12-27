@@ -1,5 +1,7 @@
 package com.mrtgames.core.main;
 
+import static com.mrtgames.core.ui.Lang.tr;
+
 import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.ui.UiTheme;
 
@@ -66,11 +68,11 @@ final class LaunchScreen {
         g.setColor(TRACK);
         g.drawLine(51,67,133,67);
         g.drawLine(267,67,349,67);
-        UiTheme.drawCenteredText(g,"FLIGHT SYSTEMS",200,72,UiTheme.LABEL_FONT,TEAL);
-        UiTheme.drawCenteredText(g,"GALAXY SHOOTER",200,382,TITLE,UiTheme.TEXT);
-        g.setFont(UiTheme.LABEL_FONT);
+        UiTheme.drawCenteredText(g,tr("launchscreen.flight_systems"),200,72,UiTheme.LABEL_FONT,TEAL);
+        UiTheme.drawCenteredText(g,tr("launchscreen.galaxy_shooter"),200,382,TITLE,UiTheme.TEXT);
+        g.setFont(UiTheme.face(UiTheme.LABEL_FONT,tr("launchscreen.systems_ready")));
         g.setColor(UiTheme.MUTED);
-        g.drawString(progress==1 ? "SYSTEMS READY" : completed==tasks.size() ? "FINALIZING" : tasks.get(completed).label,46,440);
+        g.drawString(progress==1 ? tr("launchscreen.systems_ready") : completed==tasks.size() ? tr("launchscreen.finalizing") : tasks.get(completed).label,46,440);
         String percent=(int)(progress*100)+"%";
         g.setColor(TEAL);
         g.drawString(percent,354-g.getFontMetrics().stringWidth(percent),440);
@@ -89,7 +91,7 @@ final class LaunchScreen {
             g.setColor(i<=28*progress ? TEAL : TRACK);
             g.fillRect(46+11*i,464,1,i%7==0 ? 6 : 3);
         }
-        UiTheme.drawCenteredText(g,"BUILD   "+GameVersion.VERSION,200,549,UiTheme.SMALL_FONT,UiTheme.MUTED);
+        UiTheme.drawCenteredText(g,tr("launchscreen.build") + "   "+GameVersion.VERSION,200,549,UiTheme.SMALL_FONT,UiTheme.MUTED);
     }
 
     private static void dial(Graphics2D g) {

@@ -451,6 +451,7 @@ public final class CollisionCheck {
         bullets=new ArrayList<>();
         powerUps=new ArrayList<>();
         pickupEffects=new ArrayList<>();
+        com.mrtgames.core.entities.enemy.BossTacticsCheck.run();
         com.mrtgames.core.entities.enemy.SquadCheck.run();
         com.mrtgames.core.entities.enemy.NemesisCheck.run();
         ammunition();

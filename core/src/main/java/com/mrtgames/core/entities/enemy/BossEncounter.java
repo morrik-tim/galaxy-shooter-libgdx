@@ -30,6 +30,9 @@ public final class BossEncounter {
     public static final int GRAVITY_RADIUS = 160;
     private final List<Phase> phases;
     private final Move signature;
+    private Move current;
+    private static final int OPEN_TICKS = 45;
+    private int interrupted;
     private final int moduleHp;
     private final int[] hp = new int[Part.values().length];
     private final int[] bursts = new int[hp.length];
@@ -44,6 +47,7 @@ public final class BossEncounter {
             case FLAGSHIP -> Move.HANGAR;
             default -> throw new IllegalArgumentException();
         };
+        current = signature;
         moduleHp = Math.max(100, hp * 15);
         this.hp[Part.ENGINE.ordinal()] = this.hp[Part.REACTOR.ordinal()] = moduleHp;
         this.hp[Part.SHIELD.ordinal()] = moduleHp;
@@ -83,7 +87,7 @@ public final class BossEncounter {
     public double angle() { return angle; }
     public double engine() { return integrity(Part.ENGINE); }
     public double reactor() { return integrity(Part.REACTOR); }
-    public Move move() { return phases.get(phase).move(); }
+    public Move move() { return current; }
     public double projector() { return integrity(Part.SHIELD); }
     public double turret() { return integrity(Part.TURRET); }
     public double hangar() { return integrity(Part.HANGAR); }
@@ -95,16 +99,37 @@ public final class BossEncounter {
             default -> true;
         };
     }
-    public boolean enabled() { return switch (move()) {
+    private boolean available(Move move) {
+        return switch (move) {
             case BARRIER -> online(Part.SHIELD);
             case OVERDRIVE -> online(Part.ENGINE);
             case GRAVITY -> online(Part.REACTOR);
             default -> signatureEnabled();
-        }; }
-    /** После завершения атаки ядро открыто на 0,75 секунды. */
+        };
+    }
+
+    /** Сначала пробуем штатный приём фазы. В резерве только независимые исправные системы. */
+    private Move selectMove() {
+        Move planned = phases.get(phase).move();
+        if (available(planned)) return planned;
+        Move reserve = switch (planned) {
+            case RUSH, BARRIER -> Move.GRAVITY;
+            case NOVA, GRAVITY -> Move.OVERDRIVE;
+            case HANGAR, OVERDRIVE -> Move.BARRIER;
+        };
+        if (available(reserve)) return reserve;
+        if (online(Part.REACTOR)) return Move.GRAVITY;
+        if (online(Part.SHIELD)) return Move.BARRIER;
+        if (online(Part.ENGINE)) return Move.OVERDRIVE;
+        return planned; // Без рабочих систем остаётся только инерционное движение.
+    }
+
+    public boolean enabled() { return interrupted == 0 && available(current); }
+
+    /** При срыве атаки игрок получает то же окно уязвимости, что и после её завершения. */
     public boolean exposed() {
         int end = WARNING + duration();
-        return clock > end && clock <= end + 45;
+        return interrupted > 0 || (clock > end && clock <= end + OPEN_TICKS);
     }
 
     public boolean warning() { return enabled() && clock > 0 && clock <= WARNING; }
@@ -128,8 +153,13 @@ public final class BossEncounter {
             phase++;
             clock = 0;
         }
+        if (interrupted > 0 && --interrupted > 0) return false;
         if (++clock > 240 - phase * 15 + (reactor() == 0 ? 90 : reactor() <= .5 ? 45 : 0)) clock = 1;
-        if (clock == 1) angle = direction;
+        if (clock == 1) {
+            current = selectMove();
+            angle = direction;
+            if (!available(current)) clock = 0;
+        }
         return enabled() && clock == WARNING + 1;
     }
 
@@ -156,7 +186,14 @@ public final class BossEncounter {
         if (amount <= 0 || !online(part)) return;
         int i = part.ordinal();
         hp[i] = Math.max(0, hp[i] - amount);
-        if (hp[i] == 0) bursts[i] = 22;
+        if (hp[i] == 0) {
+            bursts[i] = 22;
+            // Запасной приём нельзя запускать по таймеру или прицелу отменённого.
+            if (clock > 0 && clock <= WARNING + duration() && !available(current)) {
+                clock = 0;
+                interrupted = OPEN_TICKS;
+            }
+        }
         lastHit = part;
         noticeTicks = 60;
     }

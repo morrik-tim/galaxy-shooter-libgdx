@@ -538,12 +538,12 @@ public class Enemy {
                         GamePanel.player.takeDamage(ShipFault.DRIVE);
                 }
                 case HANGAR -> {
-                    for (int i = 0; i < 3 && drones < 12 && GamePanel.enemies.size() < 24; i++) {
-                        launchDrone(boss.angle() + i * Math.PI * 2 / 3);
+                    for (int i = 0; i < boss.droneCount() && drones < 12 && GamePanel.enemies.size() < 24; i++) {
+                        launchDrone(boss.angle() + i * Math.PI * 2 / boss.droneCount());
                         drones++;
                     }
                 }
-                case BARRIER -> shields = Math.max(shields, 3);
+                case BARRIER -> shields = Math.max(shields, boss.barrierCharges());
                 case OVERDRIVE -> steer(boss.angle());
                 case GRAVITY -> { /* Тяга действует каждый такт активной фазы. */ }
             }

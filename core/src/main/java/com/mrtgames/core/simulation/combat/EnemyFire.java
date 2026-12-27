@@ -143,10 +143,9 @@ public final class EnemyFire {
             cancel();
             if (!boss.enabled() || boss.reactor() <= 0) return;
             shooter = enemy;
-            count = 1 + 2 * enemy.spec().boss().ordinal();
+            count = boss.volleySize();
         }
-        if (shooter != enemy || !boss.enabled() || boss.reactor() <= 0 ||
-                (enemy.spec().boss() == ShipSpec.Boss.DREADNOUGHT && boss.turret() <= 0)) {
+        if (shooter != enemy || !boss.enabled() || boss.volleySize() == 0) {
             cancel();
             return;
         }

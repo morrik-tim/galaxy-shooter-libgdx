@@ -88,7 +88,7 @@ internal static class UpdateInstaller {
         } catch (ArgumentException) { /* Игра уже завершилась. */ }
     }
 
-    private static readonly string[] SaveNames = { "rec.score", "progress.sav", "rec.txt" };
+    private static readonly string[] SaveNames = { "rec.score", "progress.sav", "rec.txt", "experimental.sav", "stable.sav", "channel.txt" };
 
     // Не затираем более свежую копию. При конфликте оставляем оба файла для восстановления.
     internal static void RestoreProfile(string backup, string root) {

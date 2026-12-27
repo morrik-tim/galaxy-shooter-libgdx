@@ -110,13 +110,35 @@ public final class UpdateCheck {
 
     public static void main(String[] args) throws Exception {
         retryChecks();
+        for (String channel : new String[]{"experimental","stable"}) {
+            boolean lab = channel.equals("experimental");
+            System.setProperty("galaxy.releaseChannel", channel);
+            com.mrtgames.core.main.GameDataDirectory.loadChannel();
+            if (Boolean.getBoolean("galaxy.experimental") != lab ||
+                    !com.mrtgames.core.main.GameDataDirectory.profileName().equals(lab ? "experimental.sav" : "progress.sav"))
+                throw new AssertionError("Wrong installer channel or profile");
+        }
+        System.clearProperty("galaxy.releaseChannel");
         var sample = new com.badlogic.gdx.utils.JsonReader().parse("""
-            {"tag_name":"v2.10.0","prerelease":true,"assets":[{"name":"Galaxy-Shooter-2.10.0-Setup.exe",
-            "size":123,"browser_download_url":"https://github.com/morrik-tim/galaxy-shooter-libgdx/releases/download/v2.10.0/Galaxy-Shooter-2.10.0-Setup.exe"}]}
+            {"tag_name":"lab-v2.10.0","prerelease":true,"assets":[{"name":"Galaxy-Shooter-2.10.0-Setup.exe",
+            "size":123,"browser_download_url":"https://github.com/morrik-tim/galaxy-shooter-libgdx/releases/download/lab-v2.10.0/Galaxy-Shooter-2.10.0-Setup.exe"}]}
             """);
         if (GitHubUpdateChecker.parseRelease(sample,false) != null ||
                 !GitHubUpdateChecker.parseRelease(sample,true).experimental() ||
                 GitHubUpdateChecker.compare("2.10.0","2.9.9") <= 0) throw new AssertionError("Channel filter");
+        var stable = new com.badlogic.gdx.utils.JsonReader().parse(sample.toString().replace("lab-v", "v"));
+        stable.get("prerelease").set(false);
+        if (GitHubUpdateChecker.parseRelease(stable,true) != null ||
+                GitHubUpdateChecker.parseRelease(stable,false).experimental() ||
+                GitHubUpdateChecker.ignoredKey(true).equals(GitHubUpdateChecker.ignoredKey(false)))
+            throw new AssertionError("Stable channel isolation");
+        stable.get("prerelease").set(true);
+        if (GitHubUpdateChecker.parseRelease(stable,true) != null ||
+                GitHubUpdateChecker.parseRelease(stable,false) != null)
+            throw new AssertionError("Conflicting tag");
+        sample.addChild("draft", new com.badlogic.gdx.utils.JsonValue(true));
+        if (GitHubUpdateChecker.parseRelease(sample,true) != null) throw new AssertionError("Draft");
+        sample.remove("draft");
         sample.get("assets").child.get("browser_download_url").set("https://example.org/setup.exe");
         try {
             GitHubUpdateChecker.parseRelease(sample,true);

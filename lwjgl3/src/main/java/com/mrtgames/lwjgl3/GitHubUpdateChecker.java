@@ -33,7 +33,9 @@ final class GitHubUpdateChecker implements VersionMenu.Source {
             "https://api.github.com/repos/morrik-tim/galaxy-shooter-libgdx/releases/latest");
     private static final String RELEASE_DOWNLOAD_BASE =
             "https://github.com/morrik-tim/galaxy-shooter-libgdx/releases/download/";
-    private static final String IGNORED_VERSION_KEY = "ignored-update-version";
+    static String ignoredKey(boolean experimental) {
+        return experimental ? "ignored-update-version-lab" : "ignored-update-version";
+    }
     private static final Pattern VERSION_PATTERN = Pattern.compile("^\\d+\\.\\d+\\.\\d+$");
     private static final Pattern API_DIGEST_PATTERN = Pattern.compile("^sha256:([0-9a-fA-F]{64})$");
     private static final long MAX_INSTALLER_SIZE = 512L * 1024L * 1024L;
@@ -148,9 +150,9 @@ final class GitHubUpdateChecker implements VersionMenu.Source {
         return result;
     }
 
-    @Override public List<VersionMenu.Build> releases() throws Exception {
-        return UpdateRetry.run(2, () -> catalog(Boolean.getBoolean("galaxy.experimental")), n -> {}).stream()
-                .filter(r -> compareVersions(r.version()) != 0)
+    @Override public List<VersionMenu.Build> releases(boolean experimental) throws Exception {
+        return UpdateRetry.run(2, () -> catalog(experimental), n -> {}).stream()
+                .filter(r -> r.experimental() != Boolean.getBoolean("galaxy.experimental") || compareVersions(r.version()) != 0)
                 .map(r -> new VersionMenu.Build(r.version(), r.experimental(), progress -> install(r, progress)))
                 .toList();
     }
@@ -169,7 +171,7 @@ final class GitHubUpdateChecker implements VersionMenu.Source {
             // Отдельная долговременная копия на случай несовместимого формата старой игры.
             var folder = Files.createDirectories(GameDataDirectory.resolve("backups"));
             var backup = Files.createTempDirectory(folder, GameVersion.VERSION + "-");
-            for (String name : List.of("progress.sav", "experimental.sav", "rec.score", "rec.txt")) {
+            for (String name : List.of("progress.sav", "experimental.sav", "stable.sav", "channel.txt", "rec.score", "rec.txt")) {
                 Path file = GameDataDirectory.resolve(name);
                 if (!Files.notExists(file)) Files.copy(file, backup.resolve(name));
             }
@@ -181,7 +183,7 @@ final class GitHubUpdateChecker implements VersionMenu.Source {
         }
     }
 
-    /** Экспериментальный канал включает также предварительные выпуски. */
+    /** Для Lab нет перехода на стабильный выпуск при пустом каталоге. */
     private static Release fetchLatestRelease() throws IOException, InterruptedException {
         if (Boolean.getBoolean("galaxy.experimental"))
             return catalog(true).stream().findFirst().orElse(null);
@@ -192,10 +194,12 @@ final class GitHubUpdateChecker implements VersionMenu.Source {
 
     static Release parseRelease(JsonValue root, boolean experimental) throws IOException {
         boolean preview = root.getBoolean("prerelease", false);
-        if (root.getBoolean("draft", false) || (preview && !experimental)) return null;
+        if (root.getBoolean("draft", false) || preview != experimental) return null;
 
         String tag = root.getString("tag_name", "");
-        String version = tag.replaceFirst("(?i)^v", "");
+        String prefix = experimental ? "lab-v" : "v";
+        if (!tag.startsWith(prefix)) return null;
+        String version = tag.substring(prefix.length());
         if (!isValidVersion(version)) return null;
 
         String installerName = "Galaxy-Shooter-" + version + "-Setup.exe";
@@ -355,7 +359,7 @@ final class GitHubUpdateChecker implements VersionMenu.Source {
     private static String readIgnoredVersion() {
         try {
             return Preferences.userNodeForPackage(GitHubUpdateChecker.class)
-                    .get(IGNORED_VERSION_KEY, "");
+                    .get(ignoredKey(Boolean.getBoolean("galaxy.experimental")), "");
         } catch (RuntimeException exception) {
             return "";
         }
@@ -364,7 +368,7 @@ final class GitHubUpdateChecker implements VersionMenu.Source {
     private static void rememberIgnoredVersion(String version) {
         try {
             Preferences preferences = Preferences.userNodeForPackage(GitHubUpdateChecker.class);
-            preferences.put(IGNORED_VERSION_KEY, version);
+            preferences.put(ignoredKey(Boolean.getBoolean("galaxy.experimental")), version);
             preferences.flush();
         } catch (Exception exception) {
             System.err.println("Не удалось сохранить выбор пропуска версии: " + exception.getMessage());

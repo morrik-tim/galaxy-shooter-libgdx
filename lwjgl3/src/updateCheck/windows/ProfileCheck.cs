@@ -11,12 +11,15 @@ internal static class ProfileCheck {
         string record = Path.Combine(root, "rec.score");
         Directory.CreateDirectory(backup);
         try {
+            File.WriteAllText(Path.Combine(backup, "experimental.sav"), "lab");
             File.WriteAllText(Path.Combine(backup, "progress.sav"), "4|12345");
             File.WriteAllText(Path.Combine(backup, "rec.score"), "12345");
             UpdateInstaller.RestoreProfile(backup, root);
             UpdateInstaller.RestoreProfile(backup, root);
             if (File.ReadAllText(profile) != "4|12345" || File.ReadAllText(record) != "12345")
                 throw new Exception("Save not restored");
+            if (File.ReadAllText(Path.Combine(root,"experimental.sav")) != "lab")
+                throw new Exception("Lab profile missing");
             File.WriteAllText(profile, "4|54321");
             File.Delete(record);
             bool conflict = false;
@@ -30,6 +33,7 @@ internal static class ProfileCheck {
             foreach (string dir in new[] { root, backup }) {
                 if (!Directory.Exists(dir)) continue;
                 File.Delete(Path.Combine(dir, "progress.sav"));
+                File.Delete(Path.Combine(dir, "experimental.sav"));
                 File.Delete(Path.Combine(dir, "rec.score"));
                 Directory.Delete(dir);
             }

@@ -3,7 +3,7 @@ name: Galaxy Shooter CI
 on:
   push:
     branches: ['**']
-    tags: ['v*', 'itch-sync-v*']
+    tags: ['v*', 'lab-v*', 'itch-sync-v*']
   pull_request:
   workflow_dispatch:
 
@@ -27,8 +27,8 @@ jobs:
         run: |
           $version = (Get-Content assets/com/mrtGames/res/version.txt -Raw).Trim()
           if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw "Invalid version: $version" }
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
-            throw "Expected tag v$version, got $env:GITHUB_REF_NAME"
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cnotin @("v$version", "lab-v$version")) {
+            throw "Expected tag v$version or lab-v$version, got $env:GITHUB_REF_NAME"
           }
           "number=$version" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -43,7 +43,8 @@ jobs:
         id: package
         shell: pwsh
         run: |
-          .\lwjgl3\package-windows.ps1 -JdkHome $env:JAVA_HOME -WixHome ''
+          $channel = if ($env:GITHUB_REF_NAME -clike 'lab-v*' -or $env:GITHUB_REF_NAME -eq 'experiment/ship-progression') { 'experimental' } else { 'stable' }
+          .\lwjgl3\package-windows.ps1 -Channel $channel -JdkHome $env:JAVA_HOME -WixHome ''
           $base = "Galaxy-Shooter-${{ steps.version.outputs.number }}"
           Set-Location lwjgl3/build/distributions
           $exe = "$base-Setup.exe"
@@ -63,7 +64,7 @@ jobs:
   release:
     needs: build
     concurrency: galaxy-shooter-publication
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/lab-v'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -82,7 +83,7 @@ jobs:
           base="Galaxy-Shooter-$VERSION"
           sha256sum --check "$base-SHA256.txt"
           latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
-          if [[ "$latest" == "v$VERSION" ]] || ! printf '%s\n' "$latest" "v$VERSION" | sort -V -C; then
+          if [[ "$GITHUB_REF_NAME" == v* ]] && { [[ "$latest" == "v$VERSION" ]] || ! printf '%s\n' "$latest" "v$VERSION" | sort -V -C; }; then
             echo "::error::v$VERSION must be newer than $latest"
             exit 1
           fi
@@ -90,6 +91,11 @@ jobs:
             "repos/$GH_REPO/contents/CHANGELOG.md?ref=$GITHUB_SHA" > changelog.md
           awk -v version="$VERSION" '/^## / { if (found) exit; found = ($2 == version); next } found {print}' changelog.md > notes.md
           grep -q '[^[:space:]]' notes.md || { echo "::error::Missing notes for $VERSION"; exit 1; }
+          if [[ "$GITHUB_REF_NAME" == "lab-v$VERSION" ]]; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease --notes-file notes.md --title "Galaxy Shooter Lab $VERSION" "$base-Setup.exe" "$base-SHA256.txt"
+            gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease --latest=false
+            exit 0
+          fi
           gh release create "v$VERSION" --verify-tag --draft --notes-file notes.md \
             --title "Galaxy Shooter $VERSION" "$base-Setup.exe" "$base-SHA256.txt"
           gh release edit "v$VERSION" --draft=false --latest
@@ -99,7 +105,7 @@ jobs:
     needs: release
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' &&
-          (needs.release.result == 'success' ||
+          ((needs.release.result == 'success' && startsWith(github.ref_name, 'v')) ||
            (needs.release.result == 'skipped' && startsWith(github.ref_name, 'itch-sync-v'))) }}
     runs-on: ubuntu-latest
     concurrency: galaxy-shooter-publication

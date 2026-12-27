@@ -1,6 +1,7 @@
 ﻿param(
     [string]$JdkHome = $env:JAVA_HOME,
-    [string]$WixHome = $env:WIX
+    [string]$WixHome = $env:WIX,
+    [ValidateSet('stable','experimental')][string]$Channel = 'stable'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -168,6 +169,7 @@ try {
 $assemblyInfo = Join-Path $buildDirectory 'SetupVersion.cs'
 Set-Content -LiteralPath $assemblyInfo -Value ('[assembly:System.Reflection.AssemblyVersion("' + $version + '.0")]') -Encoding ascii
 function Get-WindowResources([string]$name) {
+    if ($Channel -eq 'experimental') { '/define:LAB' }
     @("/reference:$wpf\PresentationFramework.dll","/reference:$wpf\PresentationCore.dll","/reference:$wpf\WindowsBase.dll",'/reference:System.Xaml.dll',
       "/resource:$fontResources,$name.g.resources","/resource:$windowsSource\Setup.xaml,setup.xaml",
       "/resource:$art\img\ship.png,ship.png","/resource:$art\img\space-flythrough-background.gif,stars.gif",
@@ -286,6 +288,7 @@ $jpackageArguments = @(
     '--icon', $iconPath,
     '--runtime-image', $runtimeDirectory,
     '--java-options', '-Dfile.encoding=UTF-8',
+    '--java-options', "-Dgalaxy.releaseChannel=$Channel",
     '--win-dir-chooser',
     '--win-shortcut',
     '--win-menu',

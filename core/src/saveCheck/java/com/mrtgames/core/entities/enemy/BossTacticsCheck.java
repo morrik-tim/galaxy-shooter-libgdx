@@ -32,7 +32,26 @@ public final class BossTacticsCheck {
         check(boss.active(), "Атака резерва " + type);
     }
 
+    private static void secondCycle(Boss type, Move expected, int rays) {
+        var boss = fight(type);
+        for (int i = 0; i < 241; i++) boss.tick(1, 0);
+        check(boss.move() == expected && boss.warning() && boss.volleySize() == rays, "Второй приём " + type);
+        double first = boss.shotOffset(0, rays);
+        double last = boss.shotOffset(rays - 1, rays);
+        switch (expected) {
+            case PINPOINT -> check(Math.abs(last - first - Math.toRadians(10)) < 1e-8, "Узкий залп");
+            case RING_FIRE -> check(Math.abs(last - Math.PI * 1.6) < 1e-8, "Круговой обстрел");
+            case CROSSFIRE -> check(first < 0 && last > 0 && boss.shotOffset(3, rays) == -first, "Коридор");
+            default -> throw new AssertionError(expected);
+        }
+        boss.damage(Part.REACTOR, 1500);
+        check(!boss.enabled() && boss.volleySize() == 0, "Реактор отключает залп");
+    }
+
     public static void run() {
+        secondCycle(Boss.MINI, Move.PINPOINT, 3);
+        secondCycle(Boss.DREADNOUGHT, Move.RING_FIRE, 5);
+        secondCycle(Boss.FLAGSHIP, Move.CROSSFIRE, 6);
         interrupt(Boss.MINI, Part.ENGINE, Move.GRAVITY);
         interrupt(Boss.DREADNOUGHT, Part.TURRET, Move.OVERDRIVE);
         interrupt(Boss.FLAGSHIP, Part.HANGAR, Move.BARRIER);

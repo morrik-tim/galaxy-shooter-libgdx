@@ -545,6 +545,7 @@ public class Enemy {
                 }
                 case BARRIER -> shields = Math.max(shields, boss.barrierCharges());
                 case OVERDRIVE -> steer(boss.angle());
+                case PINPOINT, RING_FIRE, CROSSFIRE -> { /* Залп выполняет EnemyFire. */ }
                 case GRAVITY -> { /* Тяга действует каждый такт активной фазы. */ }
             }
         }

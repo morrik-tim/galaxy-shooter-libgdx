@@ -9,7 +9,7 @@ import java.util.Random;
 
 /** Бой идёт по тактам симуляции. Ключ корабля задаёт порядок фаз и пороги переходов. */
 public final class BossEncounter {
-    public enum Move { RUSH, NOVA, HANGAR, GRAVITY, BARRIER, OVERDRIVE }
+    public enum Move { RUSH, NOVA, HANGAR, GRAVITY, BARRIER, OVERDRIVE, PINPOINT, RING_FIRE, CROSSFIRE }
     public enum Part {
         MISS, CORE, ENGINE(-.70, 0, .30), REACTOR(.70, 0, .30),
         SHIELD(0, -.55, .16), TURRET(0, .55, .16), HANGAR(0, .55, .16);
@@ -31,6 +31,7 @@ public final class BossEncounter {
     private final List<Phase> phases;
     private final Move signature;
     private Move current;
+    private boolean alternate;
     private static final int OPEN_TICKS = 45;
     private int interrupted;
     private final int moduleHp;
@@ -77,12 +78,26 @@ public final class BossEncounter {
     int barrierCharges() { return projector() == 0 ? 0 : projector() <= .5 ? 1 : 3; }
     public int volleySize() {
         if (reactor() == 0) return 0;
+        if (current == Move.CROSSFIRE) return hangar() <= .5 ? 4 : 6;
         return switch (signature) {
             case NOVA -> turret() == 0 ? 0 : turret() <= .5 ? 3 : 5;
             case HANGAR -> 7;
             default -> 3;
         };
     }
+    /** Одна геометрия для предупреждения и фактического залпа. */
+    public double shotOffset(int index, int count) {
+        return switch (current) {
+            case PINPOINT -> Math.toRadians(5 * (index - 1));
+            case RING_FIRE -> 2 * Math.PI * index / count;
+            case CROSSFIRE -> {
+                int half = count / 2;
+                yield Math.toRadians((index < half ? -1 : 1) * (15 + 12 * (index % half)));
+            }
+            default -> Math.toRadians(13 * (index - count / 2));
+        };
+    }
+
     public int clock() { return clock; }
     public double angle() { return angle; }
     public double engine() { return integrity(Part.ENGINE); }
@@ -111,11 +126,20 @@ public final class BossEncounter {
     /** Сначала пробуем штатный приём фазы. В резерве только независимые исправные системы. */
     private Move selectMove() {
         Move planned = phases.get(phase).move();
-        if (available(planned)) return planned;
+        // Первый цикл показывает приём фазы. В следующем класс использует своё оружие.
+        if (available(planned)) {
+            if (!alternate || !signatureEnabled()) return planned;
+            return switch (signature) {
+                case RUSH -> Move.PINPOINT;
+                case NOVA -> Move.RING_FIRE;
+                case HANGAR -> Move.CROSSFIRE;
+                default -> throw new IllegalStateException();
+            };
+        }
         Move reserve = switch (planned) {
-            case RUSH, BARRIER -> Move.GRAVITY;
-            case NOVA, GRAVITY -> Move.OVERDRIVE;
-            case HANGAR, OVERDRIVE -> Move.BARRIER;
+            case RUSH, BARRIER, PINPOINT -> Move.GRAVITY;
+            case NOVA, GRAVITY, RING_FIRE -> Move.OVERDRIVE;
+            case HANGAR, OVERDRIVE, CROSSFIRE -> Move.BARRIER;
         };
         if (available(reserve)) return reserve;
         if (online(Part.REACTOR)) return Move.GRAVITY;
@@ -140,7 +164,7 @@ public final class BossEncounter {
     private int duration() {
         return switch (move()) {
             case RUSH -> 32;
-            case NOVA, HANGAR, BARRIER -> 14;
+            case NOVA, HANGAR, BARRIER, PINPOINT, RING_FIRE, CROSSFIRE -> 14;
             case GRAVITY, OVERDRIVE -> 90;
         };
     }
@@ -151,12 +175,14 @@ public final class BossEncounter {
         for (int i = 0; i < bursts.length; i++) if (bursts[i] > 0) bursts[i]--;
         while (phase + 1 < phases.size() && remaining * 100 <= phases.get(phase + 1).startPercent()) {
             phase++;
+            alternate = false;
             clock = 0;
         }
         if (interrupted > 0 && --interrupted > 0) return false;
         if (++clock > 240 - phase * 15 + (reactor() == 0 ? 90 : reactor() <= .5 ? 45 : 0)) clock = 1;
         if (clock == 1) {
             current = selectMove();
+            alternate = !alternate;
             angle = direction;
             if (!available(current)) clock = 0;
         }
@@ -191,6 +217,7 @@ public final class BossEncounter {
             // Запасной приём нельзя запускать по таймеру или прицелу отменённого.
             if (clock > 0 && clock <= WARNING + duration() && !available(current)) {
                 clock = 0;
+                alternate = false;
                 interrupted = OPEN_TICKS;
             }
         }

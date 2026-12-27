@@ -78,12 +78,12 @@ public class Player {
     }
 
     private int centralGuns() {
-        return progress.single() ? 1 : Math.min(5, 1 + progress.upgrades(VOLLEY));
+        return Math.min(5, 1 + progress.upgrades(VOLLEY));
     }
 
     private int wingGuns() {
         if (reactor.reserve() || fault == ShipFault.EMP) return 0;
-        if (progress.single() || progress.evolution().mark() < 2) return 0;
+        if (progress.evolution().mark() < 2) return 0;
         return (progress.active().installed(Slot.LEFT_WING) ? 1 : 0)
                 + (progress.active().installed(Slot.RIGHT_WING) ? 1 : 0);
     }
@@ -93,8 +93,13 @@ public class Player {
         return fault == ShipFault.GUN_JAM ? Math.max(1, count - 1) : count;
     }
 
+    /** Проверяем полный залп даже в одиночном режиме, иначе нельзя вернуться обратно. */
+    public boolean canSwitchFire() {
+        return gameMode.hasLimitedAmmo() && ammo > 1 && availableGuns() > 1;
+    }
+
     public int volleySize() {
-        int count = availableGuns();
+        int count = progress.single() ? 1 : availableGuns();
         return gameMode.hasLimitedAmmo() ? Math.min(count, ammo) : count;
     }
 
@@ -137,6 +142,8 @@ public class Player {
     private double fireDelay() {
         double rate = progress.evolution().rate() * (1 + .05 * Math.max(0, progress.upgrades(VOLLEY) - 4));
         double shotsPerInterval = softLimit(rate, 1.5, 2.5) * buffs.rateFactor();
+        // При отказе носового модуля остаётся резервное базовое орудие.
+        shotsPerInterval *= .70 + .15 * progress.loadout().at(Slot.NOSE).integrity();
         if (suppressed()) shotsPerInterval *= .8;
         if (overheated()) shotsPerInterval *= progress.evolution().mastered(Evolution.Hull.VANGUARD) ? .8 : .60;
         return (200 - 10 * powerLevel) / shotsPerInterval;

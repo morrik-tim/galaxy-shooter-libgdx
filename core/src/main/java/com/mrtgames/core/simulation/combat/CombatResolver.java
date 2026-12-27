@@ -89,6 +89,7 @@ public final class CombatResolver {
         stats.add(Key.HITS, 1);
         int before = enemy.remainingHealth();
         int damage = GamePanel.player.damagePercent(shot.firingParts) * (shot.missile ? shot.firingParts.missileFactor() : 1);
+        if (shot.wornWing) damage = Math.max(1, damage * 3 / 4);
         if (enemy.boss() != null) damage = GamePanel.player.progress().evolution().bossDamage(damage);
         if (enemy.boss() != null && part != BossEncounter.Part.CORE
                 && GamePanel.player.progress().evolution().mastered(com.mrtgames.core.entities.player.progression.Evolution.Hull.DESTROYER))

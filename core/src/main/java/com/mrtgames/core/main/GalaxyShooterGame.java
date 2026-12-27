@@ -463,7 +463,9 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                     }
                 }
                 case Keys.F -> {
-                    if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.player.progress().toggleFire();
+                    if (GamePanel.states == GamePanel.STATES.PLAY && GamePanel.player.canSwitchFire()) {
+                        GamePanel.player.progress().toggleFire();
+                    }
                 }
                 case Keys.F8, Keys.NUMPAD_ADD, Keys.NUMPAD_SUBTRACT, Keys.NUM_1, Keys.NUM_2,
                         Keys.NUM_3, Keys.NUM_4, Keys.NUM_5, Keys.NUM_6 -> {

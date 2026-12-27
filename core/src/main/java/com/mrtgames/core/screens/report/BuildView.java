@@ -86,8 +86,14 @@ final class BuildView {
                 set == SetName.NONE ? tr("standard_part_no_set") : Lang.name(set) + "   /   " + gear.count(set) + " " + tr("online") + "   "
                         + Loadout.effect(set, gear.tier(set)));
         var fault = player.fault();
-        label(g, 200, 329, fault == null ? MUTED : DANGER, fault != null ?
+        String system = switch (selected) {
+            case LEFT_WING, RIGHT_WING -> "wing";
+            case LEFT_SIDE, RIGHT_SIDE -> "pod";
+            default -> selected.name();
+        };
+        label(g, 200, 329, fault != null || module.broken() ? DANGER : module.worn() ? GOLD : MUTED, fault != null ?
                 tr(fault.label) + "   /   " + (int)Math.ceil(player.faultTicks() / (double) GamePanel.UPDATE_RATE) + tr("sec") :
+                module.integrity() < 2 ? tr("wear." + system + "." + module.integrity()) :
                 gear.needsRepair() ? tr("damaged_parts_repair_required") : tr("all_modules_online"));
         g.setColor(MUTED);
         g.drawLine(41, 343, 359, 343);

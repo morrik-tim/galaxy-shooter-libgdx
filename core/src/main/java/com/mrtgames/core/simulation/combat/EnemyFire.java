@@ -62,7 +62,9 @@ public final class EnemyFire {
     public Shot shot(int i) { return shots.get(i); }
     public Enemy shooter() { return shooter; }
     public int rays() { return count; }
-    public double direction(int i) { return angle + (i - count / 2) * Math.toRadians(13); }
+    public double direction(int i) {
+        return shooter == null || shooter.boss() == null ? angle : angle + shooter.boss().shotOffset(i, count);
+    }
     public double progress() { return charge / (double)(count == 1 ? WINDUP : BossEncounter.WARNING); }
 
     public void reset() {
@@ -150,8 +152,13 @@ public final class EnemyFire {
             return;
         }
         charge = boss.clock();
-        aim(BossEncounter.WARNING + 1 - charge, BOSS_SPEED, slow);
-        if (charge == BossEncounter.WARNING + 1) launch(BOSS_SPEED);
+        double speed = switch (boss.move()) {
+            case PINPOINT -> BOSS_SPEED * 1.35;
+            case RING_FIRE -> BOSS_SPEED * .85;
+            default -> BOSS_SPEED;
+        };
+        aim(BossEncounter.WARNING + 1 - charge, speed, slow);
+        if (charge == BossEncounter.WARNING + 1) launch(speed);
     }
 
     private void launch(double speed) {

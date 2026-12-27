@@ -50,11 +50,19 @@ public final class AssemblyCheck {
         }
         pilot.resetForNewRun(GameMode.HARDCORE);
         ship.equip(wings);
+        check(!pilot.canSwitchFire(), "Одна пушка без переключателя");
         check(pilot.wingState(Slot.LEFT_WING)==Player.WingState.PASSIVE && pilot.volleySize()==1
                 && pilot.thrustFactor()>1, "Пассивная тяга на MK I");
         ship.earn(ship.xpToEvolution(),42);
         ship.evolve(ship.evolution().choices(42).get(0),42);
         int full = pilot.volleySize();
+        check(pilot.canSwitchFire(), "Доступен залп с крыльями");
+        ship.toggleFire();
+        check(pilot.canSwitchFire() && pilot.volleySize() == 1, "Возврат из одиночного режима");
+        ship.toggleFire();
+        pilot.restoreFromCheckpoint(ship.snapshot(),0,0,0,3,GameMode.HARDCORE,1,0);
+        check(!pilot.canSwitchFire() && pilot.volleySize() == 1, "Последний патрон");
+        pilot.gainAmmo(10);
         check(pilot.wingState(Slot.RIGHT_WING)==Player.WingState.READY, "Орудия MK II");
         check(ship.roundFor(Slot.LEFT_WING)==Part.STOCK, "Базовые пули MK II");
         pilot.setShifting(true);
@@ -71,6 +79,9 @@ public final class AssemblyCheck {
         check(pilot.wingState(Slot.RIGHT_WING)==Player.WingState.AMMO
                 && pilot.wingState(Slot.LEFT_WING)==Player.WingState.READY, "Последний патрон достаётся левому крылу");
         ship.damageModule(Slot.LEFT_WING);
+        var left = new com.mrtgames.core.entities.Bullet(0,0,0,ship,false,Slot.LEFT_WING);
+        var right = new com.mrtgames.core.entities.Bullet(0,0,0,ship,false,Slot.RIGHT_WING);
+        check(left.wornWing && !right.wornWing, "Снижение урона только повреждённой пушки");
         ship.damageModule(Slot.LEFT_WING);
         check(pilot.wingState(Slot.RIGHT_WING)==Player.WingState.READY && pilot.volleySize()==full-1,
                 "Правое крыло принимает свободный патрон");
@@ -303,6 +314,17 @@ public final class AssemblyCheck {
     private static void sets() {
         var cannon = Loadout.STOCK.with(Slot.NOSE, Part.CANNON);
         var wornGun = cannon.damage(Slot.NOSE);
+        var gunner = new Player();
+        gunner.resetForNewRun(GameMode.NORMAL);
+        gunner.progress().equip(cannon);
+        double rate = gunner.volleysPerSecond();
+        gunner.progress().damageModule(Slot.NOSE);
+        double wornRate = gunner.volleysPerSecond();
+        gunner.progress().damageModule(Slot.NOSE);
+        check(rate > wornRate && wornRate > gunner.volleysPerSecond() && gunner.volleysPerSecond() > 0,
+                "Повреждение носа и резервное орудие");
+        gunner.gainLife();
+        check(gunner.volleysPerSecond() == rate, "Восстановление скорострельности");
         check(Math.abs(wornGun.damageFactor() - 1.075) < 1e-8, "Ослабление бонуса пушки");
         var lighter = Loadout.STOCK.with(Slot.NOSE, Part.INCENDIARY);
         check(lighter.damageFactor()==lighter.damage(Slot.NOSE).damageFactor(), "Штраф не уменьшается");

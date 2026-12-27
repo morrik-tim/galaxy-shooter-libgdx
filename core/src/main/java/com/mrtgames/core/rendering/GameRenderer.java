@@ -388,7 +388,7 @@ public final class GameRenderer {
             return;
         }
         var rival = simulation.rival();
-        String status = GamePanel.isHardcoreRun() ? "F   /   " + (ship.single() ? tr("single") : tr("volley_alt"))
+        String status = player.canSwitchFire() ? "[F] " + (ship.single() ? tr("single") : tr("volley_alt")) + " ×" + player.volleySize()
                 : tr("dmg") + "  " + player.damagePercent() + "%   /   x" + player.volleySize();
         if (rival != null && !GamePanel.isHardcoreRun()) status = rival.name() + " " + tr("shortLevel") + rival.level();
         UiTheme.drawFitted(g, status, statusX, statusY + 4, UiTheme.LABEL_FONT, UiTheme.MUTED, 176);

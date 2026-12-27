@@ -183,7 +183,8 @@ final class BossArt {
             if (phase.startPercent() < 100) g.fillRect(-r + 2*r*phase.startPercent()/100, bar, 2, 4);
         }
         String label = (rival > 0 ? tr("bossart.rival") + " " : "") + (fight.phase()+1) + "/" + fight.phases().size()
-                + "  " + (fight.enabled() ? Lang.name(fight.move()) : tr(fight.exposed() ? "bossart.open" : "bossart.offline"));
+                + "  " + (fight.exposed() ? tr("bossart.open") : fight.enabled() ? Lang.name(fight.move()) : tr("bossart.offline"));
+        if (fight.comboStep() != 0) label += " · " + tr("bossart.combo") + " " + fight.comboStep() + "/2";
         var part = fight.recentHit();
         if (part != null) {
             int percent = (int) Math.ceil(fight.integrity(part) * 100);

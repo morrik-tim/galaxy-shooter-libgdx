@@ -48,7 +48,56 @@ public final class BossTacticsCheck {
         check(!boss.enabled() && boss.volleySize() == 0, "Реактор отключает залп");
     }
 
+    private static double enterSecondPhase(BossEncounter boss) {
+        double remaining = (boss.phases().get(1).startPercent() - 1) / 100.0;
+        boss.tick(remaining, 0);
+        check(boss.phase() == 1 && boss.comboStep() == 1 && boss.clock() == 1, "Начало серии");
+        return remaining;
+    }
+
+    private static void combo(Boss type, Move finisher) {
+        var boss = fight(type);
+        double remaining = enterSecondPhase(boss);
+        for (int i = 1; i <= BossEncounter.WARNING; i++)
+            check(boss.tick(remaining, 0) == (i == BossEncounter.WARNING), "Первый удар " + type);
+        for (int i = 0; i < 100 && boss.active(); i++) boss.tick(remaining, 0);
+        for (int i = 0; i < 45; i++) {
+            check(boss.exposed() && boss.comboStep() == 1, "Контратака между ударами");
+            boss.tick(remaining, 1);
+        }
+        check(boss.move() == finisher && boss.comboStep() == 2 && boss.angle() == 1, "Новое наведение");
+        for (int i = 1; i <= BossEncounter.WARNING; i++) {
+            check(boss.warning() && boss.clock() == i, "Предупреждение перед вторым ударом");
+            check(boss.tick(remaining, 2) == (i == BossEncounter.WARNING), "Второй удар " + type);
+        }
+        for (int i = 0; i < 120; i++) check(!boss.tick(remaining, 0), "Нет третьего удара");
+        check(boss.comboStep() == 0, "Завершение серии");
+    }
+
+    private static void cancelCombo() {
+        var boss = fight(Boss.DREADNOUGHT);
+        double remaining = enterSecondPhase(boss);
+        // Турель не нужна для первого приёма, но необходима для кругового залпа.
+        boss.damage(Part.TURRET, 1500);
+        check(boss.warning() && boss.comboStep() == 0, "Отмена только второго удара");
+        for (int i = 1; i < 225; i++) {
+            boss.tick(remaining, 0);
+            check(boss.clock() == i + 1, "Нет досрочного залпа без турели");
+        }
+        boss = fight(Boss.FLAGSHIP);
+        remaining = enterSecondPhase(boss);
+        for (int i = 0; i < 200 && boss.comboStep() == 1; i++) boss.tick(remaining, 0);
+        check(boss.comboStep() == 2, "Подготовка второго удара");
+        boss.tick(.01, 2);
+        check(boss.phase() == 3 && boss.comboStep() == 1 && boss.clock() == 1, "Смена фазы сбрасывает серию");
+        check(boss.move() == boss.phases().get(3).move(), "Новый приём вместо старого залпа");
+    }
+
     public static void run() {
+        combo(Boss.MINI, Move.PINPOINT);
+        combo(Boss.DREADNOUGHT, Move.RING_FIRE);
+        combo(Boss.FLAGSHIP, Move.CROSSFIRE);
+        cancelCombo();
         secondCycle(Boss.MINI, Move.PINPOINT, 3);
         secondCycle(Boss.DREADNOUGHT, Move.RING_FIRE, 5);
         secondCycle(Boss.FLAGSHIP, Move.CROSSFIRE, 6);

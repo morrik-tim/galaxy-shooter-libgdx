@@ -32,6 +32,7 @@ public final class BossEncounter {
     private final Move signature;
     private Move current;
     private boolean alternate;
+    private int comboStep;
     private static final int OPEN_TICKS = 45;
     private int interrupted;
     private final int moduleHp;
@@ -103,6 +104,7 @@ public final class BossEncounter {
     public double engine() { return integrity(Part.ENGINE); }
     public double reactor() { return integrity(Part.REACTOR); }
     public Move move() { return current; }
+    public int comboStep() { return comboStep; }
     public double projector() { return integrity(Part.SHIELD); }
     public double turret() { return integrity(Part.TURRET); }
     public double hangar() { return integrity(Part.HANGAR); }
@@ -176,15 +178,27 @@ public final class BossEncounter {
         while (phase + 1 < phases.size() && remaining * 100 <= phases.get(phase + 1).startPercent()) {
             phase++;
             alternate = false;
+            comboStep = 0;
             clock = 0;
         }
         if (interrupted > 0 && --interrupted > 0) return false;
-        if (++clock > 240 - phase * 15 + (reactor() == 0 ? 90 : reactor() <= .5 ? 45 : 0)) clock = 1;
-        if (clock == 1) {
+        // Во второй и последующих фазах сближаем два приёма, сохраняя окно контратаки.
+        // Каждый удар проходит через clock == 1, чтобы заново навести орудия и показать лучи.
+        int recovery = 240 - phase * 15 + (reactor() == 0 ? 90 : reactor() <= .5 ? 45 : 0);
+        int openEnd = WARNING + duration() + OPEN_TICKS;
+        boolean followUp = comboStep == 1 && clock == openEnd;
+        if (followUp || clock >= recovery) clock = 0;
+        if (++clock == 1) {
             current = selectMove();
+            comboStep = 0;
+            if (followUp) comboStep = 2;
+            else if (phase > 0 && !alternate && current == phases.get(phase).move() && signatureEnabled())
+                comboStep = 1;
             alternate = !alternate;
             angle = direction;
             if (!available(current)) clock = 0;
+        } else if (clock > openEnd) {
+            comboStep = 0;
         }
         return enabled() && clock == WARNING + 1;
     }
@@ -214,10 +228,16 @@ public final class BossEncounter {
         hp[i] = Math.max(0, hp[i] - amount);
         if (hp[i] == 0) {
             bursts[i] = 22;
+            // Если сломали оружие продолжения, текущий независимый приём всё ещё работает.
+            if (comboStep == 1 && (!signatureEnabled() || !available(current))) {
+                comboStep = 0;
+                alternate = false;
+            }
             // Запасной приём нельзя запускать по таймеру или прицелу отменённого.
             if (clock > 0 && clock <= WARNING + duration() && !available(current)) {
                 clock = 0;
                 alternate = false;
+                comboStep = 0;
                 interrupted = OPEN_TICKS;
             }
         }

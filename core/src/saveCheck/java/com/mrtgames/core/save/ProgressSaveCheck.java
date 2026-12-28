@@ -393,6 +393,10 @@ public final class ProgressSaveCheck {
                 ticks++;
             }
             check(ticks == (boss == Boss.NONE ? 32 : 53), "Срок жизни осколков");
+            // Одинаковая геометрия не должна связывать таймеры двух взрывов.
+            var fresh = enemy.breakup();
+            for (int age = 1; age <= ticks; age++)
+                check(fresh.update() == (age == ticks), "Повторный распад корпуса " + boss);
             check(!enemy.isDead(), "Отрисовка не наносит урон");
             g.setTransform(transform);
         }

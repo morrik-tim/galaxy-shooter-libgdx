@@ -64,6 +64,52 @@ public final class SimulationProfile {
                 ns[(repeats*95-1)/100]/1e3,bytes/repeats,checksum);
     }
 
+    /** Измеряем выделения отдельно от подготовки сцены. Эффекты остаются видимы после вызова. */
+    private static void allocations() {
+        scene(24, true);
+        measure("pilot-idle", 12000, i -> {}, player::update);
+        measure("breakup-24", 600, i -> explosions.clear(), () -> {
+            for (int i = 0; i < enemies.size(); i++) explosions.add(enemies.get(i).breakup());
+        });
+        // После прогрева классов проходим все варианты: первый обход строит недостающие формы,
+        // второй позволяет отделить затраты самого эффекта от разового заполнения кэша.
+        var variants = new ArrayList<Enemy>(1024);
+        for (int kind = 0; kind < 4; kind++) {
+            for (int rotation = 0; rotation < 256; rotation++) {
+                variants.add(new Enemy(new ShipSpec(ShipSpec.Role.TANK, Math.min(kind + 1, 3),
+                        ShipSpec.Rarity.COMMON, Set.of(), kind == 3 ? ShipSpec.Boss.FLAGSHIP : ShipSpec.Boss.NONE,
+                        0, rotation), 100));
+            }
+        }
+        explosions.ensureCapacity(variants.size());
+        for (int pass = 1; pass <= 2; pass++) {
+            explosions.clear();
+            long before = memory.getCurrentThreadAllocatedBytes();
+            for (int i = 0; i < variants.size(); i++) explosions.add(variants.get(i).breakup());
+            long allocated = memory.getCurrentThreadAllocatedBytes() - before;
+            System.out.printf(Locale.ROOT, "SHAPES,pass-%d,%d,%d%n", pass, variants.size(), allocated);
+        }
+        explosions.clear();
+        measure("rings-24", 600, i -> explosions.clear(), () -> {
+            for (int i = 0; i < 24; i++)
+                explosions.add(new com.mrtgames.core.effects.Explosion(i, i, 2, 40));
+        });
+        measure("fire-60", 3000, i -> bullets.clear(), () -> {
+            for (int i = 0; i < 60; i++) bullets.add(new Bullet(i, 100, 100, player.progress()));
+        });
+        for (int size : new int[]{60, 300, 1000}) {
+            measure("expire-" + size, 1200, i -> {
+                bullets.clear();
+                for (int n = 0; n < size; n++)
+                    bullets.add(new Bullet(270, n, n % 3 == 0 ? 0 : 100, player.progress()));
+            }, () -> {
+                bullets.removeIf(Bullet::update);
+                checksum = checksum * 31 + bullets.size();
+                if (!bullets.isEmpty()) checksum += (long) bullets.get(bullets.size()-1).getX();
+            });
+        }
+    }
+
     public static void main(String[] args) {
         if (!GameDataDirectory.resolve("progress.sav").getParent().endsWith("simulation-profile"))
             throw new IllegalStateException("Запускайте через :core:profileSimulation");
@@ -72,6 +118,10 @@ public final class SimulationProfile {
         player = new Player() { @Override public boolean isVulnerable() { return false; } };
         if (args.length == 1 && args[0].equals("ai")) {
             com.mrtgames.core.simulation.FleetProfile.run();
+            return;
+        }
+        if (args.length == 1 && args[0].equals("allocations")) {
+            allocations();
             return;
         }
         player.progress().upgrade(Perk.PIERCE);

@@ -2,11 +2,9 @@ package com.mrtgames.lwjgl3;
 
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
-import com.mrtgames.core.main.GalaxyShooterGame;
+import com.mrtgames.core.main.CoopApplication;
 import com.mrtgames.core.main.GameDataDirectory;
 import com.mrtgames.core.main.Diagnostics;
-import com.mrtgames.core.main.GamePanel;
-import com.mrtgames.core.screens.menu.MainMenu;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -33,15 +31,7 @@ public final class Lwjgl3Launcher {
                 showLaunchError("Эта копия Galaxy Shooter уже запущена или обновляется.");
                 return;
             }
-            if (GitHubUpdateChecker.checkAndUpdate()) {
-                do {
-                    MainMenu.lanRequested = false;
-                    runGame();
-                    if (!MainMenu.lanRequested) break;
-                    LanDialog.open();
-                    GamePanel.states = GamePanel.STATES.MENUDEF;
-                } while (true);
-            }
+            if (GitHubUpdateChecker.checkAndUpdate()) runGame();
         } catch (RuntimeException | LinkageError failure) {
             failure.printStackTrace();
             try {
@@ -77,10 +67,20 @@ public final class Lwjgl3Launcher {
         String icons = "com/mrtGames/res/img/logo";
         configuration.setWindowIcon(com.badlogic.gdx.Files.FileType.Classpath,
                 icons + "-16.png", icons + "-32.png", icons + "-48.png", icons + ".png");
-        configuration.setFullscreenMode(Lwjgl3ApplicationConfiguration.getDisplayMode());
+        int pilot = Integer.getInteger("galaxy.testPilot", 0);
+        var display = Lwjgl3ApplicationConfiguration.getDisplayMode();
+        if (Boolean.getBoolean("galaxy.experimental") && (pilot == 1 || pilot == 2)) {
+            int width = display.width / 2 - 32;
+            int height = Math.min(display.height - 120, Math.max(600, width * 9 / 16));
+            configuration.setWindowedMode(width, height);
+            configuration.setWindowPosition((pilot - 1) * display.width / 2 + 16, (display.height - height) / 2);
+            configuration.setTitle("Galaxy Shooter Lab / P" + pilot);
+            configuration.setPreferencesConfig(GameDataDirectory.resolve("preferences").toString(),
+                    com.badlogic.gdx.Files.FileType.Absolute);
+        } else configuration.setFullscreenMode(display);
         configuration.setResizable(true);
         configuration.useVsync(true);
         configuration.setForegroundFPS(60);
-        new Lwjgl3Application(new GalaxyShooterGame(), configuration);
+        new Lwjgl3Application(new CoopApplication(), configuration);
     }
 }

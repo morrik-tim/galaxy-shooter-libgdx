@@ -26,7 +26,13 @@ public final class CoopLab extends ApplicationAdapter {
     private float elapsed;
     private boolean started;
 
-    private CoopLab(LanRoom room, boolean host) { this.room = room; this.host = host; }
+    CoopLab(LanRoom room, boolean host) { this.room = room; this.host = host; }
+
+    private boolean waitForRelease;
+    void startMatch() {
+        started = true;
+        waitForRelease = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
+    }
 
     public static void main(String[] args) throws Exception {
         boolean online = args.length == 3 && args[2].equals("online");
@@ -62,7 +68,9 @@ public final class CoopLab extends ApplicationAdapter {
         if (Gdx.input.isKeyPressed(Input.Keys.A)) keys |= 2;
         if (Gdx.input.isKeyPressed(Input.Keys.S)) keys |= 4;
         if (Gdx.input.isKeyPressed(Input.Keys.D)) keys |= 8;
-        if (Gdx.input.isButtonPressed(Input.Buttons.LEFT) || Gdx.input.isKeyPressed(Input.Keys.SPACE)) keys |= 16;
+        boolean pressed = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
+        if (!pressed) waitForRelease = false;
+        if ((pressed && !waitForRelease) || Gdx.input.isKeyPressed(Input.Keys.SPACE)) keys |= 16;
         room.controls = new LanRoom.Input(keys, Math.max(0, Math.min(1273, (int)cursor.x)),
                 Math.max(0, Math.min(600, 600 - (int)cursor.y)));
         if (host && Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) started = true;

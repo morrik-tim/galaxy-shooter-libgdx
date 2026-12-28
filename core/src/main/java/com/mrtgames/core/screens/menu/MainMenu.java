@@ -69,7 +69,6 @@ public class MainMenu {
         if (mouseClicked && lanEnabled() && lanHovered()) {
             GamePanel.leftMouse = false;
             lanRequested = true;
-            Gdx.app.exit();
             return;
         }
         if (mouseClicked && UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 265, 192, 130, 54)) {

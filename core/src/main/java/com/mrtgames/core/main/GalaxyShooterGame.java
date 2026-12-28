@@ -131,6 +131,23 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         ships.beginFrame(GameSettings.detail());
     }
 
+    /** Сетевой экран использует тот же масштаб, шрифты и фон, что и главное меню. */
+    public void drawLobby(java.util.function.Consumer<UiCanvas> screen) {
+        menuViewport.unproject(pointerPosition.set(Gdx.input.getX(), Gdx.input.getY(), 0f));
+        GamePanel.mouseX = Math.round(pointerPosition.x);
+        GamePanel.mouseY = Math.round(pointerPosition.y);
+        ScreenUtils.clear(.004f, .006f, .016f, 1);
+        renderSpaceBackdrop(Gdx.graphics.getDeltaTime());
+        beginMenu();
+        screen.accept(ui);
+        batch.end();
+    }
+
+    public void resumeMenu() {
+        leftWasDown = Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT);
+        GamePanel.enter = GamePanel.leftMouse = false;
+    }
+
     private void beginMenu() {
         menuViewport.apply();
         batch.setProjectionMatrix(menuViewport.getCamera().combined);

@@ -204,7 +204,9 @@ public class GamePanel
         this.titleTimer += (long) (clampedDelta * 1_000_000_000L);
         ++this.fps;
         if (this.titleTimer >= 1_000_000_000L) {
-            if (Gdx.graphics != null) Gdx.graphics.setTitle("Galaxy Shooter " + GameVersion.VERSION + "|FPS: " + this.fps
+            int pilot = Integer.getInteger("galaxy.testPilot", 0);
+            String prefix = (pilot == 1 || pilot == 2) ? "Galaxy Shooter Lab / P" + pilot + " / " : "Galaxy Shooter ";
+            if (Gdx.graphics != null) Gdx.graphics.setTitle(prefix + GameVersion.VERSION + "|FPS: " + this.fps
                     + "|UPD: " + this.updates + "|UPDL: 0|");
             this.titleTimer %= 1_000_000_000L;
             this.fps = 0;

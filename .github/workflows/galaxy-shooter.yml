@@ -43,7 +43,7 @@ jobs:
         id: package
         shell: pwsh
         run: |
-          $channel = if ($env:GITHUB_REF_NAME -clike 'lab-v*' -or $env:GITHUB_REF_NAME -eq 'experiment/ship-progression') { 'experimental' } else { 'stable' }
+          $channel = if ($env:GITHUB_REF_NAME -clike 'lab-v*' -or $env:GITHUB_REF_NAME -eq 'lab') { 'experimental' } else { 'stable' }
           .\lwjgl3\package-windows.ps1 -Channel $channel -JdkHome $env:JAVA_HOME -WixHome ''
           $base = "Galaxy-Shooter-${{ steps.version.outputs.number }}"
           Set-Location lwjgl3/build/distributions

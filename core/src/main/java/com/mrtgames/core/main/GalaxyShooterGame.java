@@ -384,6 +384,17 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
 
     /** Адаптирует клавиатуру и мышь LibGDX к действиям восстановленной игры. */
     private final class LegacyInput extends InputAdapter {
+        private boolean scoresOpen() {
+            return GamePanel.scores != null && GamePanel.scores.open()
+                    && (GamePanel.states == GamePanel.STATES.GAMEOVER || GamePanel.states == GamePanel.STATES.MENUDEF);
+        }
+
+        @Override public boolean keyTyped(char character) {
+            if (report != null || !scoresOpen()) return false;
+            GamePanel.scores.type(character);
+            return true;
+        }
+
         /** Начинает движение/стрельбу при удержании клавиш и обрабатывает команды меню. */
         @Override
         public boolean keyDown(int keycode) {
@@ -392,6 +403,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 captureRequested = true;
                 return true;
             }
+            if (scoresOpen()) return true;
             if (Controls.open) { Controls.capture(keycode); return true; }
             if (GameSettings.open) return true;
             if (GamePanel.player == null) return false;
@@ -424,6 +436,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 if (keycode == Keys.ESCAPE) closeReport();
                 return true;
             }
+            if (scoresOpen()) { GamePanel.scores.release(keycode); return true; }
             if (Controls.open) return true;
             if (GameSettings.open) {
                 GameSettings.onKeyReleased(keycode);

@@ -98,6 +98,7 @@ public class GamePanel
     public static MainMenu mainMenu;
     public static Menu menu;
     public static GameOver gameOver;
+    public static com.mrtgames.core.screens.menu.ScoreBoard scores;
     static EvolutionMenu evolutionMenu;
     public static com.mrtgames.core.screens.menu.PartsMenu partsMenu;
     public static final ShipReport shipReport = new ShipReport();
@@ -152,6 +153,7 @@ public class GamePanel
         mainMenu = new MainMenu();
         menu = new Menu();
         gameOver = new GameOver();
+        scores = new com.mrtgames.core.screens.menu.ScoreBoard(savedProfile.scores());
         enter = false;
         leftMouse = false;
         this.simulation.reset();

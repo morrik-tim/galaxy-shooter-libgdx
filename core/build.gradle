@@ -18,7 +18,7 @@ sourceSets.main.resources.exclude 'com/mrtGames/res/img/pickups.png'
 // Проверка миграции работает без запуска окна игры и без внешних тестовых библиотек.
 sourceSets {
     saveCheck {
-        compileClasspath += sourceSets.main.output
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.runtimeClasspath
     }
 }

@@ -169,6 +169,13 @@ public final class InterfaceCheck {
         var before=getSavedProgress();
         states=STATES.MENUDEF;
         capture("main");
+        mouseX = 265;
+        mouseY = 192;
+        leftMouse = true;
+        mainMenu.update();
+        if (!scores.open()) throw new AssertionError("Scores button");
+        capture("scores");
+        scores.release(com.badlogic.gdx.Input.Keys.ESCAPE);
         GameSettings.open=true;
         var prefs=Gdx.app.getPreferences("GalaxyShooterSettings");
         prefs.putString("graphicsQuality","UNKNOWN");
@@ -368,6 +375,14 @@ public final class InterfaceCheck {
         capture("evolution");
         evolutionMenu=null;
         states=STATES.GAMEOVER;
+        scores.finish(GameMode.HARDCORE, 123456, 210);
+        var inputProcessor = Gdx.input.getInputProcessor();
+        for (char c : "Пилот-Jet_99".toCharArray()) inputProcessor.keyTyped(c);
+        capture("pilot");
+        inputProcessor.keyUp(com.badlogic.gdx.Input.Keys.ENTER);
+        capture("ranking");
+        inputProcessor.keyUp(com.badlogic.gdx.Input.Keys.ESCAPE);
+        if (scores.open()) throw new AssertionError("Scores navigation");
         capture("game-over");
         mouseX = 200;
         mouseY = 494;

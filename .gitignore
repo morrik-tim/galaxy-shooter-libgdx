@@ -11,3 +11,4 @@ progress.sav.*.tmp
 *.iml
 reports/GalaxyShooter-*.zip
 reports/crash-*.txt
+*.sav.*.scores

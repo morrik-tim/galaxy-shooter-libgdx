@@ -164,6 +164,7 @@ public final class GameSimulation {
             // Удержание огня в момент гибели не должно нажать кнопку на экране поражения.
             GamePanel.leftMouse = false;
             GamePanel.states = GamePanel.STATES.GAMEOVER;
+            GamePanel.scores.finish(GamePanel.getGameMode(), GamePanel.player.getScore(), getWaveNumber());
         }
         GamePanel.explosions.removeIf(FINISHED_EXPLOSION);
         GamePanel.pickupEffects.removeIf(FINISHED_PICKUP_EFFECT);

@@ -48,6 +48,30 @@ public final class ProgressSaveCheck {
         Files.writeString(file, original);
     }
 
+    private static void checkArcadeScores(Path file) throws IOException {
+        var board = new com.mrtgames.core.screens.menu.ScoreBoard(new ProgressSave(file).scores());
+        board.finish(GameMode.HARDCORE, 250, 12);
+        "Ёж-77!".chars().forEach(c -> board.type((char)c));
+        board.release(com.badlogic.gdx.Input.Keys.BACKSPACE);
+        board.release(com.badlogic.gdx.Input.Keys.ENTER);
+        board.release(com.badlogic.gdx.Input.Keys.ENTER);
+        var scores = new ProgressSave(file).scores();
+        var first = new ArcadeScores.Entry("Ёж-7", 250, 12);
+        check(!board.open() && scores.top(GameMode.HARDCORE).equals(java.util.List.of(first)),
+                "Ввод имени и однократное сохранение");
+        board.finish(GameMode.EASY, 0, 1);
+        board.release(com.badlogic.gdx.Input.Keys.ENTER);
+        check(scores.top(GameMode.EASY).size() == 1 && scores.top(GameMode.NORMAL).isEmpty(),
+                "Гость и разделение сложностей");
+        check(scores.append(GameMode.HARDCORE, first) == 2, "Равные результаты");
+        check(scores.append(GameMode.HARDCORE, new ArcadeScores.Entry("Pilot", 250, 13)) == 1,
+                "При равных очках важнее волна");
+        for (int i = 0; i < 15; i++) scores.append(GameMode.HARDCORE, new ArcadeScores.Entry("Test", i, 20));
+        var top = new ProgressSave(file).scores().top(GameMode.HARDCORE);
+        check(top.size() == 10 && top.get(0).wave() == 13 && top.get(9).score() == 8,
+                "Первая десятка после перезапуска");
+    }
+
     public static void main(String[] args) throws IOException {
         checkHullDamage();
         ArenaCheck.run();
@@ -56,6 +80,7 @@ public final class ProgressSaveCheck {
         Path score = dir.resolve("rec.score");
         Path legacy = dir.resolve("rec.txt");
         try {
+            checkArcadeScores(file);
             Files.writeString(legacy, "150");
             Files.writeString(score, "123");
             Files.writeString(file, "1|7|60|3|1|0|4");
@@ -220,6 +245,7 @@ public final class ProgressSaveCheck {
             Files.deleteIfExists(legacy);
             Files.deleteIfExists(score);
             Files.deleteIfExists(file);
+            for (GameMode mode : GameMode.values()) Files.deleteIfExists(dir.resolve("progress.sav." + mode + ".scores"));
             Files.delete(dir);
         }
     }

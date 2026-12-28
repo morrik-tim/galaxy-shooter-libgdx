@@ -20,6 +20,7 @@ public class GameOver {
 
     /** Обрабатывает перезапуск, возврат в меню или выход после завершения забега. */
     public void update() {
+        if (GamePanel.scores.open()) { GamePanel.scores.update(); return; }
         if (GamePanel.shipReport.openIfClicked(494)) return;
         int centerX = GamePanel.WIDTH / 2;
         restartHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, RESTART_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
@@ -40,6 +41,7 @@ public class GameOver {
 
     /** Рисует поражение, счёт и три доступные кнопки. */
     public void draw(UiCanvas g) {
+        if (GamePanel.scores.open()) { GamePanel.scores.draw(g); return; }
         int centerX = GamePanel.WIDTH / 2;
         int centerY = GamePanel.HEIGHT / 2;
         UiTheme.drawPanel(g, centerX, centerY, 340, 460);

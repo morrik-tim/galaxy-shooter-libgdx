@@ -29,12 +29,12 @@ public final class CoopLab extends ApplicationAdapter {
     private CoopLab(LanRoom room, boolean host) { this.room = room; this.host = host; }
 
     public static void main(String[] args) throws Exception {
-        InetAddress address = InetAddress.getByName(args[0]);
+        boolean online = args.length == 3 && args[2].equals("online");
         boolean host = args[1].equals("host");
         if (!host && !args[1].equals("join")) throw new IllegalArgumentException("host / join");
-        try (var room = new LanRoom(address, host)) {
+        try (var room = online ? new LanRoom(args[0]) : new LanRoom(InetAddress.getByName(args[0]), host)) {
             var cfg = new Lwjgl3ApplicationConfiguration();
-            cfg.setTitle("Galaxy Shooter LAN / " + args[1] + " / " + address.getHostAddress());
+            cfg.setTitle(online ? "Galaxy Shooter / " + room.code : "Galaxy Shooter LAN / " + args[0]);
             cfg.setWindowedMode(1060, 550);
             cfg.setForegroundFPS(60);
             cfg.disableAudio(true);
@@ -66,7 +66,7 @@ public final class CoopLab extends ApplicationAdapter {
         room.controls = new LanRoom.Input(keys, Math.max(0, Math.min(1273, (int)cursor.x)),
                 Math.max(0, Math.min(600, 600 - (int)cursor.y)));
         if (host && Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) started = true;
-        if (host && started) {
+        if (host && started && room.error == null) {
             elapsed += Math.min(.1f, Gdx.graphics.getDeltaTime());
             while (elapsed >= 1f/60) {
                 battle.step(room);
@@ -112,6 +112,10 @@ public final class CoopLab extends ApplicationAdapter {
             shapes.end();
         }
         batch.begin();
+        if (room.code != null) {
+            font.setColor(Color.GOLD);
+            font.draw(batch, "ROOM   " + room.code, 1060, 645);
+        }
         font.setColor(COLORS[Math.min(3, room.slot)]);
         font.draw(batch, "P" + (room.slot+1) + "   " + status, 16, 645);
         font.setColor(Color.WHITE);

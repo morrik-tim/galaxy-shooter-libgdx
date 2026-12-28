@@ -25,7 +25,17 @@ final class LanRoom implements AutoCloseable {
     private final ServerSocket server;
     private final Socket client;
 
+    final String code;
+
+    LanRoom(String invite) throws IOException, java.security.GeneralSecurityException {
+        server = null;
+        var relay = new OnlineRelay(this, invite);
+        code = relay.code;
+        client = relay.start();
+    }
+
     LanRoom(InetAddress address, boolean hosting) throws IOException {
+        code = null;
         if (!address.isSiteLocalAddress() && !address.isLoopbackAddress())
             throw new IOException("Use a private LAN address");
         if (hosting) {
@@ -39,7 +49,7 @@ final class LanRoom implements AutoCloseable {
         }
     }
 
-    private static void start(Runnable task) {
+    static void start(Runnable task) {
         Thread thread = new Thread(task, "coop-link");
         thread.setDaemon(true);
         thread.start();
@@ -120,7 +130,7 @@ final class LanRoom implements AutoCloseable {
         if (server != null) server.close();
         for (int i = 1; i < 4; i++) {
             Peer peer = peers.get(i);
-            if (peer != null) peer.socket.close();
+            if (peer != null && peer.socket != null) peer.socket.close();
         }
     }
 }

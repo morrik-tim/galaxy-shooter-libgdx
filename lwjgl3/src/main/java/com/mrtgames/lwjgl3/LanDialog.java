@@ -23,8 +23,8 @@ final class LanDialog {
                 return;
             } catch (Exception error) {
                 JOptionPane.showMessageDialog(null,
-                        (ru ? "Не удалось открыть LAN. Проверьте адрес хоста и порт 35461.\n"
-                                : "Could not open LAN. Check host address and port 35461.\n") + error.getMessage(),
+                        (ru ? "Проверьте соединение и код комнаты.\n"
+                                : "Check your connection and room code.\n") + error.getMessage(),
                         "Galaxy Shooter Lab", JOptionPane.ERROR_MESSAGE);
                 if (!(error instanceof java.io.IOException)) return;
             }
@@ -32,6 +32,26 @@ final class LanDialog {
     }
 
     private static String[] choose(boolean ru) throws SocketException {
+        Object[] modes = {ru ? "Интернет" : "Internet", "LAN", ru ? "Назад" : "Back"};
+        int mode = JOptionPane.showOptionDialog(null, ru ? "Выберите подключение" : "Choose connection",
+                "Galaxy Shooter Lab", JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, modes, modes[0]);
+        if (mode < 0 || mode == 2) return null;
+        if (mode == 0) {
+            var code = new JTextField(12);
+            Object[] items = {ru ? "Создайте комнату или введите код друга." : "Create a room or enter a friend's code.",
+                    code, ru ? "Код появится в окне игры. Хост начинает бой клавишей Enter." :
+                    "Share the code shown in the game. The host presses Enter to start."};
+            Object[] choices = ru ? new String[]{"Создать", "Войти", "Назад"} : new String[]{"Host", "Join", "Back"};
+            while (true) {
+                int role = JOptionPane.showOptionDialog(null, items, "Galaxy Shooter Online",
+                        JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, choices, choices[0]);
+                if (role < 0 || role == 2) return null;
+                if (role == 0) return new String[]{"", "host", "online"};
+                String key = code.getText().strip().toUpperCase(java.util.Locale.ROOT);
+                if (key.matches("[A-HJ-NP-Z2-9]{8}")) return new String[]{key, "join", "online"};
+                items[0] = ru ? "Введите 8 символов кода комнаты" : "Enter the 8-character room code";
+            }
+        }
         var addresses = new ArrayList<String>();
         for (var adapter : Collections.list(NetworkInterface.getNetworkInterfaces())) {
             if (!adapter.isUp()) continue;

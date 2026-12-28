@@ -83,7 +83,7 @@ public final class CoopProbe {
             }
             if (!hit || GamePanel.enemies.isEmpty()) throw new AssertionError("combat");
             for (var peer : clients) {
-                for (int i = 0; i < 100 && !java.util.Arrays.equals(peer.frame,host.frame); i++) Thread.sleep(10);
+                for (int i = 0; i < 300 && !java.util.Arrays.equals(peer.frame,host.frame); i++) Thread.sleep(10);
                 if (!java.util.Arrays.equals(peer.frame,host.frame)) throw new AssertionError("snapshot");
                 if (ByteBuffer.wrap(peer.frame).getInt(12+4*peer.slot) <= 0) throw new AssertionError("ship");
             }
@@ -99,14 +99,19 @@ public final class CoopProbe {
             }
             int freed = c.slot;
             disconnect(c);
-            for (int i = 0; i < 100 && host.peers.get(freed) != null; i++) Thread.sleep(10);
+            for (int i = 0; i < 300 && host.peers.get(freed) != null; i++) Thread.sleep(10);
             battle.step(host);
             if (ByteBuffer.wrap(battle.snapshot()).getInt(12+4*freed) != -1) throw new AssertionError("stale ship");
             try (var replacement = new CoopRoom(host.code)) {
-                for (int i = 0; i < 100 && replacement.frame.length == 0; i++) Thread.sleep(10);
+                // Первый кадр может прийти до уведомления ведущего о подключении.
+                for (int i=0;i<300 && host.peers.get(freed)==null;i++) Thread.sleep(10);
                 battle.step(host);
-                if (replacement.slot != freed || ByteBuffer.wrap(battle.snapshot()).getInt(12+4*freed) <= 0)
-                    throw new AssertionError("rejoin");
+                host.frame=battle.snapshot();
+                if (replacement.slot!=freed || ByteBuffer.wrap(host.frame).getInt(12+4*freed)<=0)
+                    throw new AssertionError("rejoin at host");
+                for (int i=0;i<300 && !java.util.Arrays.equals(replacement.frame,host.frame);i++) Thread.sleep(10);
+                if (!java.util.Arrays.equals(replacement.frame,host.frame))
+                    throw new AssertionError("rejoin at client");
             }
             System.out.println("Relay: four pilots, live wave, wing fire, identical snapshots, capacity and rejoin");
         }

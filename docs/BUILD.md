@@ -37,7 +37,7 @@ git push origin "refs/tags/v$version"
 
 ### Предварительные выпуски Lab
 
-Локальная сборка — `.\lwjgl3\package-windows.ps1 -Channel experimental`. Для публикации из проверенного коммита ветки `experiment/ship-progression` используйте отдельный тег.
+Локальная сборка — `.\lwjgl3\package-windows.ps1 -Channel experimental`. Для публикации из проверенного коммита ветки `lab` используйте отдельный тег.
 
 ```powershell
 $version = (Get-Content assets/com/mrtGames/res/version.txt -Raw).Trim()

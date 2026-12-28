@@ -247,6 +247,7 @@ public final class ProgressSaveCheck {
             }
             checkHullLinksAndBreach(file);
             PauseCheck.run(new ProgressSave(file));
+            com.mrtgames.core.main.BossRunCheck.run(() -> new ProgressSave(file));
             System.out.println("ProgressSave checks passed");
         } finally {
             Files.deleteIfExists(legacy);

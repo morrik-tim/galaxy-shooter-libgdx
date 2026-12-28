@@ -70,6 +70,10 @@ public final class SimulationProfile {
         resizeArena(1920,1080);
         var simulation = new GamePanel().initializeRun(new com.mrtgames.core.save.ProgressSave());
         player = new Player() { @Override public boolean isVulnerable() { return false; } };
+        if (args.length == 1 && args[0].equals("ai")) {
+            com.mrtgames.core.simulation.FleetProfile.run();
+            return;
+        }
         player.progress().upgrade(Perk.PIERCE);
         for (int[] load : new int[][]{{12,50,4000},{50,300,800},{150,1000,250},{500,3000,70},{1000,10000,25}}) {
             scene(load[0],true);

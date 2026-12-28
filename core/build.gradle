@@ -32,6 +32,7 @@ tasks.register('profileSimulation', JavaExec) {
     group = 'verification'
     classpath = sourceSets.saveCheck.runtimeClasspath
     mainClass = 'com.mrtgames.core.main.SimulationProfile'
+    if (providers.gradleProperty('profileAI').isPresent()) args 'ai'
     workingDir layout.buildDirectory.dir('simulation-profile').get().asFile
     doFirst { workingDir.mkdirs() }
 }

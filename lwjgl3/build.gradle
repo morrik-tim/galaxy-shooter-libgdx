@@ -81,3 +81,13 @@ tasks.register('profileGraphics', JavaExec) {
     workingDir layout.buildDirectory.dir('graphics-profile').get().asFile
     doFirst { workingDir.mkdirs() }
 }
+
+// Изолированное сравнение слоя искр в скрытом окне OpenGL.
+tasks.register('profileParticles', JavaExec) {
+    group = 'verification'
+    dependsOn ':core:classes'
+    classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.rendering.sprites.ParticleProfile'
+    workingDir layout.buildDirectory.dir('particle-profile').get().asFile
+    doFirst { workingDir.mkdirs() }
+}

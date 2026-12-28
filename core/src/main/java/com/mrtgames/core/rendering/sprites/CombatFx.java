@@ -7,7 +7,7 @@ import java.util.function.Consumer;
 
 /** Маски создаются один раз. В кадре меняются только координаты, размеры и оттенки. */
 public final class CombatFx {
-    private static final BufferedImage DOT = bake(64, g -> g.fillOval(-30,-30,60,60));
+    static final BufferedImage DOT = bake(64, g -> g.fillOval(-30,-30,60,60));
     private static final BufferedImage HALO = bake(64,g->{
         g.setPaint(new RadialGradientPaint(0,0,32,new float[]{0,.35f,1},
                 new Color[]{Color.WHITE,new Color(255,255,255,97),new Color(255,255,255,0)}));

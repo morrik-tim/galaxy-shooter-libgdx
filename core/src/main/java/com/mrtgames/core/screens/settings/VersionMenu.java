@@ -79,7 +79,9 @@ public final class VersionMenu {
                 if (source != null && source.installed()) browse(!browsingLab);
                 else { switchChannel.run(); show(); }
             }
+
             catch (RuntimeException e) { message = "cannot_switch_check_save_folder"; }
+
             return;
         }
         if (builds.isEmpty()) return;
@@ -110,11 +112,13 @@ public final class VersionMenu {
 
     static void draw(UiCanvas g) {
         UiTheme.drawPanel(g, 200, 300, 366, 540);
+
         UiTheme.drawTitle(g, tr("versions"), 200, 84, UiTheme.CYAN);
         line(g, 111, tr("current_build") + "   " + GameVersion.VERSION + (lab() ? " LAB" : ""));
         if (!confirm) CHANNEL.draw(g, browsingLab ? tr("channel_experimental") : tr("channel_stable"));
         else line(g, 153, source.installed() ? tr("game_will_close_and_restart") : tr("opens_windows_setup_lab_unchanged"));
         line(g, 194, confirm ? (source.installed() ? tr("save_backup_before_install") : tr("may_replace_your_installed_game")) : tr("switch_channel_separate_saves"));
+
         if (!builds.isEmpty()) {
             var build = builds.get(index);
             line(g, 247, (build.experimental() ? tr("pre_release") : tr("release")) + "   /   " + (index + 1) + " " + tr("of") + " " + builds.size());

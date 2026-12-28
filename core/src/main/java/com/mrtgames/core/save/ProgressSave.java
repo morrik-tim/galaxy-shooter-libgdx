@@ -39,6 +39,12 @@ public final class ProgressSave {
         this(GameDataDirectory.resolve(GameDataDirectory.profileName()));
     }
 
+    /** Сетевой стенд не использует профили одиночных забегов. */
+    public static ProgressSave coop() throws IOException {
+        Path dir = Files.createDirectories(GameDataDirectory.resolve("coop-lab"));
+        return new ProgressSave(dir.resolve("progress.sav"));
+    }
+
     ProgressSave(Path file) {
         this(file, System::nanoTime);
     }

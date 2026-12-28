@@ -5,6 +5,8 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.mrtgames.core.main.GalaxyShooterGame;
 import com.mrtgames.core.main.GameDataDirectory;
 import com.mrtgames.core.main.Diagnostics;
+import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.screens.menu.MainMenu;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -31,7 +33,15 @@ public final class Lwjgl3Launcher {
                 showLaunchError("Эта копия Galaxy Shooter уже запущена или обновляется.");
                 return;
             }
-            if (GitHubUpdateChecker.checkAndUpdate()) runGame();
+            if (GitHubUpdateChecker.checkAndUpdate()) {
+                do {
+                    MainMenu.lanRequested = false;
+                    runGame();
+                    if (!MainMenu.lanRequested) break;
+                    LanDialog.open();
+                    GamePanel.states = GamePanel.STATES.MENUDEF;
+                } while (true);
+            }
         } catch (RuntimeException | LinkageError failure) {
             failure.printStackTrace();
             try {

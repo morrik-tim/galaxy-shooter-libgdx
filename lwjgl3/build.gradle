@@ -95,12 +95,13 @@ tasks.register('profileParticles', JavaExec) {
     doFirst { workingDir.mkdirs() }
 }
 
-// Изолированный сетевой стенд. Не входит в установщик.
+// Запуск LAN из исходников и проверка транспорта.
 tasks.register('coopLab', JavaExec) {
     group = 'application'
     dependsOn ':core:classes'
     classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
-    mainClass = 'com.mrtgames.core.main.CoopLab'
+    mainClass = providers.gradleProperty('lanRole').getOrElse('host') == 'probe' ?
+            'com.mrtgames.core.main.CoopProbe' : 'com.mrtgames.core.main.CoopLab'
     args providers.gradleProperty('lanHost').getOrElse('127.0.0.1'),
             providers.gradleProperty('lanRole').getOrElse('host')
     workingDir layout.buildDirectory.dir('coop-lab').get().asFile

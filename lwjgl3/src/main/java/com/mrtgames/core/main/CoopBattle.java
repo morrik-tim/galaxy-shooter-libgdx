@@ -10,6 +10,7 @@ import static com.mrtgames.core.main.GamePanel.*;
 
 /** Прототип сопровождения. Командир ведёт забег, ведомые добавляют огонь в общую симуляцию. */
 final class CoopBattle {
+    private final GamePanel panel = new GamePanel();
     private final GameSimulation sim;
     private final Player[] ships = new Player[4];
     private final LanRoom.Peer[] links = new LanRoom.Peer[4];
@@ -17,14 +18,16 @@ final class CoopBattle {
     private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     private final DataOutputStream out = new DataOutputStream(bytes);
 
-    CoopBattle() {
-        if (!GameDataDirectory.resolve("progress.sav").getParent().endsWith("coop-lab"))
-            throw new IllegalStateException("Start with :lwjgl3:coopLab");
-        sim = new GamePanel().initializeRun(new ProgressSave());
+    CoopBattle() throws IOException {
+        var profile = ProgressSave.coop();
+        if (!profile.ready()) throw new IOException(profile.statusMessage());
+        sim = panel.initializeRun(profile);
         resizeArena(1280, 720);
         restartRun();
         ships[0] = player;
     }
+
+    void close() { panel.dispose(); }
 
     private static void control(Player pilot, LanRoom.Input input) {
         mouseX = input.x();

@@ -27,6 +27,11 @@ public class MainMenu {
     private static final int CONTINUE_BUTTON_Y = 352;
     private static final int NEW_GAME_BUTTON_Y = 408;
     private static final int SAVED_EXIT_BUTTON_Y = 464;
+    public static boolean lanRequested;
+    private static boolean lanEnabled() { return Boolean.getBoolean("galaxy.experimental"); }
+    private static boolean lanHovered() {
+        return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, GamePanel.WIDTH / 2, 510, BUTTON_WIDTH, 32);
+    }
     private boolean startHovered;
     private boolean continueHovered;
     private boolean newGameHovered;
@@ -61,6 +66,12 @@ public class MainMenu {
 
         Sfx.hover(modeHovered ? 1 : controlsHovered ? 2 : startHovered || continueHovered ? 3
                 : newGameHovered ? 4 : exitHovered ? 5 : 0);
+        if (mouseClicked && lanEnabled() && lanHovered()) {
+            GamePanel.leftMouse = false;
+            lanRequested = true;
+            Gdx.app.exit();
+            return;
+        }
         if (mouseClicked && UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 265, 192, 130, 54)) {
             GamePanel.scores.browse(GamePanel.getSelectedMode());
         } else if (modeHovered && mouseClicked) {
@@ -118,9 +129,12 @@ public class MainMenu {
             UiTheme.drawButton(g, tr("exit"), centerX, SAVED_EXIT_BUTTON_Y,
                     BUTTON_WIDTH, SAVED_BUTTON_HEIGHT, exitHovered, false);
         }
-        String controls = tr("mouse_aim_settings_for_controls");
-        UiTheme.drawCenteredText(g, controls, centerX, 512,
-                UiTheme.SMALL_FONT, UiTheme.MUTED);
+        if (lanEnabled()) {
+            UiTheme.drawButton(g, tr("coop.lan"), centerX, 510, BUTTON_WIDTH, 32, lanHovered(), false);
+        } else {
+            UiTheme.drawCenteredText(g, tr("mouse_aim_settings_for_controls"), centerX, 512,
+                    UiTheme.SMALL_FONT, UiTheme.MUTED);
+        }
         UiTheme.drawCenteredText(g, tr("developed_by_marat"), centerX, GamePanel.HEIGHT - 43,
                 UiTheme.SMALL_FONT, new Color(205, 220, 237));
         UiTheme.drawCenteredText(g, tr("music_zarina_nugmanova"), centerX, GamePanel.HEIGHT - 22,

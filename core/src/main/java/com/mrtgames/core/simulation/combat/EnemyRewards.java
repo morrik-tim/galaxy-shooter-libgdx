@@ -34,8 +34,8 @@ final class EnemyRewards {
     private static final int CRITICAL_AMMO_WEIGHT = 64;
     private static final int ARMOR_WEIGHT = 12;
 
-    static void grant(Enemy e, long runSeed, SplittableRandom random) {
-        if (e.boss() != null) rewardBoss(e, runSeed);
+    static int grant(Enemy e, long runSeed, SplittableRandom random) {
+        int bonus = e.boss() == null ? 0 : rewardBoss(e, runSeed);
         tryDropPowerUp(e, random);
         if (random.nextDouble() < .08) GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_MISSILE, e.getX(), e.getY()));
         GamePanel.player.addScore(e.reward());
@@ -46,6 +46,7 @@ final class EnemyRewards {
         e.explode();
         applyPerks(e, firstFragment, random);
         GamePanel.explosions.add(e.breakup());
+        return bonus + e.experience();
     }
 
     /** Особый жетон выпадает дополнительно, сохраняя обычные шансы ремонта и боезапаса. */
@@ -87,7 +88,7 @@ final class EnemyRewards {
     }
 
     /** Гарантированная награда начисляется при удалении босса, отдельно от случайной добычи. */
-    private static void rewardBoss(Enemy enemy, long runSeed) {
+    private static int rewardBoss(Enemy enemy, long runSeed) {
         var player = GamePanel.player;
         int tier = enemy.spec().boss().ordinal();
         int bonus = tier * 30;
@@ -100,6 +101,7 @@ final class EnemyRewards {
         String text = tr("enemyrewards.boss") + bonus + " " + tr("enemyrewards.xp") + (repaired > 0 ? "  +" + repaired + " " + tr("enemyrewards.hp") : "")
                 + (plates > 0 ? "  +" + plates + " " + tr("enemyrewards.arm") : "") + (ammo > 0 ? "  +" + ammo + " " + tr("enemyrewards.ammo") : "");
         GamePanel.texts.add(new Text(GamePanel.fieldWidth() / 2, 100, 2200, text, UiTheme.GOLD));
+        return bonus;
     }
 
     /** С вероятностью 22% выбирает бонус по весам, исключая уже достигнутые пределы игрока. */

@@ -36,7 +36,11 @@ public final class CombatResolver {
     private final EnemyGrid grid = new EnemyGrid();
     private final ArrayList<Enemy> defeatedEnemies = new ArrayList<>();
 
+    private int earnedExperience;
+    public int earnedExperience() { return earnedExperience; }
+
     public RivalFleet resolve(RivalFleet fleet, int waveNumber, long runSeed) {
+        earnedExperience=0;
         resolveShots();
         fleet = resolveDefeats(fleet, waveNumber, runSeed);
         return resolveImpact(fleet, waveNumber);
@@ -222,7 +226,7 @@ public final class CombatResolver {
                 GamePanel.texts.add(new Text(e.getX(), e.getY(), 1800, rival.name() + "  +" + bounty, UiTheme.GOLD));
                 fleet = fleet.record(rival, new RivalFleet.Meeting(waveNumber, RivalFleet.Outcome.DESTROYED, false));
             }
-            EnemyRewards.grant(e, runSeed, rewards);
+            earnedExperience+=EnemyRewards.grant(e, runSeed, rewards);
         }
         defeatedEnemies.clear();
         return fleet;

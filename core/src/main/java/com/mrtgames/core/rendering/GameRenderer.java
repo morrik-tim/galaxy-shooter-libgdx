@@ -300,7 +300,10 @@ public final class GameRenderer {
         drawStatusBar(g, power, 100 - player.energyPercent(), 100, statusX + 128, statusY,
                 emp || player.reservePower() ? UiTheme.DANGER : player.getShifting() ? UiTheme.GOLD : UiTheme.CYAN);
         g.translate(-inset, 0);
-        int pauseX = width - 24;
+        drawPause(g,width-24,bottomCenterY,pauseButtonHovered);
+    }
+
+    static void drawPause(UiCanvas g,int pauseX,int bottomCenterY,boolean pauseButtonHovered) {
         UiTheme.drawButton(g, "", pauseX, bottomCenterY, PAUSE_BUTTON_WIDTH, PAUSE_BUTTON_HEIGHT,
                 pauseButtonHovered, false);
         g.setColor(UiTheme.CYAN);
@@ -312,24 +315,30 @@ public final class GameRenderer {
     private void drawFlightBar(UiCanvas g, int width) {
         var player = GamePanel.player;
         var ship = player.progress();
-        int columns = GamePanel.isHardcoreRun() ? 9 : 8;
+        drawFlightBar(g,width,readouts,GamePanel.isHardcoreRun(),ship.breachThroughWave()>0,
+                ship.hp()/(double)ship.maxHp(),ship.ready()?1:ship.xp()/(double)ship.required(),
+                player.getAmmo()==0,heatColor(),player.heatPercent(),player.thrustFactor()<1);
+    }
+
+    static void drawFlightBar(UiCanvas g, int width, HudReadouts readouts, boolean limited, boolean leak,
+                              double health, double experience, boolean empty, Color heatColor, int heat, boolean heavy) {
+        int columns = limited ? 9 : 8;
         int column = 0;
-        boolean leak = ship.breachThroughWave() > 0;
         drawMetric(g, width, columns, column++, leak ? tr("leak") : tr("hull"), readouts.hull,
-                leak ? UiTheme.DANGER : LIFE_COLOR, ship.hp() / (double) ship.maxHp());
+                leak ? UiTheme.DANGER : LIFE_COLOR, health);
         drawMetric(g, width, columns, column++, tr("armor"), readouts.armor, UiTheme.GOLD, -1);
         drawMetric(g, width, columns, column++, tr("wave"), readouts.wave, UiTheme.CYAN, -1);
         drawMetric(g, width, columns, column++, tr("score"), readouts.score, UiTheme.TEXT, -1);
         drawMetric(g, width, columns, column++, readouts.mark, readouts.level, UiTheme.CYAN,
-                ship.ready() ? 1 : ship.xp() / (double) ship.required());
-        if (GamePanel.isHardcoreRun()) {
+                experience);
+        if (limited) {
             drawMetric(g, width, columns, column++, tr("ammo"), readouts.ammo,
-                    player.getAmmo() == 0 ? UiTheme.DANGER : UiTheme.TEXT, -1);
+                    empty ? UiTheme.DANGER : UiTheme.TEXT, -1);
         }
         drawMetric(g, width, columns, column++, tr("missiles"), readouts.missiles, UiTheme.TEXT, -1);
-        drawMetric(g, width, columns, column++, readouts.thermal, readouts.heat, heatColor(), player.heatPercent()/100.0);
+        drawMetric(g, width, columns, column++, readouts.thermal, readouts.heat, heatColor, heat/100.0);
         drawMetric(g, width, columns, column, tr("load"), readouts.weight,
-                player.thrustFactor() < 1 ? UiTheme.GOLD : UiTheme.CYAN, -1);
+                heavy ? UiTheme.GOLD : UiTheme.CYAN, -1);
     }
 
     private static void drawMetric(UiCanvas g, int width, int columns, int index, String label,
@@ -412,7 +421,7 @@ public final class GameRenderer {
         g.setColor(oldColor);
     }
 
-    private static void drawSystemIcon(UiCanvas g, ShipProgress.SystemType system, int x, int y, Color color) {
+    static void drawSystemIcon(UiCanvas g, ShipProgress.SystemType system, int x, int y, Color color) {
         g.setColor(color);
         switch (system) {
             case POWER -> {
@@ -450,7 +459,7 @@ public final class GameRenderer {
     }
 
     /** Рисует короткий индикатор активного эффекта с компактной подписью. */
-    private static void drawStatusBar(UiCanvas g, String label, long elapsed, long duration,
+    static void drawStatusBar(UiCanvas g, String label, long elapsed, long duration,
             int centerX, int bottomCenterY, Color accent) {
         UiTheme.drawFitted(g, label, centerX, bottomCenterY - 2, UiTheme.LABEL_FONT, accent, 68);
         double progress = duration <= 0L ? 0.0 : 1.0 - elapsed / (double) duration;

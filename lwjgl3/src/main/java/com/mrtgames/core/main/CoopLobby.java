@@ -6,10 +6,7 @@ import com.badlogic.gdx.InputAdapter;
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
 import java.io.IOException;
-import java.net.*;
 import java.nio.ByteBuffer;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 import static com.mrtgames.core.ui.Lang.tr;
 import static com.mrtgames.core.ui.UiTheme.*;
@@ -17,34 +14,18 @@ import static com.mrtgames.core.ui.UiTheme.*;
 /** Подготовка сетевого забега. Подключение выполняется вне потока отрисовки. */
 final class CoopLobby extends InputAdapter {
     private static final int ROSTER = 0x47534c42;
-    private final List<String> addresses = new ArrayList<>();
+    private GameMode mode = GamePanel.getSelectedMode();
     private String nick = Gdx.app.getPreferences("GalaxyShooterSettings").getString("pilotName", "");
     private boolean editing;
-    private boolean online = true, connecting;
-    private int address, request, mask, hovered;
-    private String input = "", error = "", invite;
+    private boolean connecting;
+    private int request, mask, hovered;
+    private String input = "", error = "";
     private float copied;
-    LanRoom room;
+    CoopRoom room;
     boolean host, start, exit;
 
-    CoopLobby() {
-        String role=System.getProperty("galaxy.lanRole");
-        if (role!=null) {
-            online=false;
-            input=System.getProperty("galaxy.lanHost","127.0.0.1");
-            addresses.add(input);
-            connect(role.equals("host"));
-        }
-        try {
-            for (var net : java.util.Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                if (!net.isUp()) continue;
-                for (var ip : java.util.Collections.list(net.getInetAddresses()))
-                    if (ip instanceof Inet4Address && ip.isSiteLocalAddress()) addresses.add(ip.getHostAddress());
-            }
-        } catch (SocketException e) {
-            Gdx.app.error("LAN", "Cannot list interfaces", e);
-        }
-        addresses.add("127.0.0.1");
+    private String modeLabel() {
+        return tr("mode")+" "+tr(mode.name().toLowerCase(Locale.ROOT));
     }
 
     private boolean button(UiCanvas g, String title, int x, int y, int width, boolean primary) {
@@ -77,17 +58,11 @@ final class CoopLobby extends InputAdapter {
     }
 
     private void setup(UiCanvas g) {
-        if (button(g, tr("coop.online"), 123, 134, 142, online)
-                || button(g, "LAN", 277, 134, 142, !online)) {
-            online = GamePanel.mouseX < 200;
-            input = error = "";
-        }
-        if (button(g, tr("coop.nick")+"   "+nick+(editing?"|":""), 200, 185, 296, editing)) editing = !editing;
-        if (online) drawFitted(g, tr("coop.limit"), 200, 224, SMALL_FONT, MUTED, 296);
-        else if (button(g, "IP   " + addresses.get(address) + "   >", 200, 229, 296, false))
-            address = (address + 1) % addresses.size();
+        drawBadge(g,tr("coop.limit"),200,121);
+        if (button(g,tr("coop.nick")+"   "+nick+(editing?"|":""),200,171,296,editing)) editing=!editing;
+        if (button(g,modeLabel(),200,220,296,false)) mode=mode.next();
         if (button(g, tr("coop.create"), 200, 275, 296, true)) connect(true);
-        drawFitted(g, tr(online ? "coop.code" : "coop.ip"), 200, 324, BODY_FONT, CYAN, 296);
+        drawFitted(g, tr("coop.code"), 200, 324, BODY_FONT, CYAN, 296);
         g.setColor(new java.awt.Color(76,186,228,140));
         g.fillRect(52,370,176,1);
         drawFitted(g, input + (System.currentTimeMillis() % 1000 < 550 ? "|" : " "),
@@ -115,13 +90,18 @@ final class CoopLobby extends InputAdapter {
                 if (!room.names[i].equals(name)) changed = true;
                 room.names[i] = name;
             }
+            if (button(g,modeLabel(),200,347,296,false)) {
+                mode=mode.next();
+                room.mode=mode;
+                changed=true;
+            }
             if (button(g,tr(room.friendly?"coop.ffon":"coop.ffoff"),200,395,296,false)) {
                 room.friendly = !room.friendly;
                 changed = true;
             }
             if (mask != active || changed) {
                 mask = active;
-                var packet = ByteBuffer.allocate(124).putInt(ROSTER).putInt(mask).putInt(room.friendly?1:0);
+                var packet = ByteBuffer.allocate(124).putInt(ROSTER).putInt(mask).putInt(room.friendly?1:0).putInt(mode.ordinal());
                 packet.position(28);
                 for (String name:room.names)
                     for (int k=0;k<12;k++) packet.putChar(k<name.length()?name.charAt(k):' ');
@@ -134,28 +114,40 @@ final class CoopLobby extends InputAdapter {
                 if (header == ROSTER && frame.limit()>=124) {
                     mask = frame.getInt() & 15;
                     room.friendly = frame.getInt()!=0;
+                    int id=frame.getInt();
+                    if (id>=0 && id<GameMode.values().length) room.mode=mode=GameMode.values()[id];
                     frame.position(28);
                     room.readNames(frame);
                 }
-                else if (header == 1273 && frame.limit()>=136 && frame.getShort(134)==0x4753) start = true;
+                else if (header == 1273) {
+                    int id=frame.limit()>=CoopBattle.HEADER ? frame.getShort(134)-CoopBattle.VERSION : -1;
+                    if (id<0 || id>=GameMode.values().length) {
+                        close();
+                        error="coop.incompatible";
+                        return;
+                    }
+                    room.mode=GameMode.values()[id];
+                    start=true;
+                }
             }
+            drawFitted(g,modeLabel(),200,353,BUTTON_FONT,CYAN,296);
             drawFitted(g,tr(room.friendly?"coop.ffon":"coop.ffoff"),200,401,BODY_FONT,GOLD,300);
             mask |= 1 | (1 << room.slot);
         }
-        drawFitted(g, tr(online ? "coop.code" : "coop.ip"), 200, 126, BODY_FONT, MUTED, 296);
-        drawFitted(g, invite, 200, 162, VALUE_FONT, GOLD, 296);
+        drawFitted(g, tr("coop.code"), 200, 111, SMALL_FONT, MUTED, 296);
+        drawFitted(g, room.code, 200, 140, VALUE_FONT, GOLD, 296);
         copied -= Gdx.graphics.getDeltaTime();
-        if (button(g, tr(copied > 0 ? "coop.copied" : "coop.copy"), 200, 198, 246, false)) {
-            Gdx.app.getClipboard().setContents(invite);
+        if (button(g, tr(copied > 0 ? "coop.copied" : "coop.copy"), 200, 170, 246, false)) {
+            Gdx.app.getClipboard().setContents(room.code);
             copied = 2;
         }
-        drawBadge(g, tr("coop.squad") + "   " + Integer.bitCount(mask) + " / 4", 200, 241);
+        drawBadge(g, tr("coop.squad") + "   " + Integer.bitCount(mask) + " / 4", 200, 210);
         for (int i = 0; i < 4; i++) {
             boolean active = (mask & (1 << i)) != 0;
             String name = active ? room.names[i] + (i==0?" · "+tr("coop.host"):"") : tr("coop.free");
             boolean self = i == room.slot;
             drawFitted(g, "P" + (i+1) + "   " + name + (self ? "  ·  " + tr("coop.you") : ""),
-                    200, 276 + 28*i, BUTTON_FONT, active ? CoopLab.COLORS[i] : MUTED, 300);
+                    200, 244 + 24*i, BUTTON_FONT, active ? CoopLab.COLORS[i] : MUTED, 300);
         }
         if (host) {
             if (button(g, tr("coop.launch"), 200, 452, 296, true)) start = true;
@@ -165,7 +157,7 @@ final class CoopLobby extends InputAdapter {
 
     private void connect(boolean hosting) {
         if (connecting || room != null) return;
-        if (!hosting && !input.matches(online ? "[A-HJ-NP-Z2-9]{8}" : "[0-9]{1,3}(\\.[0-9]{1,3}){3}")) {
+        if (!hosting && !input.matches("[A-HJ-NP-Z2-9]{8}")) {
             error = "coop.invalid";
             return;
         }
@@ -173,11 +165,10 @@ final class CoopLobby extends InputAdapter {
         connecting = true;
         error = "";
         int ticket = ++request;
-        boolean internet = online;
-        String target = hosting ? (internet ? "" : addresses.get(address)) : input;
-        LanRoom.start(() -> {
+        String target = hosting ? "" : input;
+        CoopRoom.start(() -> {
             try {
-                LanRoom link = internet ? new LanRoom(target) : new LanRoom(parseAddress(target), hosting);
+                CoopRoom link = new CoopRoom(target);
                 Gdx.app.postRunnable(() -> {
                     if (ticket != request) { disconnect(link); return; }
                     connecting = false;
@@ -186,7 +177,7 @@ final class CoopLobby extends InputAdapter {
                     Gdx.app.getPreferences("GalaxyShooterSettings").putString("pilotName",name).flush();
                     if (hosting) room.names[0] = name.isEmpty()?"P1":name;
                     else room.nickname = name;
-                    invite = internet ? link.code : target;
+                    if (hosting) room.mode=mode;
                 });
             } catch (Exception failure) {
                 Gdx.app.postRunnable(() -> {
@@ -199,17 +190,6 @@ final class CoopLobby extends InputAdapter {
         });
     }
 
-    private static InetAddress parseAddress(String ip) throws UnknownHostException {
-        String[] parts = ip.split("\\.");
-        byte[] bytes = new byte[4];
-        for (int i = 0; i < 4; i++) {
-            int value = Integer.parseInt(parts[i]);
-            if (value > 255) throw new UnknownHostException();
-            bytes[i] = (byte)value;
-        }
-        return InetAddress.getByAddress(bytes);
-    }
-
     private void paste() {
         String value = Gdx.app.getClipboard().getContents();
         if (value == null) return;
@@ -219,11 +199,11 @@ final class CoopLobby extends InputAdapter {
 
     @Override public boolean keyTyped(char c) {
         if (editing && !connecting && room == null) {
-            if (nick.length()<12 && LanRoom.LETTERS.indexOf(c)>=0) nick+=c;
+            if (nick.length()<12 && CoopRoom.LETTERS.indexOf(c)>=0) nick+=c;
             return true;
         }
-        if (connecting || room != null || input.length() >= (online ? 8 : 15)) return false;
-        if (c >= '0' && c <= '9' || (online ? c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' : c == '.')) {
+        if (connecting || room != null || input.length() >= 8) return false;
+        if (c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') {
             input += String.valueOf(c).toUpperCase(Locale.ROOT);
             error = "";
         }
@@ -257,7 +237,7 @@ final class CoopLobby extends InputAdapter {
         room = null;
     }
 
-    private static void disconnect(LanRoom link) {
+    private static void disconnect(CoopRoom link) {
         try { link.close(); }
         catch (IOException e) { Gdx.app.error("Coop", "Disconnect failed", e); }
     }

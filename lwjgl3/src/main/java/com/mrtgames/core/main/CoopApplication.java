@@ -45,12 +45,11 @@ public final class CoopApplication extends ApplicationAdapter {
             }
         } else {
             game.render();
-            if (MainMenu.lanRequested || !game.loading() && System.getProperty("galaxy.lanRole")!=null) {
-                MainMenu.lanRequested = false;
+            if (MainMenu.coopRequested) {
+                MainMenu.coopRequested = false;
                 game.pause();
                 menuInput = Gdx.input.getInputProcessor();
                 lobby = new CoopLobby();
-                System.clearProperty("galaxy.lanRole");
                 Gdx.input.setInputProcessor(lobby);
             }
         }

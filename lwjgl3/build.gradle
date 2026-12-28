@@ -95,15 +95,12 @@ tasks.register('profileParticles', JavaExec) {
     doFirst { workingDir.mkdirs() }
 }
 
-// Запуск LAN из исходников и проверка транспорта.
+// Проверка сетевой комнаты через ретранслятор.
 tasks.register('coopLab', JavaExec) {
-    group = 'application'
+    group = 'verification'
     dependsOn ':core:classes'
     classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
-    mainClass = providers.gradleProperty('lanRole').getOrElse('host') == 'probe' ?
-            'com.mrtgames.core.main.CoopProbe' : 'com.mrtgames.core.main.CoopLab'
-    args providers.gradleProperty('lanHost').getOrElse('127.0.0.1'),
-            providers.gradleProperty('lanRole').getOrElse('host')
+    mainClass = 'com.mrtgames.core.main.CoopProbe'
     workingDir layout.buildDirectory.dir('coop-lab').get().asFile
     doFirst { workingDir.mkdirs() }
 }

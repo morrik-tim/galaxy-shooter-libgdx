@@ -125,11 +125,13 @@ public final class Evolution {
         return List.copyOf(pool.subList(0, 3));
     }
 
-    public String label() {
-        return "MK " + switch (mark()) {
+    public String label() { return label(mark()); }
+
+    public static String label(int generation) {
+        return "MK " + switch (generation) {
             case 1 -> "I"; case 2 -> "II"; case 3 -> "III"; case 4 -> "IV"; case 5 -> "V";
             case 6 -> "VI"; case 7 -> "VII"; case 8 -> "VIII"; case 9 -> "IX"; case 10 -> "X";
-            default -> Integer.toString(mark());
+            default -> Integer.toString(generation);
         };
     }
 

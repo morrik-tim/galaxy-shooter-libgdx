@@ -147,6 +147,8 @@ public final class GameSimulation {
     /** Выполняет один шаг симуляции: волны, движение, столкновения, бонусы и таймеры эффектов. */
     public void update() { update(false); }
 
+    public int earnedExperience() { return combat.earnedExperience(); }
+
     public void collectForTeammate() { pickups.collect(); }
 
     public void update(boolean cooperative) {

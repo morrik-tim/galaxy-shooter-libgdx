@@ -27,9 +27,9 @@ public class MainMenu {
     private static final int CONTINUE_BUTTON_Y = 352;
     private static final int NEW_GAME_BUTTON_Y = 408;
     private static final int SAVED_EXIT_BUTTON_Y = 464;
-    public static boolean lanRequested;
-    private static boolean lanEnabled() { return Boolean.getBoolean("galaxy.experimental"); }
-    private static boolean lanHovered() {
+    public static boolean coopRequested;
+    private static boolean coopEnabled() { return Boolean.getBoolean("galaxy.experimental"); }
+    private static boolean coopHovered() {
         return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, GamePanel.WIDTH / 2, 510, BUTTON_WIDTH, 32);
     }
     private boolean startHovered;
@@ -66,9 +66,9 @@ public class MainMenu {
 
         Sfx.hover(modeHovered ? 1 : controlsHovered ? 2 : startHovered || continueHovered ? 3
                 : newGameHovered ? 4 : exitHovered ? 5 : 0);
-        if (mouseClicked && lanEnabled() && lanHovered()) {
+        if (mouseClicked && coopEnabled() && coopHovered()) {
             GamePanel.leftMouse = false;
-            lanRequested = true;
+            coopRequested = true;
             return;
         }
         if (mouseClicked && UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 265, 192, 130, 54)) {
@@ -128,8 +128,8 @@ public class MainMenu {
             UiTheme.drawButton(g, tr("exit"), centerX, SAVED_EXIT_BUTTON_Y,
                     BUTTON_WIDTH, SAVED_BUTTON_HEIGHT, exitHovered, false);
         }
-        if (lanEnabled()) {
-            UiTheme.drawButton(g, tr("coop.lan"), centerX, 510, BUTTON_WIDTH, 32, lanHovered(), false);
+        if (coopEnabled()) {
+            UiTheme.drawButton(g, tr("coop.online"), centerX, 510, BUTTON_WIDTH, 32, coopHovered(), false);
         } else {
             UiTheme.drawCenteredText(g, tr("mouse_aim_settings_for_controls"), centerX, 512,
                     UiTheme.SMALL_FONT, UiTheme.MUTED);

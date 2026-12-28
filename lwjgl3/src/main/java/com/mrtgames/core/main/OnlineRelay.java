@@ -11,13 +11,13 @@ import java.util.Objects;
 /** Хост передаёт один кадр на всех ведомых. Отправка и приём независимы от отрисовки. */
 final class OnlineRelay {
     private static final String HOST = "217.196.103.47";
-    private final LanRoom room;
+    private final CoopRoom room;
     private final SSLSocket socket;
     private final DataInputStream in;
     private final DataOutputStream out;
     final String code;
 
-    OnlineRelay(LanRoom room, String invite) throws IOException, GeneralSecurityException {
+    OnlineRelay(CoopRoom room, String invite) throws IOException, GeneralSecurityException {
         this.room = room;
         if (!invite.isEmpty() && !invite.matches("[A-HJ-NP-Z2-9]{8}"))
             throw new IOException("Invalid room code");
@@ -57,8 +57,8 @@ final class OnlineRelay {
     }
 
     Socket start() {
-        LanRoom.start(() -> pump(true));
-        LanRoom.start(() -> pump(false));
+        CoopRoom.start(() -> pump(true));
+        CoopRoom.start(() -> pump(false));
         return socket;
     }
 
@@ -103,8 +103,8 @@ final class OnlineRelay {
             return;
         }
         var peer = room.peers.get(i);
-        if (peer == null) peer = new LanRoom.Peer(null);
-        room.receive(peer,i,new LanRoom.Input(keys,x,y));
+        if (peer == null) peer = new CoopRoom.Peer();
+        room.receive(peer,i,new CoopRoom.Input(keys,x,y));
         room.peers.set(i, peer);
     }
 }

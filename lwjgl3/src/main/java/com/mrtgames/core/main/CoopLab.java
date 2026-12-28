@@ -6,6 +6,8 @@ import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.mrtgames.core.audio.Sfx;
+import com.mrtgames.core.rendering.GameRenderer;
+import com.mrtgames.core.rendering.PilotHud;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.entities.enemy.EnemySprites;
 import com.mrtgames.core.entities.player.PlayerArt;
@@ -28,12 +30,15 @@ public final class CoopLab {
     private final OrthographicCamera camera=new OrthographicCamera();
     private final FitViewport view=new FitViewport(1273,716,camera);
     private final Vector2 cursor=new Vector2();
-    private final LanRoom room;
+    private final CoopRoom room;
     private final boolean host;
     private final GalaxyShooterGame game;
     private final BufferedImage[] hulls=new BufferedImage[4];
-    private final int[] missiles=new int[4];
-    private final int[] hp=new int[4], votes=new int[4], x=new int[4], y=new int[4], armor=new int[4], max=new int[4];
+    private final PilotHud[] pilots={new PilotHud(),new PilotHud(),new PilotHud(),new PilotHud()};
+    private final GameRenderer renderer=new GameRenderer();
+    private final int[] hp=new int[4], votes=new int[4], x=new int[4], y=new int[4];
+    private boolean pauseHover;
+    private float switchPulse;
     private final BufferedImage[][][] models=new BufferedImage[ShipSpec.Role.values().length][4][3];
     private final BufferedImage[] bosses=new BufferedImage[4];
     private CoopBattle battle;
@@ -43,24 +48,17 @@ public final class CoopLab {
     private boolean exit, waitForRelease;
     private final java.util.Random frost=new java.util.Random();
 
-    CoopLab(LanRoom room,boolean host,GalaxyShooterGame game) {
+    CoopLab(CoopRoom room,boolean host,GalaxyShooterGame game) {
         this.room=room;
         this.host=host;
         this.game=game;
-    }
-
-    public static void main(String[] args) {
-        System.setProperty("galaxy.experimental","true");
-        System.setProperty("galaxy.lanHost",args[0]);
-        System.setProperty("galaxy.lanRole",args[1]);
-        com.mrtgames.lwjgl3.Lwjgl3Launcher.main(new String[0]);
     }
 
     void create() {
         camera.setToOrtho(true,1273,716);
         GamePanel.resizeArena(1280,720);
         if (host) {
-            try { battle=new CoopBattle(); }
+            try { battle=new CoopBattle(room.mode); }
             catch (IOException e) { throw new UncheckedIOException(e); }
         }
         var original=PlayerArt.prepare(GamePanel.player,false);
@@ -95,16 +93,19 @@ public final class CoopLab {
             if (!host || phase==OVER) { exit=true; return; }
             battle.pause();
         }
-        if (host && pressed(Input.Keys.P)) battle.pause();
+        pauseHover=host && phase==PLAY && contains((int)cursor.x,(int)cursor.y,1249,686,32,32);
+        if (host && (pressed(Input.Keys.P) || pauseHover && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT))) battle.pause();
+        if (phase==PLAY && pressed(Input.Keys.F)) switchPulse=.11f;
+        else switchPulse-=Gdx.graphics.getDeltaTime();
         boolean left=Gdx.input.isButtonPressed(Input.Buttons.LEFT);
         if (!left) waitForRelease=false;
         if (phase!=PLAY) waitForRelease=true;
         int keys=key(Input.Keys.W,1)|key(Input.Keys.A,2)|key(Input.Keys.S,4)|key(Input.Keys.D,8);
-        if (!waitForRelease && (left || key(Input.Keys.SPACE,1)!=0)) keys|=16;
+        if (!pauseHover && !waitForRelease && (left || key(Input.Keys.SPACE,1)!=0)) keys|=16;
         if (phase==PLAY && (pressed(Input.Keys.C) || Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT))) missilePulse=.11f;
         else missilePulse-=Gdx.graphics.getDeltaTime();
-        room.controls=phase==LEVEL ? new LanRoom.Input(ready,1280,wave%601)
-                : new LanRoom.Input(keys,missilePulse>0?1278:Math.max(0,Math.min(1273,(int)cursor.x)),Math.max(0,Math.min(600,(int)cursor.y-56)));
+        room.controls=phase==LEVEL ? new CoopRoom.Input(ready,1280,wave%601)
+                : new CoopRoom.Input(keys,missilePulse>0?1278:switchPulse>0?1277:Math.max(0,Math.min(1273,(int)cursor.x)),Math.max(0,Math.min(600,(int)cursor.y-56)));
         float delta=Math.min(.1f,Gdx.graphics.getDeltaTime());
         if (host) {
             elapsed+=delta;
@@ -115,9 +116,9 @@ public final class CoopLab {
             }
         }
         byte[] data=room.frame;
-        if (data.length<136 || (data.length-136)%12!=0) return;
+        if (data.length<HEADER || (data.length-HEADER)%12!=0) return;
         frame=ByteBuffer.wrap(data);
-        if (frame.getInt()!=1273 || frame.getShort(134)!=0x4753) return;
+        if (frame.getInt()!=1273 || frame.getShort(134)!=VERSION+room.mode.ordinal()) return;
         wave=frame.getInt();
         score=frame.getInt();
         for (int i=0;i<4;i++) hp[i]=frame.getInt();
@@ -133,6 +134,7 @@ public final class CoopLab {
         room.friendly=frame.get()!=0;
         for (int i=0;i<4;i++) votes[i]=frame.get();
         frame.getShort();
+        for (var pilot:pilots) pilot.read(frame);
         game.drawArena(view,phase==PLAY?delta:0,this::scene,this::hud);
     }
 
@@ -145,12 +147,9 @@ public final class CoopLab {
             if (kind<4) {
                 x[kind]=px;
                 y[kind]=py+56;
-                max[kind]=Math.max(1,b);
-                armor[kind]=c&255;
-                missiles[kind]=(c&65535)>>>8;
                 fx.at(px,py,1,a,1).glow(0,r*1.3,25+3*Math.sin(tick*.5),COLORS[kind],.85);
                 fx.fire(0,r*1.6,10,20+3*Math.sin(tick*.5),COLORS[kind],.94);
-                atlas.hull(hulls[kind],px,py,2*r,a,1,Math.max(0,3-3*hp[kind]/max[kind]),false);
+                atlas.hull(hulls[kind],px,py,2*r,a,1,Math.max(0,3-3*hp[kind]/Math.max(1,b)),false);
                 if (kind==room.slot) fx.ring(r*1.8,1.3,COLORS[kind],.7);
             } else if (kind==4) {
                 int rank=b&15, boss=b>>4;
@@ -195,25 +194,17 @@ public final class CoopLab {
     }
 
     private void hud(UiCanvas g) {
-        g.setColor(new Color(4,14,32,235));
-        g.fillRect(0,0,1273,56);
-        g.fillRect(0,656,1273,60);
-        for (int i=0;i<4;i++) if (hp[i]>=0) {
-            int left=18+312*i;
-            drawFitted(g,room.names[i]+"   "+hp[i]+" HP   "+tr("armor")+" "+armor[i],left+140,26,BUTTON_FONT,COLORS[i],286);
-            g.setColor(new Color(32,53,78));
-            g.fillRoundRect(left,36,280,7,6,6);
-            g.setColor(COLORS[i]);
-            g.fillRoundRect(left,36,Math.min(280,(int)(280.0*hp[i]/Math.max(1,max[i]))),7,6,6);
-            if (hp[i]>0) {
-                int cx=Math.max(85,Math.min(1188,x[i])),cy=Math.min(648,y[i]+47);
-                drawFitted(g,room.names[i],cx,cy+2,BUTTON_FONT,Color.BLACK,160);
-                drawFitted(g,room.names[i],cx,cy,BUTTON_FONT,COLORS[i],160);
-            }
+        renderer.renderHudBackdrop(g);
+        int watched=room.slot;
+        if (hp[watched]<=0) for (int i=0;i<4;i++) if (hp[i]>0) { watched=i; break; }
+        String pilot=(watched==room.slot?"":tr("coop.watch")+" · ")+room.names[watched];
+        pilots[watched].draw(g,1273,wave,score,room.mode.hasLimitedAmmo(),pilot,COLORS[watched],host,pauseHover);
+        for (int i=0;i<4;i++) if (hp[i]>0) {
+            int cx=Math.max(85,Math.min(1188,x[i])),cy=Math.min(644,y[i]+47);
+            drawFitted(g,room.names[i],cx,cy+2,BUTTON_FONT,Color.BLACK,160);
+            drawFitted(g,room.names[i],cx,cy,BUTTON_FONT,COLORS[i],160);
+            if (i!=room.slot) drawProgressBar(g,cx-31,cy+4,62,3,pilots[i].percent()/100.0,COLORS[i]);
         }
-        drawFitted(g,tr("wave")+" "+wave+"    "+tr("score")+" "+score,170,694,BUTTON_FONT,TEXT,314);
-        drawFitted(g,hp[room.slot]<=0?tr("coop.watch"):tr("coop.rockets")+" "+missiles[room.slot]+"   ·   "+tr(room.friendly?"coop.ffon":"coop.ffoff"),636,694,BUTTON_FONT,COLORS[room.slot],530);
-        drawFitted(g,host?tr("coop.pausekey"):tr("coop.quitkey"),1100,694,BUTTON_FONT,MUTED,315);
         if (phase==PLAY) return;
         if (phase==PAUSE) {
             g.setColor(new Color(180,233,255,42));

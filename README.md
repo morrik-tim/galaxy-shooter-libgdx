@@ -20,7 +20,7 @@
 | Windows x64 · Java 17 в комплекте | Что выбрать |
 |---|---|
 | [Стабильная 3.0.0](https://github.com/morrik-tim/galaxy-shooter-libgdx/releases/latest) | Основная версия для игры |
-| [Тестовая Lab 3.0.1](https://github.com/morrik-tim/galaxy-shooter-libgdx/releases/tag/lab-v3.0.1) | [Прототип LAN на 2–4 игроков](docs/POST-3-LAB.md) и баланс боссов |
+| [Тестовая Lab 3.0.2](https://github.com/morrik-tim/galaxy-shooter-libgdx/releases/tag/lab-v3.0.2) | [Онлайн-кооператив на 2–4 игроков](docs/POST-3-LAB.md) и баланс боссов |
 
 **Переход с 2.3.0** требует однократной ручной установки Lab. Оба канала используют одну установку Windows и разные сохранения. Перед сменой версии скопируйте файлы сохранений. [Подробнее о каналах](#сохранение-и-обновление).
 

@@ -97,6 +97,8 @@ public final class ProgressSave {
         return checkpoint;
     }
 
+    public ArcadeScores scores() { return new ArcadeScores(file); }
+
     public int bestScore() {
         return bestScore;
     }

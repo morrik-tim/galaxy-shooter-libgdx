@@ -108,8 +108,29 @@ public final class UpdateCheck {
         } catch (IOException expected) { }
     }
 
+    private static void checkScoreBackup() throws IOException {
+        Path root = Files.createTempDirectory("galaxy-profiles-");
+        Path backup = Files.createDirectory(root.resolve("backup"));
+        String table = "experimental.sav.HARDCORE.scores";
+        try {
+            Files.writeString(root.resolve(table), "100\t7\tИгрок");
+            Files.writeString(root.resolve("other.scores"), "unrelated");
+            GitHubUpdateChecker.backupProfiles(root, backup);
+            if (Files.mismatch(root.resolve(table), backup.resolve(table)) != -1
+                    || Files.exists(backup.resolve("other.scores"))) throw new AssertionError("Leaderboard backup");
+        } finally {
+            Files.deleteIfExists(backup.resolve(table));
+            Files.deleteIfExists(backup.resolve("other.scores"));
+            Files.deleteIfExists(root.resolve(table));
+            Files.deleteIfExists(root.resolve("other.scores"));
+            Files.delete(backup);
+            Files.delete(root);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         retryChecks();
+        checkScoreBackup();
         for (String channel : new String[]{"experimental","stable"}) {
             boolean lab = channel.equals("experimental");
             System.setProperty("galaxy.releaseChannel", channel);

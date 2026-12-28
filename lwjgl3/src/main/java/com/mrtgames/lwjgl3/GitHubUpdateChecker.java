@@ -157,6 +157,19 @@ final class GitHubUpdateChecker implements VersionMenu.Source {
                 .toList();
     }
 
+    /** Копируем только файлы игры. Список профилей согласован с помощником UpdateInstaller. */
+    static void backupProfiles(Path root, Path backup) throws IOException {
+        for (String name : List.of("progress.sav", "experimental.sav", "stable.sav", "channel.txt", "rec.score", "rec.txt")) {
+            Path file = root.resolve(name);
+            if (!Files.notExists(file)) Files.copy(file, backup.resolve(name));
+            if (!name.endsWith(".sav")) continue;
+            for (var mode : com.mrtgames.core.main.GameMode.values()) {
+                Path table = file.resolveSibling(name + "." + mode.name() + ".scores");
+                if (!Files.notExists(table)) Files.copy(table, backup.resolve(table.getFileName()));
+            }
+        }
+    }
+
     private void install(Release release, IntConsumer progress) throws Exception {
 
         String digest = UpdateRetry.run(3, () -> readExpectedDigest(release), n -> {});
@@ -171,10 +184,7 @@ final class GitHubUpdateChecker implements VersionMenu.Source {
             // Отдельная долговременная копия на случай несовместимого формата старой игры.
             var folder = Files.createDirectories(GameDataDirectory.resolve("backups"));
             var backup = Files.createTempDirectory(folder, GameVersion.VERSION + "-");
-            for (String name : List.of("progress.sav", "experimental.sav", "stable.sav", "channel.txt", "rec.score", "rec.txt")) {
-                Path file = GameDataDirectory.resolve(name);
-                if (!Files.notExists(file)) Files.copy(file, backup.resolve(name));
-            }
+            backupProfiles(GameDataDirectory.resolve(""), backup);
             rememberIgnoredVersion("");
             startUpdateInstaller(installer, release.version(), digest);
         } catch (Exception e) {

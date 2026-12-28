@@ -81,10 +81,14 @@ public final class InterfaceCheck {
     }
 
     private void captureFrame(String name) {
+        captureFrame(name, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+    }
+
+    private void captureFrame(String name, int width, int height) {
         game.renderFrame(stats,-1);
         game.renderFrame(stats,-1);
         if (stats.bytes!=0 || Gdx.gl.glGetError()!=0) throw new AssertionError(name);
-        var pixels=Pixmap.createFromFrameBuffer(0,0,Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight());
+        var pixels=Pixmap.createFromFrameBuffer(0,0,width,height);
         try {
             int bright=0;
             for (int y=0;y<pixels.getHeight();y+=2)
@@ -169,6 +173,17 @@ public final class InterfaceCheck {
         var before=getSavedProgress();
         states=STATES.MENUDEF;
         capture("main");
+        for (int i = 0; i < GameMode.values().length; i++) {
+            toggleSelectedMode();
+            capture("record-" + getSelectedMode());
+        }
+        mouseX = 265;
+        mouseY = 192;
+        leftMouse = true;
+        mainMenu.update();
+        if (!scores.open()) throw new AssertionError("Scores button");
+        capture("scores");
+        scores.release(com.badlogic.gdx.Input.Keys.ESCAPE);
         GameSettings.open=true;
         var prefs=Gdx.app.getPreferences("GalaxyShooterSettings");
         prefs.putString("graphicsQuality","UNKNOWN");
@@ -273,6 +288,16 @@ public final class InterfaceCheck {
                     .with(Slot.LEFT_SIDE,Part.RICOCHET_LEFT_SIDE).with(Slot.RIGHT_SIDE,Part.RICOCHET_RIGHT_SIDE)
                     .with(Slot.COCKPIT,Part.PLASMA_COCKPIT).with(Slot.STERN,Part.PLASMA_STERN));
             capture("mixed-sets");
+            // В пределах реального буфера 1920×1080 проверяем уменьшенные области вывода.
+            for (int[] size : new int[][]{{480,900}, {1280,720}, {1024,768}}) {
+                game.resize(size[0], size[1]);
+                String name = "loadout-" + size[0] + "x" + size[1];
+                captureFrame(name, size[0], size[1]);
+                Lang.select("ru");
+                try { captureFrame(name + "-ru", size[0], size[1]); }
+                finally { Lang.select("en"); }
+            }
+            game.resize(1920,1080);
             mouseX = 81;
             mouseY = 196;
             shipReport.update();
@@ -368,6 +393,14 @@ public final class InterfaceCheck {
         capture("evolution");
         evolutionMenu=null;
         states=STATES.GAMEOVER;
+        scores.finish(GameMode.HARDCORE, 123456, 210);
+        var inputProcessor = Gdx.input.getInputProcessor();
+        for (char c : "Пилот-Jet_99".toCharArray()) inputProcessor.keyTyped(c);
+        capture("pilot");
+        inputProcessor.keyUp(com.badlogic.gdx.Input.Keys.ENTER);
+        capture("ranking");
+        inputProcessor.keyUp(com.badlogic.gdx.Input.Keys.ESCAPE);
+        if (scores.open()) throw new AssertionError("Scores navigation");
         capture("game-over");
         mouseX = 200;
         mouseY = 494;
@@ -385,7 +418,7 @@ public final class InterfaceCheck {
         states=STATES.PLAY;
         capture("hud");
         checkScale();
-        player.gainScore();
+        player.addScore(1);
         capture("score");
         var model = new com.mrtgames.core.spawning.ShipSpec(
                 com.mrtgames.core.spawning.ShipSpec.Role.TANK,3,

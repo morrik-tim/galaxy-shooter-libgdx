@@ -16,7 +16,10 @@ final class HullBreakup extends Explosion {
     private final Fragment[] parts;
     private int age;
 
-    private record Fragment(Path2D cut, double[] sector, double x, double y, double spin, double speed) {}
+    // Три ранга и босс, по 256 вариантов поворота. Кэш заполняется по мере игры.
+    // Общая геометрия не держит ссылки на врагов, текстуры или состояние конкретного взрыва.
+    private static final Fragment[][][] SHAPES = new Fragment[4][256][];
+    private record Fragment(double[] sector, double x, double y, double spin, double speed) {}
 
     HullBreakup(Enemy enemy, double heading) {
         super(enemy.getX(), enemy.getY(), enemy.getR(), enemy.getR() + 30);
@@ -25,28 +28,33 @@ final class HullBreakup extends Explosion {
         this.heading = heading;
         mask = enemy.boss() == null ? 0 : BossArt.moduleMask(enemy.boss());
         duration = enemy.boss() == null ? 32 : 53;
-        parts = new Fragment[enemy.boss() == null ? 4 + spec.rank() : 10];
-        double step = 2 * Math.PI / parts.length;
-        double start = (spec.seed() & 255) * .023;
-        for (int i = 0; i < parts.length; i++) {
-            double a = start + i * step, b = a + step, mid = a + step/2;
-            var cut = new Path2D.Double();
-            cut.moveTo(0, 0);
-            cut.lineTo(2*radius*Math.cos(a), 2*radius*Math.sin(a));
-            cut.lineTo(2*radius*Math.cos(b), 2*radius*Math.sin(b));
-            cut.closePath();
-            parts[i] = new Fragment(cut, sector(a,b), Math.cos(mid), Math.sin(mid),
+        int variant = enemy.boss() == null ? spec.rank() - 1 : 3;
+        int rotation = (int) (spec.seed() & 255);
+        parts = shape(variant, rotation);
+    }
+
+    private static synchronized Fragment[] shape(int variant, int rotation) {
+        Fragment[] cached = SHAPES[variant][rotation];
+        if (cached != null) return cached;
+        var fragments = new Fragment[variant == 3 ? 10 : 5 + variant];
+        double step = 2 * Math.PI / fragments.length;
+        double start = rotation * .023;
+        for (int i = 0; i < fragments.length; i++) {
+            double a = start + i * step, mid = a + step/2;
+            fragments[i] = new Fragment(sector(a, a + step), Math.cos(mid), Math.sin(mid),
                     (i % 2 == 0 ? 1 : -1) * (2.5 + i*.27), 1 + .26*Math.sin(mid*3 + i));
         }
+        SHAPES[variant][rotation] = fragments;
+        return fragments;
     }
 
     /** Пересекаем границы сектора с квадратом текстуры, сохраняя углы между лучами. */
     private static double[] sector(double a, double b) {
         double corner = Math.PI/4 + (Math.floor((a-Math.PI/4)/(Math.PI/2))+1)*Math.PI/2;
-        double[] angles = corner < b ? new double[]{a,corner,b} : new double[]{a,b};
-        double[] points = new double[angles.length*2];
-        for (int i=0; i<angles.length; i++) {
-            double u=Math.cos(angles[i]), v=Math.sin(angles[i]), norm=Math.max(Math.abs(u),Math.abs(v));
+        double[] points = new double[corner < b ? 6 : 4];
+        for (int i=0; i<points.length/2; i++) {
+            double angle = i == 0 ? a : i == 1 && points.length == 6 ? corner : b;
+            double u=Math.cos(angle), v=Math.sin(angle), norm=Math.max(Math.abs(u),Math.abs(v));
             points[2*i]=u/norm;
             points[2*i+1]=v/norm;
         }
@@ -89,11 +97,22 @@ final class HullBreakup extends Explosion {
         origin.translate(x, y);
         origin.rotate(heading);
         origin.setComposite(AlphaComposite.SrcOver.derive((float) (1 - t*t)));
-        for (var part : parts) {
+        // Контур нужен только резервному пути Java2D. clip копирует его в область отсечения.
+        var cut = new Path2D.Double(Path2D.WIND_NON_ZERO, 4);
+        double step = 2 * Math.PI / parts.length;
+        double start = (spec.seed() & 255) * .023;
+        for (int i = 0; i < parts.length; i++) {
+            var part = parts[i];
+            double a = start + i * step, b = a + step;
+            cut.reset();
+            cut.moveTo(0, 0);
+            cut.lineTo(2*radius*Math.cos(a), 2*radius*Math.sin(a));
+            cut.lineTo(2*radius*Math.cos(b), 2*radius*Math.sin(b));
+            cut.closePath();
             var piece = (Graphics2D) origin.create();
             piece.translate(part.x * distance * part.speed, part.y * distance * part.speed);
             piece.rotate(part.spin*t, part.x*radius*.4, part.y*radius*.4);
-            piece.clip(part.cut);
+            piece.clip(cut);
             piece.drawImage(wreck, -radius, -radius, 2*radius, 2*radius, null);
             piece.dispose();
         }

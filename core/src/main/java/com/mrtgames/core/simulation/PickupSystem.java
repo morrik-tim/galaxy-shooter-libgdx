@@ -13,6 +13,7 @@ import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.main.GamePanel;
 
 import java.util.function.Predicate;
+import java.util.SplittableRandom;
 
 /** Жизненный цикл бонусов, аварийное снабжение и действие замедления. */
 final class PickupSystem {
@@ -21,6 +22,11 @@ final class PickupSystem {
     private long slowDownTimerDiff;
     static final int SLOW_DOWN_LENGTH = 6000;
     private int supplyTicks;
+    private SplittableRandom scores = new SplittableRandom(0);
+
+    void seedScores(long seed) {
+        scores = new SplittableRandom(seed);
+    }
 
     void reset() {
         supplyTicks = 0;
@@ -105,9 +111,9 @@ final class PickupSystem {
                 message = tr("pickupsystem.slow_time");
             }
             case 5 -> {
-                int previous = player.getScore();
-                player.gainScore();
-                message = "+" + (player.getScore() - previous) + " " + tr("pickupsystem.score");
+                int bonus = scores.nextInt(1, 6);
+                player.addScore(bonus);
+                message = "+" + bonus + " " + tr("pickupsystem.score");
             }
             case 6 -> {
                 GamePanel.enemies.forEach(Enemy::setDoubDamage);

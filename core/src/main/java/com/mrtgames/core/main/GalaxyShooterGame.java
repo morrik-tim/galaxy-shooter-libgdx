@@ -384,6 +384,17 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
 
     /** Адаптирует клавиатуру и мышь LibGDX к действиям восстановленной игры. */
     private final class LegacyInput extends InputAdapter {
+        private boolean scoresOpen() {
+            return GamePanel.scores != null && GamePanel.scores.open()
+                    && (GamePanel.states == GamePanel.STATES.GAMEOVER || GamePanel.states == GamePanel.STATES.MENUDEF);
+        }
+
+        @Override public boolean keyTyped(char character) {
+            if (report != null || !scoresOpen()) return false;
+            GamePanel.scores.type(character);
+            return true;
+        }
+
         /** Начинает движение/стрельбу при удержании клавиш и обрабатывает команды меню. */
         @Override
         public boolean keyDown(int keycode) {
@@ -392,6 +403,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 captureRequested = true;
                 return true;
             }
+            if (scoresOpen()) return true;
             if (Controls.open) { Controls.capture(keycode); return true; }
             if (GameSettings.open) return true;
             if (GamePanel.player == null) return false;
@@ -424,6 +436,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 if (keycode == Keys.ESCAPE) closeReport();
                 return true;
             }
+            if (scoresOpen()) { GamePanel.scores.release(keycode); return true; }
             if (Controls.open) return true;
             if (GameSettings.open) {
                 GameSettings.onKeyReleased(keycode);
@@ -492,7 +505,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 case Keys.NUMPAD_SUBTRACT -> GamePanel.stepDebugWave(-1);
                 case Keys.NUM_1 -> GamePanel.player.increasePower(1);
                 case Keys.NUM_2 -> GamePanel.player.gainLife();
-                case Keys.NUM_3 -> GamePanel.player.gainScore();
+                case Keys.NUM_3 -> GamePanel.player.addScore(1);
                 case Keys.NUM_4 -> GamePanel.enemies.forEach(Enemy::setDoubDamage);
                 case Keys.NUM_5 -> GamePanel.player.gainSpeed();
                 case Keys.NUM_6 -> GamePanel.enemies.forEach(Enemy::setTripleDamage);

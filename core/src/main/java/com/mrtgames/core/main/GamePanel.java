@@ -98,6 +98,7 @@ public class GamePanel
     public static MainMenu mainMenu;
     public static Menu menu;
     public static GameOver gameOver;
+    public static com.mrtgames.core.screens.menu.ScoreBoard scores;
     static EvolutionMenu evolutionMenu;
     public static com.mrtgames.core.screens.menu.PartsMenu partsMenu;
     public static final ShipReport shipReport = new ShipReport();
@@ -152,6 +153,7 @@ public class GamePanel
         mainMenu = new MainMenu();
         menu = new Menu();
         gameOver = new GameOver();
+        scores = new com.mrtgames.core.screens.menu.ScoreBoard(savedProfile.scores());
         enter = false;
         leftMouse = false;
         this.simulation.reset();
@@ -301,7 +303,7 @@ public class GamePanel
 
     public static void clearSavedProgress() { session.profile.clear(player.getScore()); }
     public static ProgressSave.Checkpoint getSavedProgress() { return session.profile.checkpoint(); }
-    public static String getBestScore() { return Integer.toString(session.profile.bestScore()); }
+    public static String getBestScore() { return scores.bestScore(getGameMode()); }
     public static void updateBestScore() { session.profile.updateBestScore(player.getScore()); }
 
     public static GameMode getSelectedMode() { return session.selectedMode(); }

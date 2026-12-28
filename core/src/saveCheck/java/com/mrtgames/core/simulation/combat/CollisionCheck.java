@@ -37,8 +37,14 @@ public final class CollisionCheck {
                 prev = i;
                 link = grid.next(link);
             }
-            if (enemies.get(i).contact(x,y,Bullet.radius()) != MISS)
-                check(candidate, "Пропущено попадание при " + x + ", " + y);
+            var enemy = enemies.get(i);
+            var part = enemy.contact(x,y,Bullet.radius());
+            if (!enemy.isDead() && enemy.boss() != null) {
+                double r = enemy.getR();
+                var exact = enemy.boss().contact((x-enemy.getX())/r, (y-enemy.getY())/r, Bullet.radius()/r);
+                check(part == exact, "Предварительный отсев изменил попадание в модуль");
+            }
+            if (part != MISS) check(candidate, "Пропущено попадание при " + x + ", " + y);
         }
         check(link == -1, "Лишняя или повторная цель");
     }
@@ -67,6 +73,13 @@ public final class CollisionCheck {
                 compare(grid,e.getX(),e.getY());
                 compare(grid,e.getX()+d,e.getY());
                 compare(grid,e.getX()-d,e.getY());
+                if (e.boss() != null) {
+                    for (int sign : new int[]{-1, 1}) {
+                        double edge = e.getX() + sign*d;
+                        compare(grid,Math.nextDown(edge),e.getY());
+                        compare(grid,Math.nextUp(edge),e.getY());
+                    }
+                }
                 compare(grid,e.getX()+.7*e.getR(),e.getY());
                 compare(grid,e.getX()-.7*e.getR(),e.getY());
             }
@@ -199,10 +212,15 @@ public final class CollisionCheck {
         check(vx==missile.velocityX() && vy==missile.velocityY(),"Полёт без цели");
     }
 
-    private static void order() {
+    private static void order(int targets, int shots) {
+        // Серии попаданий предыдущего сценария не должны усиливать следующий залп.
+        player.resetForNewRun(GameMode.NORMAL);
         enemies.clear();
+        bullets.clear();
+        pickupEffects.clear();
+        powerUps.clear();
         var hits = new ArrayList<Integer>();
-        for (int i=0;i<32;i++) {
+        for (int i=0;i<targets;i++) {
             int index=i;
             enemies.add(new Enemy(ShipSpec.drone(52),1) {
                 @Override public void hitByShot(int damage, BossEncounter.Part part) {
@@ -221,15 +239,15 @@ public final class CollisionCheck {
         ship.upgrade(Perk.PIERCE);
         bullets.add(new Bullet(0,x,-2,ship,true));
         bullets.add(new Bullet(0,x,-2,ship));
-        for (int i=0;i<30;i++) bullets.add(new Bullet(0,200,300,ship));
+        for (int i=2;i<shots;i++) bullets.add(new Bullet(0,200,300,ship));
         combat.resolve(RivalFleet.EMPTY,1,42);
-        check(hits.equals(java.util.List.of(0,0,1)) && bullets.size()==30,"Порядок попаданий при перекрытии");
+        check(hits.equals(java.util.List.of(0,0,1)) && bullets.size()==shots-2,"Порядок попаданий при перекрытии");
         bullets.clear();
         var token = new PowerUp(1,80,200);
         powerUps.add(token);
-        for (int i=0;i<32;i++) bullets.add(new Bullet(0,80,200,player.progress()));
+        for (int i=0;i<shots;i++) bullets.add(new Bullet(0,80,200,player.progress()));
         combat.resolve(RivalFleet.EMPTY,1,42);
-        check(token.isDestroyed() && bullets.size()==29 && pickupEffects.size()==1,"Три пули уничтожают бонус");
+        check(token.isDestroyed() && bullets.size()==shots-3 && pickupEffects.size()==1,"Три пули уничтожают бонус");
     }
 
     private static Enemy missileTarget(int x, ShipSpec.Boss boss, boolean shield) {
@@ -459,7 +477,10 @@ public final class CollisionCheck {
         penetration();
         ricochet();
         guidance();
-        order();
+        order(5,16);
+        order(6,15);
+        order(6,16);
+        order(32,32);
         tracking();
         enemyFire();
         missiles();

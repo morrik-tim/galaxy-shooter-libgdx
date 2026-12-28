@@ -59,6 +59,9 @@ public final class ShipAtlas implements Disposable {
     private int count, left, top, rowHeight;
     private boolean full, repacking;
     private final CombatFx effects = new CombatFx(this);
+    // Область действительна только до перепаковки страницы атласа.
+    TextureRegion dotRegion() { return regions.get(CombatFx.DOT); }
+
     public CombatFx effects() { return effects; }
     private int resets, insertions, fallbacks;
 
@@ -287,8 +290,13 @@ public final class ShipAtlas implements Disposable {
                 drawFragment(batch,ship,offsetX+ship.x,offsetY+ship.y);
                 continue;
             }
-            batch.draw(lit ? ship.lit : ship.region, offsetX + ship.x - w, offsetY + ship.y - h,
-                    w, h, ship.width, ship.height, 1, 1, ship.angle);
+            var region = lit ? ship.lit : ship.region;
+            float left = offsetX + ship.x - w, bottom = offsetY + ship.y - h;
+            if (ship.angle == 0) {
+                batch.draw(region, left, bottom, ship.width, ship.height);
+            } else {
+                batch.draw(region, left, bottom, w, h, ship.width, ship.height, 1, 1, ship.angle);
+            }
         }
         batch.setColor(1, 1, 1, 1);
     }

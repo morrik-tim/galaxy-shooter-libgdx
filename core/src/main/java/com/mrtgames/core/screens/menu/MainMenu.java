@@ -36,6 +36,7 @@ public class MainMenu {
 
     /** Обрабатывает наведение, запуск игры и выход из главного меню. */
     public void update() {
+        if (GamePanel.scores.open()) { GamePanel.scores.update(); return; }
         if (Controls.open) { Controls.update(); return; }
         if (GameSettings.open) { GameSettings.update(); return; }
         int centerX = GamePanel.WIDTH / 2;
@@ -60,7 +61,9 @@ public class MainMenu {
 
         Sfx.hover(modeHovered ? 1 : controlsHovered ? 2 : startHovered || continueHovered ? 3
                 : newGameHovered ? 4 : exitHovered ? 5 : 0);
-        if (modeHovered && mouseClicked) {
+        if (mouseClicked && UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 265, 192, 130, 54)) {
+            GamePanel.scores.browse(GamePanel.getSelectedMode());
+        } else if (modeHovered && mouseClicked) {
             Sfx.CLICK.play();
             GamePanel.toggleSelectedMode();
         } else if (controlsHovered && mouseClicked) {
@@ -80,6 +83,7 @@ public class MainMenu {
 
     /** Рисует главное меню в едином стиле с остальными экранами игры. */
     public void draw(UiCanvas g) {
+        if (GamePanel.scores.open()) { GamePanel.scores.draw(g); return; }
         if (Controls.open) { Controls.draw(g); return; }
         if (GameSettings.open) { GameSettings.draw(g); return; }
         int centerX = GamePanel.WIDTH / 2;
@@ -87,10 +91,13 @@ public class MainMenu {
         UiTheme.drawPanel(g, centerX, centerY, 340, 480);
         UiTheme.drawTitle(g, tr("galaxy_shooter"), centerX, 115, UiTheme.CYAN);
         UiTheme.drawBadge(g, tr("version") + " " + GameVersion.VERSION, centerX, 142);
-        UiTheme.drawStatCard(g, tr("best_score"), GamePanel.getBestScore(),
-                centerX, 192, 220, 56, UiTheme.GOLD);
         GameMode selectedMode = GamePanel.getSelectedMode();
-        UiTheme.drawButton(g, tr("mode") + " " + tr(selectedMode.name().toLowerCase(java.util.Locale.ROOT)), centerX, MODE_CENTER_Y,
+        String difficulty = tr(selectedMode.name().toLowerCase(java.util.Locale.ROOT));
+        UiTheme.drawStatCard(g, tr("best") + " · " + difficulty, GamePanel.scores.bestScore(selectedMode),
+                130, 192, 120, 56, UiTheme.GOLD);
+        UiTheme.drawButton(g, tr("scores.title"), 265, 192, 130, 54,
+                UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 265, 192, 130, 54), false);
+        UiTheme.drawButton(g, tr("mode") + " " + difficulty, centerX, MODE_CENTER_Y,
                 MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT, modeHovered, false);
         UiTheme.drawButton(g, tr("settings"),
                 centerX, CONTROLS_CENTER_Y, MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT, controlsHovered, false);

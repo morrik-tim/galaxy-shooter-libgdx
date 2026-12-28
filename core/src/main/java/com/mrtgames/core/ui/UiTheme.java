@@ -164,14 +164,8 @@ public final class UiTheme {
         g.fillRoundRect(x, y, width, height, 18, 18);
         g.setColor(ColorPalette.withAlpha(accent, 100));
         g.drawRoundRect(x, y, width - 1, height - 1, 18, 18);
-        g.setFont(face(LABEL_FONT,label));
-        g.setColor(MUTED);
-        FontMetrics labelMetrics = g.getFontMetrics();
-        g.drawString(label, centerX - labelMetrics.stringWidth(label) / 2, y + 18);
-        g.setFont(VALUE_FONT);
-        g.setColor(TEXT);
-        FontMetrics valueMetrics = g.getFontMetrics();
-        g.drawString(value, centerX - valueMetrics.stringWidth(value) / 2, y + height - 10);
+        drawFitted(g, label, centerX, y + 18, LABEL_FONT, MUTED, width - 12);
+        drawFitted(g, value, centerX, y + height - 10, VALUE_FONT, TEXT, width - 12);
         g.setFont(oldFont);
         g.setColor(oldColor);
     }

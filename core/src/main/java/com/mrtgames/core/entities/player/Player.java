@@ -241,10 +241,6 @@ public class Player {
         this.score += i;
     }
 
-    public void gainScore() {
-        this.score += 1 + (int)(Math.random() * 5.0);
-    }
-
     /** Эквивалент оставшихся попаданий для старого поля в файле профиля. */
     public int getLives() {
         return (progress.hp() + ShipProgress.HIT - 1) / ShipProgress.HIT;

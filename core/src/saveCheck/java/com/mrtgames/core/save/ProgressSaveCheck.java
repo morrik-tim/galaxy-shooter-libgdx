@@ -56,6 +56,8 @@ public final class ProgressSaveCheck {
         board.release(com.badlogic.gdx.Input.Keys.ENTER);
         board.release(com.badlogic.gdx.Input.Keys.ENTER);
         var scores = new ProgressSave(file).scores();
+        check(board.bestScore(GameMode.HARDCORE).equals("250") && board.bestScore(GameMode.NORMAL).equals("—"),
+                "Рекорд завершённой игры не попадает в пустую таблицу другой сложности");
         var first = new ArcadeScores.Entry("Ёж-7", 250, 12);
         check(!board.open() && scores.top(GameMode.HARDCORE).equals(java.util.List.of(first)),
                 "Ввод имени и однократное сохранение");
@@ -63,6 +65,11 @@ public final class ProgressSaveCheck {
         board.release(com.badlogic.gdx.Input.Keys.ENTER);
         check(scores.top(GameMode.EASY).size() == 1 && scores.top(GameMode.NORMAL).isEmpty(),
                 "Гость и разделение сложностей");
+        var reopened = new com.mrtgames.core.screens.menu.ScoreBoard(scores);
+        for (var table : java.util.List.of(board, reopened)) {
+            check(table.bestScore(GameMode.EASY).equals("0") && table.bestScore(GameMode.NORMAL).equals("—")
+                    && table.bestScore(GameMode.HARDCORE).equals("250"), "Рекорды при смене сложности и перезапуске");
+        }
         check(scores.append(GameMode.HARDCORE, first) == 2, "Равные результаты");
         check(scores.append(GameMode.HARDCORE, new ArcadeScores.Entry("Pilot", 250, 13)) == 1,
                 "При равных очках важнее волна");

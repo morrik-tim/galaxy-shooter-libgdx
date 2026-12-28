@@ -169,6 +169,10 @@ public final class InterfaceCheck {
         var before=getSavedProgress();
         states=STATES.MENUDEF;
         capture("main");
+        for (int i = 0; i < GameMode.values().length; i++) {
+            toggleSelectedMode();
+            capture("record-" + getSelectedMode());
+        }
         mouseX = 265;
         mouseY = 192;
         leftMouse = true;

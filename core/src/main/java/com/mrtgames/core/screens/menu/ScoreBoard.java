@@ -9,6 +9,7 @@ import com.mrtgames.core.save.ArcadeScores.Entry;
 import com.mrtgames.core.ui.UiCanvas;
 
 import java.io.IOException;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 
@@ -26,7 +27,28 @@ public final class ScoreBoard {
     private int score, wave, rank;
     private boolean error;
 
-    public ScoreBoard(ArcadeScores scores) { this.scores = scores; }
+    // Читаем рекорды при загрузке профиля и обновлении таблицы, без доступа к диску в draw().
+    private final EnumMap<GameMode, String> best = new EnumMap<>(GameMode.class);
+
+    public ScoreBoard(ArcadeScores scores) {
+        this.scores = scores;
+        for (GameMode difficulty : GameMode.values()) {
+            try {
+                readRows(difficulty);
+            } catch (IOException e) {
+                System.err.println("Чтение рекорда " + difficulty + ": " + e);
+            }
+        }
+    }
+
+    private List<Entry> readRows(GameMode difficulty) throws IOException {
+        var entries = scores.top(difficulty);
+        best.put(difficulty, entries.isEmpty() ? "—" : Integer.toString(entries.get(0).score()));
+        return entries;
+    }
+
+    public String bestScore(GameMode difficulty) { return best.getOrDefault(difficulty, "—"); }
+
     public boolean open() { return page != Page.CLOSED; }
 
     public void finish(GameMode mode, int score, int wave) {
@@ -50,7 +72,7 @@ public final class ScoreBoard {
         GamePanel.leftMouse = GamePanel.enter = false;
         page = Page.TABLE;
         try {
-            rows = scores.top(mode);
+            rows = readRows(mode);
             error = false;
         } catch (IOException e) {
             rows = List.of();

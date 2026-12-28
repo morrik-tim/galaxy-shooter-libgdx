@@ -91,12 +91,13 @@ public class MainMenu {
         UiTheme.drawPanel(g, centerX, centerY, 340, 480);
         UiTheme.drawTitle(g, tr("galaxy_shooter"), centerX, 115, UiTheme.CYAN);
         UiTheme.drawBadge(g, tr("version") + " " + GameVersion.VERSION, centerX, 142);
-        UiTheme.drawStatCard(g, tr("best_score"), GamePanel.getBestScore(),
+        GameMode selectedMode = GamePanel.getSelectedMode();
+        String difficulty = tr(selectedMode.name().toLowerCase(java.util.Locale.ROOT));
+        UiTheme.drawStatCard(g, tr("best") + " · " + difficulty, GamePanel.scores.bestScore(selectedMode),
                 130, 192, 120, 56, UiTheme.GOLD);
         UiTheme.drawButton(g, tr("scores.title"), 265, 192, 130, 54,
                 UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, 265, 192, 130, 54), false);
-        GameMode selectedMode = GamePanel.getSelectedMode();
-        UiTheme.drawButton(g, tr("mode") + " " + tr(selectedMode.name().toLowerCase(java.util.Locale.ROOT)), centerX, MODE_CENTER_Y,
+        UiTheme.drawButton(g, tr("mode") + " " + difficulty, centerX, MODE_CENTER_Y,
                 MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT, modeHovered, false);
         UiTheme.drawButton(g, tr("settings"),
                 centerX, CONTROLS_CENTER_Y, MODE_BUTTON_WIDTH, MODE_BUTTON_HEIGHT, controlsHovered, false);

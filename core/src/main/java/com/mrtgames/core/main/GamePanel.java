@@ -303,7 +303,7 @@ public class GamePanel
 
     public static void clearSavedProgress() { session.profile.clear(player.getScore()); }
     public static ProgressSave.Checkpoint getSavedProgress() { return session.profile.checkpoint(); }
-    public static String getBestScore() { return Integer.toString(session.profile.bestScore()); }
+    public static String getBestScore() { return scores.bestScore(getGameMode()); }
     public static void updateBestScore() { session.profile.updateBestScore(player.getScore()); }
 
     public static GameMode getSelectedMode() { return session.selectedMode(); }

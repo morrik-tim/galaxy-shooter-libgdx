@@ -14,8 +14,44 @@ final class LanRoom implements AutoCloseable {
         final Socket socket;
         volatile Input input = IDLE;
         volatile long seen;
+        final char[] nick = "            ".toCharArray();
+        volatile String name = "";
         Peer(Socket socket) { this.socket = socket; }
         Input current() { return System.nanoTime() - seen < 500_000_000L ? input : IDLE; }
+    }
+    // Во время ожидания передаём по одной букве вместо координат прицела.
+    static final String LETTERS = " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя";
+    volatile String nickname = "";
+    private int letter;
+    volatile boolean inMatch;
+    Input outgoing() {
+        String name = nickname;
+        if (name.isEmpty() || inMatch && letter>=24) return controls;
+        int n = letter++ % 12;
+        return new Input(n,1279,n < name.length() ? Math.max(0,LETTERS.indexOf(name.charAt(n))) : 0);
+    }
+    boolean friendly;
+    final String[] names = {"P1","P2","P3","P4"};
+    void receive(Peer peer, int i, Input cmd) {
+        if (cmd.x == 1279 && cmd.keys < 12 && cmd.y < LETTERS.length()) {
+            peer.nick[cmd.keys] = LETTERS.charAt(cmd.y);
+            peer.name = new String(peer.nick).trim();
+        } else peer.input = cmd;
+        peer.seen = System.nanoTime();
+    }
+    void writeNames(DataOutputStream out) throws IOException {
+        for (String name : names)
+            for (int k=0;k<12;k++) out.writeChar(k<name.length()?name.charAt(k):' ');
+    }
+    void readNames(java.nio.ByteBuffer data) {
+        for (int i=0;i<4;i++) {
+            StringBuilder name = new StringBuilder();
+            for (int k=0;k<12;k++) {
+                char c = data.getChar();
+                if (LETTERS.indexOf(c)>=0) name.append(c);
+            }
+            names[i] = name.toString().trim();
+        }
     }
     final AtomicReferenceArray<Peer> peers = new AtomicReferenceArray<>(4);
     volatile byte[] frame = new byte[0];
@@ -86,8 +122,7 @@ final class LanRoom implements AutoCloseable {
             while (!server.isClosed()) {
                 int keys = in.readUnsignedByte(), x = in.readUnsignedShort(), y = in.readUnsignedShort();
                 if (keys > 31 || x > 1280 || y > 600) return;
-                peer.input = new Input(keys, x, y);
-                peer.seen = System.nanoTime();
+                receive(peer,id,new Input(keys,x,y));
                 byte[] snapshot = frame;
                 out.writeInt(snapshot.length);
                 out.write(snapshot);
@@ -111,7 +146,7 @@ final class LanRoom implements AutoCloseable {
             slot = in.readUnsignedByte();
             if (slot < 1 || slot > 3) throw new IOException();
             while (!socket.isClosed()) {
-                Input cmd = controls;
+                Input cmd = outgoing();
                 out.writeByte(cmd.keys());
                 out.writeShort(cmd.x());
                 out.writeShort(cmd.y());

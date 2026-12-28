@@ -148,6 +148,22 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         GamePanel.enter = GamePanel.leftMouse = false;
     }
 
+    public void drawArena(com.badlogic.gdx.utils.viewport.Viewport arena, float delta,
+                          java.util.function.Consumer<ShipAtlas> world, java.util.function.Consumer<UiCanvas> hud) {
+        ScreenUtils.clear(.004f,.006f,.016f,1);
+        renderSpaceBackdrop(delta);
+        ships.beginFrame(GameSettings.detail());
+        world.accept(ships);
+        arena.apply();
+        batch.setProjectionMatrix(arena.getCamera().combined);
+        batch.begin();
+        ships.draw(batch,0,56);
+        batch.setColor(1,1,1,1);
+        ui.begin(arena.getScreenHeight() / arena.getWorldHeight());
+        hud.accept(ui);
+        batch.end();
+    }
+
     private void beginMenu() {
         menuViewport.apply();
         batch.setProjectionMatrix(menuViewport.getCamera().combined);

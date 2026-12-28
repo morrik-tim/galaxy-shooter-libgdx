@@ -72,7 +72,7 @@ final class OnlineRelay {
                         out.writeInt(frame.length);
                         out.write(frame);
                     } else {
-                        var input = room.controls;
+                        var input = room.outgoing();
                         out.writeByte(input.keys());
                         out.writeShort(input.x());
                         out.writeShort(input.y());
@@ -104,8 +104,7 @@ final class OnlineRelay {
         }
         var peer = room.peers.get(i);
         if (peer == null) peer = new LanRoom.Peer(null);
-        peer.input = new LanRoom.Input(keys, x, y);
-        peer.seen = System.nanoTime();
+        room.receive(peer,i,new LanRoom.Input(keys,x,y));
         room.peers.set(i, peer);
     }
 }

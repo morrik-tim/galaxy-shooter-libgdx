@@ -24,6 +24,10 @@ public class Explosion {
     }
 
     /** Увеличивает радиус эффекта; true означает, что анимация завершилась. */
+    public double centerX() { return x; }
+    public double centerY() { return y; }
+    public int radius() { return r; }
+
     public boolean update() {
         this.r += 2;
         return this.r >= this.maxRadius;

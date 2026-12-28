@@ -58,6 +58,18 @@ public final class EnemyFire {
         public double dy() { return dy; }
     }
 
+    /** Снаряд поглощается первым кораблём, которого коснулся. */
+    public void intercept(com.mrtgames.core.entities.player.Player pilot, int wave) {
+        double reach=pilot.getR()+RADIUS;
+        for (int i=shots.size()-1;i>=0;i--) {
+            var shot=shots.get(i);
+            double dx=shot.x-pilot.getX(), dy=shot.y-pilot.getY();
+            if (dx*dx+dy*dy>reach*reach) continue;
+            shots.remove(i);
+            if (pilot.isVulnerable() && !pilot.isDead()) pilot.takeEnemyShot(shot.source,wave,shot.x,shot.y);
+        }
+    }
+
     public int size() { return shots.size(); }
     public Shot shot(int i) { return shots.get(i); }
     public Enemy shooter() { return shooter; }

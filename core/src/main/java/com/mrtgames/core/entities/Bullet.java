@@ -44,6 +44,8 @@ public class Bullet {
     public final boolean wornWing;
 
     /** Создаёт снаряд в точке выстрела; угол задаётся в градусах. */
+    public com.mrtgames.core.entities.player.Player shooter;
+
     public Bullet(double angle, int x, int y, ShipProgress ship) {
         this(angle,x,y,ship,false);
     }

@@ -17,6 +17,12 @@ import static com.mrtgames.core.entities.player.progression.ShipProgress.SystemT
 
 /** Игрок: хранит состояние корабля, управляет движением, стрельбой, прочностью и улучшениями. */
 public class Player {
+    public double heading() { return flight.headingDegrees; }
+    private int coopPower, coopRate;
+    public void improveWeapon(boolean power) {
+        if (power) coopPower++;
+        else coopRate++;
+    }
     /** Размер спрайта на игровом поле; сами PNG-файлы имеют повышенное разрешение. */
     private static final double SHIP_SCALE = 1.75;
     static final int SPRITE_HEIGHT = 22;
@@ -107,7 +113,7 @@ public class Player {
     public int damagePercent() { return damagePercent(progress.active()); }
 
     public int damagePercent(Loadout parts) {
-        return (int) Math.round((100 + 15 * progress.upgrades(POWER) + 10 * powerLevel)
+        return (int) Math.round((100 + 20 * coopPower + 15 * progress.upgrades(POWER) + 10 * powerLevel)
                 * progress.evolution().damage() * parts.damageFactor() * progress.evolution().setPower(parts) * buffs.damageFactor());
     }
 
@@ -146,7 +152,7 @@ public class Player {
         shotsPerInterval *= .70 + .15 * progress.loadout().at(Slot.NOSE).integrity();
         if (suppressed()) shotsPerInterval *= .8;
         if (overheated()) shotsPerInterval *= progress.evolution().mastered(Evolution.Hull.VANGUARD) ? .8 : .60;
-        return (200 - 10 * powerLevel) / shotsPerInterval;
+        return (200 - 10 * powerLevel) / (shotsPerInterval * (1 + .12 * coopRate));
     }
 
     private static final int COLLISION_RADIUS = (int) Math.round(8 * SHIP_SCALE);

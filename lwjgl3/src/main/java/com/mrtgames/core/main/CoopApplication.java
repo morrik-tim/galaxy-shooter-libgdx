@@ -2,7 +2,6 @@ package com.mrtgames.core.main;
 
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputProcessor;
 import com.mrtgames.core.screens.menu.MainMenu;
 import java.io.UncheckedIOException;
@@ -22,7 +21,7 @@ public final class CoopApplication extends ApplicationAdapter {
     @Override public void render() {
         if (Gdx.graphics.getWidth() <= 0 || Gdx.graphics.getHeight() <= 0) return;
         if (match != null) {
-            if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) returnToMenu();
+            if (match.finished()) returnToMenu();
             else match.render();
         } else if (lobby != null) {
             game.drawLobby(lobby::draw);
@@ -33,9 +32,8 @@ public final class CoopApplication extends ApplicationAdapter {
                 game.resumeMenu();
             } else if (lobby.start) {
                 Gdx.input.setInputProcessor(null);
-                game.dispose();
-                game = null;
-                match = new CoopLab(lobby.room, lobby.host);
+                lobby.room.inMatch = true;
+                match = new CoopLab(lobby.room, lobby.host, game);
                 try {
                     match.create();
                     match.startMatch();
@@ -47,11 +45,12 @@ public final class CoopApplication extends ApplicationAdapter {
             }
         } else {
             game.render();
-            if (MainMenu.lanRequested) {
+            if (MainMenu.lanRequested || !game.loading() && System.getProperty("galaxy.lanRole")!=null) {
                 MainMenu.lanRequested = false;
                 game.pause();
                 menuInput = Gdx.input.getInputProcessor();
                 lobby = new CoopLobby();
+                System.clearProperty("galaxy.lanRole");
                 Gdx.input.setInputProcessor(lobby);
             }
         }
@@ -73,7 +72,7 @@ public final class CoopApplication extends ApplicationAdapter {
         else game.resize(width, height);
     }
 
-    @Override public void pause() { if (game != null) game.pause(); }
+    @Override public void pause() { if (match == null && game != null) game.pause(); }
     @Override public void resume() { if (game != null) game.resume(); }
     @Override public void dispose() {
         if (lobby != null) lobby.close();

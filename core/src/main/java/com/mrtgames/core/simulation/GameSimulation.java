@@ -145,7 +145,11 @@ public final class GameSimulation {
     }
 
     /** Выполняет один шаг симуляции: волны, движение, столкновения, бонусы и таймеры эффектов. */
-    public void update() {
+    public void update() { update(false); }
+
+    public void collectForTeammate() { pickups.collect(); }
+
+    public void update(boolean cooperative) {
         CombatClock.advance();
         updateWave();
         if (event == WaveEvent.SOLAR && waveStartTimer == 0L) {
@@ -163,7 +167,7 @@ public final class GameSimulation {
         fire.update(waveNumber, pickups.slowActive());
         pickups.collect();
         // После разрушения корпуса ремонт уже не может вернуть корабль в бой.
-        if (GamePanel.player.isDead()) {
+        if (!cooperative && GamePanel.player.isDead()) {
             GamePanel.clearSavedProgress();
 
             // Удержание огня в момент гибели не должно нажать кнопку на экране поражения.

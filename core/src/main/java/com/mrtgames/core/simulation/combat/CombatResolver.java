@@ -39,7 +39,7 @@ public final class CombatResolver {
         var enemies = GamePanel.enemies;
         int count = enemies.size();
         // Малый залп не окупает построение индекса. Точная форма цели по-прежнему задаётся contact().
-        boolean indexed = count >= 16 && GamePanel.bullets.size() >= 32;
+        boolean indexed = count >= 6 && GamePanel.bullets.size() >= 16;
         if (indexed) grid.build(enemies, GamePanel.fieldWidth());
         // Проверяем попадание каждого снаряда во врагов; квадрат расстояния избавляет от корня.
         shots: for (int i = 0; i < GamePanel.bullets.size(); ++i) {

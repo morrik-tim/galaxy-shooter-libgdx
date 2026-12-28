@@ -44,6 +44,12 @@ public final class SimulationProfile {
                 rng.nextInt(HEIGHT+5)-2,player.progress(),i%20==0));
     }
 
+    private static void ordinaryShots(int count, int iteration) {
+        bullets.clear();
+        var rng = new Random(321L+iteration);
+        for (int i=0;i<count;i++) bullets.add(new Bullet(i%360,rng.nextInt(fieldWidth()),rng.nextInt(HEIGHT),player.progress()));
+    }
+
     private static void measure(String name, int repeats, java.util.function.IntConsumer prepare, Runnable action) {
         long[] ns = new long[repeats];
         long bytes=0;
@@ -116,6 +122,35 @@ public final class SimulationProfile {
         resizeArena(1920,1080);
         var simulation = new GamePanel().initializeRun(new com.mrtgames.core.save.ProgressSave());
         player = new Player() { @Override public boolean isVulnerable() { return false; } };
+        if (args.length == 1 && args[0].equals("grid")) {
+            player.progress().upgrade(Perk.PIERCE);
+            for (int width : new int[]{1920,400}) {
+                resizeArena(width,1080);
+                com.mrtgames.core.simulation.combat.GridProfile.run();
+                // Ракеты создают взрывы и уничтожают соседей. Для сравнения нужен постоянный состав.
+                powerUps.clear();
+                // Прогреваем обе ветви, иначе первая маленькая сцена оплачивает компиляцию прямого перебора.
+                scene(24,true);
+                for (int i=0;i<12000;i++) {
+                    ordinaryShots(i%2==0 ? 8 : 32,i);
+                    combat.resolve(RivalFleet.EMPTY,100,123);
+                }
+                for (boolean boss : new boolean[]{false,true}) {
+                    for (int count : new int[]{6,12,24}) {
+                        for (int size : new int[]{8,16,32,64,128}) {
+                            scene(count,boss);
+                            measure(fieldWidth()+"-"+(boss?"boss":"fleet")+count+"x"+size, 1500,
+                                    i -> ordinaryShots(size,i), () -> {
+                                combat.resolve(RivalFleet.EMPTY,100,123);
+                                if (enemies.size()!=count) throw new AssertionError("Изменился состав мишеней");
+                                checksum = checksum * 31 + bullets.size();
+                            });
+                        }
+                    }
+                }
+            }
+            return;
+        }
         if (args.length == 1 && args[0].equals("ai")) {
             com.mrtgames.core.simulation.FleetProfile.run();
             return;

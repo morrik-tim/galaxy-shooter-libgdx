@@ -365,8 +365,13 @@ public class Enemy {
 
     public BossEncounter.Part contact(double px, double py, double radius) {
         if (dead) return BossEncounter.Part.MISS;
-        if (boss != null) return boss.contact((px - x) / r, (py - y) / r, radius / r);
         double vx = px - x, vy = py - y;
+        if (boss != null) {
+            // Все модули вписаны в квадрат корпуса. Касание границы оставляем точной проверке.
+            double reach = r + radius;
+            if (Math.abs(vx) > reach || Math.abs(vy) > reach) return BossEncounter.Part.MISS;
+            return boss.contact(vx / r, vy / r, radius / r);
+        }
         return vx * vx + vy * vy < (r + radius) * (r + radius)
                 ? BossEncounter.Part.CORE : BossEncounter.Part.MISS;
     }

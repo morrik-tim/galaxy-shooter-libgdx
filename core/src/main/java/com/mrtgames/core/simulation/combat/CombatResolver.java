@@ -20,12 +20,19 @@ import com.mrtgames.core.spawning.rivals.RivalFleet;
 import com.mrtgames.core.ui.UiTheme;
 
 import java.util.ArrayList;
+import java.util.SplittableRandom;
 import java.util.function.Predicate;
 
 /** Порядок важен: попадания, награды и распад, затем один контакт с игроком. */
 public final class CombatResolver {
     private static final Predicate<Bullet> CONSUMED_BULLET = Bullet::isConsumed;
     private static final Predicate<Enemy> DEAD_ENEMY = Enemy::isDead;
+    private SplittableRandom rewards = new SplittableRandom(0);
+
+    public void seedRewards(long waveSeed) {
+        rewards = new SplittableRandom(waveSeed);
+    }
+
     private final EnemyGrid grid = new EnemyGrid();
     private final ArrayList<Enemy> defeatedEnemies = new ArrayList<>();
 
@@ -77,7 +84,7 @@ public final class CombatResolver {
     }
 
     /** После рикошета новая траектория проверяется со следующего шага симуляции. */
-    private static boolean hit(Bullet shot, Enemy enemy) {
+    private boolean hit(Bullet shot, Enemy enemy) {
         var part = enemy.contact(shot.getX(), shot.getY(), shot.getR());
         if (part == BossEncounter.Part.MISS || !shot.registerHit(enemy)) return false;
         enemy.contactPoint(shot.getX(),shot.getY());
@@ -132,7 +139,7 @@ public final class CombatResolver {
 
     /** На один снаряд разрешена одна вторичная волна и одна дополнительная деталь.
      * При пересечении рецептов берём сильнейший бонус, без сложения одинаковых наград. */
-    private static void resolveCombos(Bullet shot, Enemy enemy, int damage) {
+    private void resolveCombos(Bullet shot, Enemy enemy, int damage) {
         var ship = GamePanel.player.progress();
         int wave = shot.contacts()==1 ? (shot.round==Part.EXPLOSIVE ? 50 : 0) + shot.firingParts.blastPercent() : 0;
         int repair = 0;
@@ -157,7 +164,7 @@ public final class CombatResolver {
             if (victims >= 2 && ship.synergy(PIERCE, SHOCK, SALVAGE) > 0) repair = 100;
         }
         if (repair > 0 && ship.hp() < ship.maxHp() && shot.spendScrap()
-                && java.util.concurrent.ThreadLocalRandom.current().nextInt(100) < repair) {
+                && rewards.nextInt(100) < repair) {
             GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_SCRAP, enemy.getX(), enemy.getY()));
         }
     }
@@ -215,7 +222,7 @@ public final class CombatResolver {
                 GamePanel.texts.add(new Text(e.getX(), e.getY(), 1800, rival.name() + "  +" + bounty, UiTheme.GOLD));
                 fleet = fleet.record(rival, new RivalFleet.Meeting(waveNumber, RivalFleet.Outcome.DESTROYED, false));
             }
-            EnemyRewards.grant(e, runSeed);
+            EnemyRewards.grant(e, runSeed, rewards);
         }
         defeatedEnemies.clear();
         return fleet;

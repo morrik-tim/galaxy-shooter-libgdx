@@ -63,9 +63,10 @@ public final class GraphicsCheck extends ApplicationAdapter {
         if (frame == 0) {
             check(captured && game.loadProgress()==1,"Загрузка не завершена");
             restartRun();
+            com.mrtgames.core.main.ReplayCheck.run(game);
             ArsenalCheck.run();
             restartRun();
-            player.gainScore();
+            player.addScore(1);
             com.mrtgames.core.main.InterfaceCheck.checkReport(game);
             CombatEffectsCheck.run();
             new com.mrtgames.core.main.InterfaceCheck(game).run();

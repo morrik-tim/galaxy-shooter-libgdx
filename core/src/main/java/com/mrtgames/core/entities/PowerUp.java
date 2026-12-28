@@ -11,7 +11,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Stroke;
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.SplittableRandom;
 
 /** Плавающий бонус; его тип определяет эффект и внешний вид, а три попадания уничтожают его. */
 public class PowerUp {
@@ -77,7 +77,9 @@ public class PowerUp {
         this.anchorY = clamp(y, GamePanel.HEIGHT);
         this.x = this.anchorX;
         this.y = this.anchorY;
-        this.floatPhase = ThreadLocalRandom.current().nextDouble(Math.PI * 2.0);
+        // Координаты участвуют в столкновениях. Фаза не зависит от порядка подготовки иконок.
+        long key = Double.doubleToLongBits(x) ^ Long.rotateLeft(Double.doubleToLongBits(y), 23) ^ type;
+        this.floatPhase = new SplittableRandom(key).nextDouble(Math.PI * 2.0);
         // Коды типов используются в GameSimulation при подборе бонуса.
         // 1 — жизнь, 2 — сила оружия, 3 — двойная сила, 4 — замедление,
         // 5 — очки, 6 — двойной урон, 7 — скорость, 8 — тройной урон,

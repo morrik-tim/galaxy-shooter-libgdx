@@ -88,13 +88,30 @@ internal static class UpdateInstaller {
         } catch (ArgumentException) { /* Игра уже завершилась. */ }
     }
 
-    private static readonly string[] SaveNames = { "rec.score", "progress.sav", "rec.txt", "experimental.sav", "stable.sav", "channel.txt" };
+    private static System.Collections.Generic.IEnumerable<string> SaveNames() {
+        yield return "rec.score";
+        yield return "rec.txt";
+        yield return "channel.txt";
+        foreach (string profile in new[] { "progress.sav", "experimental.sav", "stable.sav" }) {
+            yield return profile;
+            foreach (string mode in new[] { "EASY", "NORMAL", "HARDCORE" })
+                yield return profile + "." + mode + ".scores";
+        }
+    }
+
+    internal static void BackupProfile(string root, string backup) {
+        Directory.CreateDirectory(backup);
+        foreach (string name in SaveNames()) {
+            try { File.Copy(Path.Combine(root, name), Path.Combine(backup, name)); }
+            catch (FileNotFoundException) { /* Файл ещё не создан. */ }
+        }
+    }
 
     // Не затираем более свежую копию. При конфликте оставляем оба файла для восстановления.
     internal static void RestoreProfile(string backup, string root) {
         Directory.CreateDirectory(root);
         bool conflict = false;
-        foreach (string name in SaveNames) {
+        foreach (string name in SaveNames()) {
             string source = Path.Combine(backup, name);
             if (!File.Exists(source)) continue;
             string target = Path.Combine(root, name);
@@ -103,6 +120,10 @@ internal static class UpdateInstaller {
                 conflict = true;
         }
         if (conflict) throw new IOException("Сохранение изменилось при обновлении. Обе копии сохранены.");
+    }
+
+    internal static Process Restart(string launcher, string root) {
+        return Process.Start(new ProcessStartInfo(launcher) { WorkingDirectory = root, UseShellExecute = false });
     }
 
     private static void Install(string[] args) {
@@ -122,12 +143,7 @@ internal static class UpdateInstaller {
                                      FileAccess.Write, FileShare.ReadWrite);
             try { session.Lock(0, 1); }
             catch (IOException) { throw new IOException("Игра снова запущена. Закройте её и повторите обновление."); }
-            Directory.CreateDirectory(backup);
-            foreach (string name in SaveNames) {
-                string path = Path.Combine(root, name);
-                try { File.Copy(path, Path.Combine(backup, name)); }
-                catch (FileNotFoundException) { /* Профиль или старый рекорд ещё не созданы. */ }
-            }
+            BackupProfile(root, backup);
             // Держим проверенный файл открытым только для чтения до выхода установщика.
             using (var file = File.Open(setup, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var sha = SHA256.Create()) {
@@ -151,7 +167,7 @@ internal static class UpdateInstaller {
             RestoreProfile(backup, root);
             session.Dispose();
             session = null;
-            Process.Start(new ProcessStartInfo(launcher) { WorkingDirectory = root, UseShellExecute = false });
+            using (Restart(launcher, root)) { }
         } catch (Exception ex) {
             string message = ex.Message;
             if (restoreOnFailure) {
@@ -168,7 +184,7 @@ internal static class UpdateInstaller {
         }
         // Удаляем только созданные нами временные файлы после успешного запуска.
         try {
-            foreach (string name in SaveNames) File.Delete(Path.Combine(backup, name));
+            foreach (string name in SaveNames()) File.Delete(Path.Combine(backup, name));
             Directory.Delete(backup);
             File.Delete(log);
         } catch (IOException) { }

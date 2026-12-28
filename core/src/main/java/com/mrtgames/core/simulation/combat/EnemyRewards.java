@@ -11,7 +11,7 @@ import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.main.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
 
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.SplittableRandom;
 
 /** Награды за уничтожение и эффекты распада. Порядок бросков и начисления опыта сохранён. */
 final class EnemyRewards {
@@ -34,26 +34,25 @@ final class EnemyRewards {
     private static final int CRITICAL_AMMO_WEIGHT = 64;
     private static final int ARMOR_WEIGHT = 12;
 
-    static void grant(Enemy e, long runSeed) {
+    static void grant(Enemy e, long runSeed, SplittableRandom random) {
         if (e.boss() != null) rewardBoss(e, runSeed);
-        tryDropPowerUp(e);
-        if (ThreadLocalRandom.current().nextDouble() < .08) GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_MISSILE, e.getX(), e.getY()));
+        tryDropPowerUp(e, random);
+        if (random.nextDouble() < .08) GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_MISSILE, e.getX(), e.getY()));
         GamePanel.player.addScore(e.reward());
         GamePanel.player.progress().onKill(e.boss() != null);
         GamePanel.player.progress().earn(e.experience(), runSeed);
         (e.boss()!=null ? Sfx.DETONATE : Sfx.DEAD).play();
         int firstFragment = GamePanel.enemies.size();
         e.explode();
-        applyPerks(e, firstFragment);
+        applyPerks(e, firstFragment, random);
         GamePanel.explosions.add(e.breakup());
     }
 
     /** Особый жетон выпадает дополнительно, сохраняя обычные шансы ремонта и боезапаса. */
-    private static void applyPerks(Enemy enemy, int firstFragment) {
+    private static void applyPerks(Enemy enemy, int firstFragment, SplittableRandom random) {
         var ship = GamePanel.player.progress();
         double x = enemy.getX(), y = enemy.getY();
         double offset = x < GamePanel.fieldWidth() / 2.0 ? 30 : -30;
-        var random = ThreadLocalRandom.current();
         if (enemy.boss() != null || random.nextDouble() < 0.05) {
             Perk chosen = null;
             int eligible = 0;
@@ -104,8 +103,7 @@ final class EnemyRewards {
     }
 
     /** С вероятностью 22% выбирает бонус по весам, исключая уже достигнутые пределы игрока. */
-    private static void tryDropPowerUp(Enemy defeatedEnemy) {
-        ThreadLocalRandom random = ThreadLocalRandom.current();
+    private static void tryDropPowerUp(Enemy defeatedEnemy, SplittableRandom random) {
         // Последнее попадание может потратить весь запас; гарантируем патроны, чтобы забег не застрял.
         boolean limited = GamePanel.getGameMode().hasLimitedAmmo();
         if (limited && GamePanel.player.getAmmo() == 0) {

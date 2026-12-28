@@ -505,7 +505,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 case Keys.NUMPAD_SUBTRACT -> GamePanel.stepDebugWave(-1);
                 case Keys.NUM_1 -> GamePanel.player.increasePower(1);
                 case Keys.NUM_2 -> GamePanel.player.gainLife();
-                case Keys.NUM_3 -> GamePanel.player.gainScore();
+                case Keys.NUM_3 -> GamePanel.player.addScore(1);
                 case Keys.NUM_4 -> GamePanel.enemies.forEach(Enemy::setDoubDamage);
                 case Keys.NUM_5 -> GamePanel.player.gainSpeed();
                 case Keys.NUM_6 -> GamePanel.enemies.forEach(Enemy::setTripleDamage);

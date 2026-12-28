@@ -81,10 +81,14 @@ public final class InterfaceCheck {
     }
 
     private void captureFrame(String name) {
+        captureFrame(name, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+    }
+
+    private void captureFrame(String name, int width, int height) {
         game.renderFrame(stats,-1);
         game.renderFrame(stats,-1);
         if (stats.bytes!=0 || Gdx.gl.glGetError()!=0) throw new AssertionError(name);
-        var pixels=Pixmap.createFromFrameBuffer(0,0,Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight());
+        var pixels=Pixmap.createFromFrameBuffer(0,0,width,height);
         try {
             int bright=0;
             for (int y=0;y<pixels.getHeight();y+=2)
@@ -284,6 +288,16 @@ public final class InterfaceCheck {
                     .with(Slot.LEFT_SIDE,Part.RICOCHET_LEFT_SIDE).with(Slot.RIGHT_SIDE,Part.RICOCHET_RIGHT_SIDE)
                     .with(Slot.COCKPIT,Part.PLASMA_COCKPIT).with(Slot.STERN,Part.PLASMA_STERN));
             capture("mixed-sets");
+            // В пределах реального буфера 1920×1080 проверяем уменьшенные области вывода.
+            for (int[] size : new int[][]{{480,900}, {1280,720}, {1024,768}}) {
+                game.resize(size[0], size[1]);
+                String name = "loadout-" + size[0] + "x" + size[1];
+                captureFrame(name, size[0], size[1]);
+                Lang.select("ru");
+                try { captureFrame(name + "-ru", size[0], size[1]); }
+                finally { Lang.select("en"); }
+            }
+            game.resize(1920,1080);
             mouseX = 81;
             mouseY = 196;
             shipReport.update();
@@ -404,7 +418,7 @@ public final class InterfaceCheck {
         states=STATES.PLAY;
         capture("hud");
         checkScale();
-        player.gainScore();
+        player.addScore(1);
         capture("score");
         var model = new com.mrtgames.core.spawning.ShipSpec(
                 com.mrtgames.core.spawning.ShipSpec.Role.TANK,3,

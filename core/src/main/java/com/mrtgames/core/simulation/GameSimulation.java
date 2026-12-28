@@ -96,6 +96,11 @@ public final class GameSimulation {
         fire.reset();
         waveNumber = number;
         if (number>1) (number%10==0 || number%25==0 ? Sfx.BOSS : Sfx.WAVE).play();
+        // Начало волны — граница автосохранения. Восстанавливаем независимые последовательности
+        // для добычи и очков, чтобы подбор жетона не менял награду за следующего врага.
+        long waveSeed = runSeed ^ (0x9E3779B97F4A7C15L * number);
+        combat.seedRewards(waveSeed);
+        pickups.seedScores(~waveSeed);
         event = WaveEvent.at(number,runSeed);
         eventClock = 0;
         waveStart = false;

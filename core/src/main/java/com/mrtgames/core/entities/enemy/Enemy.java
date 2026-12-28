@@ -288,8 +288,13 @@ public class Enemy {
         int level = GamePanel.player == null ? 1 : GamePanel.player.progress().level();
         double growthAfterEvolution = Math.max(0, level - ShipProgress.LEVELS_PER_MARK - 1)
                 / (double) ShipProgress.LEVELS_PER_MARK;
-        maxHealth = (int) Math.round((1 + .5 * growthAfterEvolution) * (baseRadius - 6) * (1 + 0.50 * growth) * spec.rarity().health)
-                + rivalLevel * 3 + tier * 8;
+        // У первого мини-босса меньше дополнительной прочности на входе в бой.
+        int bossHealth = tier * (wave == 10 ? 4 : 8);
+        int baseHealth = (int) Math.round((1 + .5 * growthAfterEvolution) * (baseRadius - 6) * (1 + 0.50 * growth) * spec.rarity().health)
+                + rivalLevel * 3 + bossHealth;
+        // После первой эволюции усиливаем босса плавно по уровням. Прибавка ограничена 32% даже в бесконечном забеге.
+        double extraMarks = Math.min(4, growthAfterEvolution);
+        maxHealth = tier == 0 ? baseHealth : baseHealth + (int) Math.round(baseHealth * .08 * extraMarks);
         health = maxHealth * 100;
         boss = spec.boss() == Boss.NONE ? null : new BossEncounter(spec, maxHealth);
         armor = has(Mod.ARMOR) ? 2 + rivalLevel : 0;

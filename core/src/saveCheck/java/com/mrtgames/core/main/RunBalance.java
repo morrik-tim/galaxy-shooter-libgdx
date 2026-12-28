@@ -46,6 +46,8 @@ public final class RunBalance {
         lastY = player.getY();
         var ship = player.progress();
         int elapsed = 0;
+        double peakKg = 0, minThrust = Double.MAX_VALUE;
+        int bossTicks = 0;
         int wave = 0, ticks = 0, mk4 = 0, mk5 = 0, empty = 0, firstDry = 0, longest = 0, dry = 0, maxSet = 0;
         while (!player.isDead() && wave <= LAST && ticks < LIMIT) {
             if (ship.ready()) player.evolve(ship.evolution().choices(seed).get(0), seed);
@@ -61,6 +63,16 @@ public final class RunBalance {
                 ship.choosePart(best);
                 for (var set : SETS) maxSet = Math.max(maxSet, best.count(set));
             }
+            if (ticks % 30 == 0) {
+                peakKg = Math.max(peakKg, player.payloadKg());
+                minThrust = Math.min(minThrust, player.thrustFactor());
+            }
+            for (int i = 0; i < enemies.size(); i++) {
+                if (enemies.get(i).boss() != null) {
+                    bossTicks++;
+                    break;
+                }
+            }
             steer(mode, ticks);
             sim.update();
             ticks++;
@@ -75,6 +87,9 @@ public final class RunBalance {
                 }
                 if (wave == 200) System.out.printf("HALF,%s,%d,%d,%d,%d,%d%n",
                         mode, seed, ship.level(), ship.evolution().mark(), player.getAmmo(), empty);
+                if (bossTicks > 0) System.out.printf("BOSS_TIME,%s,%d,%d,%d,%d,%d%n",
+                        mode, seed, style, wave, ship.evolution().mark(), bossTicks);
+                bossTicks = 0;
                 wave++;
                 ticks = 0;
                 var point = profile.checkpoint();
@@ -91,6 +106,7 @@ public final class RunBalance {
         }
         if (player.isDead() && profile.checkpoint() != null) throw new AssertionError("Сохранение после гибели");
         System.out.printf("OUTCOME,%s,%d,%d,%d,%d%n", mode, seed, style, Math.min(wave, LAST), elapsed);
+        System.out.printf(java.util.Locale.ROOT, "PAYLOAD,%s,%d,%d,%.2f,%.4f%n", mode, seed, style, peakKg, minThrust);
         String end = player.isDead() ? "dead" : wave > LAST ? "clear" : "timeout";
         if (ticks >= LIMIT && previous != null)
             System.out.printf("STALL,%s,%d,%d,%s,%d,%d,%.0f,%.0f,%d%n", mode, seed, wave, previous.spec().role(),

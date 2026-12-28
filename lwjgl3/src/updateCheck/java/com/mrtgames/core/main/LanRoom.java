@@ -1,0 +1,126 @@
+package com.mrtgames.core.main;
+
+import java.io.*;
+import java.net.*;
+import java.util.concurrent.atomic.AtomicReferenceArray;
+
+/** Один поток на подключение. Игра читает только последнюю команду, клиенты получают готовый кадр. */
+final class LanRoom implements AutoCloseable {
+    static final int PORT = 35461;
+    private static final int VERSION = 0x47530001;
+    record Input(int keys, int x, int y) {}
+    static final Input IDLE = new Input(0, 0, 0);
+    static final class Peer {
+        final Socket socket;
+        volatile Input input = IDLE;
+        volatile long seen;
+        Peer(Socket socket) { this.socket = socket; }
+        Input current() { return System.nanoTime() - seen < 500_000_000L ? input : IDLE; }
+    }
+    final AtomicReferenceArray<Peer> peers = new AtomicReferenceArray<>(4);
+    volatile byte[] frame = new byte[0];
+    volatile Input controls = IDLE;
+    volatile int slot;
+    volatile String error;
+    private final ServerSocket server;
+    private final Socket client;
+
+    LanRoom(InetAddress address, boolean hosting) throws IOException {
+        if (!address.isSiteLocalAddress() && !address.isLoopbackAddress())
+            throw new IOException("Use a private LAN address");
+        if (hosting) {
+            client = null;
+            server = new ServerSocket(PORT, 4, address);
+            start(this::accept);
+        } else {
+            server = null;
+            client = new Socket();
+            start(() -> connect(address));
+        }
+    }
+
+    private static void start(Runnable task) {
+        Thread thread = new Thread(task, "coop-link");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private void accept() {
+        while (!server.isClosed()) {
+            try {
+                Socket socket = server.accept();
+                Peer peer = new Peer(socket);
+                int i = 1;
+                while (i < 4 && !peers.compareAndSet(i, null, peer)) i++;
+                if (i == 4) socket.close();
+                else {
+                    int id = i;
+                    start(() -> serve(peer, id));
+                }
+            } catch (IOException e) {
+                if (!server.isClosed()) error = "Host disconnected";
+                return;
+            }
+        }
+    }
+
+    private void serve(Peer peer, int id) {
+        try (Socket socket = peer.socket) {
+            socket.setSoTimeout(3000);
+            socket.setTcpNoDelay(true);
+            var in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
+            var out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
+            if (in.readInt() != VERSION) return;
+            out.writeByte(id);
+            out.flush();
+            while (!server.isClosed()) {
+                int keys = in.readUnsignedByte(), x = in.readUnsignedShort(), y = in.readUnsignedShort();
+                if (keys > 31 || x > 1280 || y > 600) return;
+                peer.input = new Input(keys, x, y);
+                peer.seen = System.nanoTime();
+                byte[] snapshot = frame;
+                out.writeInt(snapshot.length);
+                out.write(snapshot);
+                out.flush();
+                Thread.sleep(15);
+            }
+        } catch (IOException | InterruptedException ignored) {
+            // После разрыва место снова доступно.
+        } finally { peers.compareAndSet(id, peer, null); }
+    }
+
+    private void connect(InetAddress address) {
+        try (Socket socket = client) {
+            socket.connect(new InetSocketAddress(address, PORT), 3000);
+            socket.setSoTimeout(3000);
+            socket.setTcpNoDelay(true);
+            var in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
+            var out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
+            out.writeInt(VERSION);
+            out.flush();
+            slot = in.readUnsignedByte();
+            if (slot < 1 || slot > 3) throw new IOException();
+            while (!socket.isClosed()) {
+                Input cmd = controls;
+                out.writeByte(cmd.keys());
+                out.writeShort(cmd.x());
+                out.writeShort(cmd.y());
+                out.flush();
+                int size = in.readInt();
+                if (size < 0 || size > 262144) throw new IOException();
+                byte[] bytes = new byte[size];
+                in.readFully(bytes);
+                frame = bytes;
+            }
+        } catch (IOException e) { error = "Disconnected or room full"; }
+    }
+
+    public void close() throws IOException {
+        if (client != null) client.close();
+        if (server != null) server.close();
+        for (int i = 1; i < 4; i++) {
+            Peer peer = peers.get(i);
+            if (peer != null) peer.socket.close();
+        }
+    }
+}

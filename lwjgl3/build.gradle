@@ -76,6 +76,9 @@ tasks.register('profileGraphics', JavaExec) {
         systemProperty 'galaxy.memoryCombat', providers.gradleProperty('memoryCombat').isPresent()
         jvmArgs '-Xms128m', '-Xmx256m', '-XX:NativeMemoryTracking=summary'
     }
+    if (providers.gradleProperty('limitedJvm').isPresent()) {
+        jvmArgs '-Xms64m', '-Xmx128m', '-XX:ActiveProcessorCount=2'
+    }
     systemProperty 'galaxy.soakSeconds', providers.gradleProperty('soakSeconds').getOrElse('0')
     systemProperty 'galaxy.qualitySweep', providers.gradleProperty('qualitySweep').isPresent()
     workingDir layout.buildDirectory.dir('graphics-profile').get().asFile
@@ -89,5 +92,17 @@ tasks.register('profileParticles', JavaExec) {
     classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
     mainClass = 'com.mrtgames.core.rendering.sprites.ParticleProfile'
     workingDir layout.buildDirectory.dir('particle-profile').get().asFile
+    doFirst { workingDir.mkdirs() }
+}
+
+// Изолированный сетевой стенд. Не входит в установщик.
+tasks.register('coopLab', JavaExec) {
+    group = 'application'
+    dependsOn ':core:classes'
+    classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.main.CoopLab'
+    args providers.gradleProperty('lanHost').getOrElse('127.0.0.1'),
+            providers.gradleProperty('lanRole').getOrElse('host')
+    workingDir layout.buildDirectory.dir('coop-lab').get().asFile
     doFirst { workingDir.mkdirs() }
 }

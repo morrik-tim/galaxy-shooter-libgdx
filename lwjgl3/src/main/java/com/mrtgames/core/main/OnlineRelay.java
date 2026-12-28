@@ -73,6 +73,10 @@ final class OnlineRelay {
                         out.write(frame);
                     } else {
                         var input = room.outgoing();
+                        // Ретранслятор принимает пять бит кнопок. Два флага движения кодируем в координатах.
+                        if (input.x()<1279) input=new CoopRoom.Input(input.keys()&31,
+                                (input.x()==1278?638:input.x()==1277?637:input.x()/2)+639*((input.keys()>>5)&1),
+                                Math.min(299,input.y()/2)+300*((input.keys()>>6)&1));
                         out.writeByte(input.keys());
                         out.writeShort(input.x());
                         out.writeShort(input.y());
@@ -104,6 +108,12 @@ final class OnlineRelay {
         }
         var peer = room.peers.get(i);
         if (peer == null) peer = new CoopRoom.Peer();
+        if (x<1278 && y<600) {
+            keys|=(x/639)*32+(y/300)*64;
+            x=(x%639)*2;
+            y=(y%300)*2;
+            if (x>=1274) x=x==1274?1277:1278;
+        }
         room.receive(peer,i,new CoopRoom.Input(keys,x,y));
         room.peers.set(i, peer);
     }

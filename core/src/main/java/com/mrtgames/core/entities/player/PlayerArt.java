@@ -51,51 +51,9 @@ public final class PlayerArt {
         double drawCenterY = flight.y + Player.SPRITE_CENTER_OFFSET_Y + shakeY;
         int stage = HullDamage.stage((double) progress.hp() / progress.maxHp());
         var sprite = sprite(player,recovering,stage);
-        if (ships != null) {
-            double scale=player.scale(), heading=flight.headingDegrees;
-            var fx=ships.effects().at(drawCenterX,drawCenterY,scale,heading,1);
-            engines(fx,flight,progress.rank(ShipProgress.SystemType.THRUST)-1);
-            float flash=flight.muzzle();
-            if (ships.detail()!=Detail.LOW && flight.exhaust>.015f)
-                fx.glow(0,12,13+7*flight.exhaust,INNER,.62*flight.exhaust);
-            if (flash>0) {
-                double radians=Math.toRadians(heading);
-                double tip=Player.SPRITE_HEIGHT*.5*scale;
-                ships.flash(drawCenterX+Math.sin(radians)*tip,drawCenterY-Math.cos(radians)*tip,28,flash);
-                for (int i=0;i<flight.firedBarrels;i++) {
-                    double x=(i-(flight.firedBarrels-1)*.5)*Player.BARREL_SPACING;
-                    if (ships.detail()!=Detail.LOW) fx.glow(x,-11.5,10,UiTheme.GOLD,.50*flash);
-                    fx.dot(x,-11.5,4.5,UiTheme.GOLD,.58*flash);
-                    fx.line(x,-12,5*flash,1.6,90,WHITE,flash);
-                }
-            }
-            if (ships.hull(sprite,
-                    drawCenterX,drawCenterY,16*scale,heading,1,stage,player.overheated())) {
-                ships.playerLights(flight.exhaust,flash);
-                if (stage >= 3) HullDamage.plume(fx.at(drawCenterX,drawCenterY,scale*Player.SPRITE_HEIGHT/100,heading,1),stage,0);
-                fx.at(drawCenterX,drawCenterY,scale,heading,1);
-                if (ships.detail() != Detail.LOW && design.loadout().needsRepair())
-                    ModuleDamage.sparks(fx, design, CombatClock.nanos());
-                if (progress.breachThroughWave()>0) {
-                    int drift=(int)(flight.flamePhase*2)%7;
-                    fx.line(-7.5-drift,4+drift,4,1,146,UiTheme.CYAN,1);
-                }
-                if (fault != null) {
-                    int side=fault==ShipFault.DRIVE ? 0 : (faultTicks/18%2==0 ? -1 : 1);
-                    int y=switch(fault) {
-                        case DRIVE -> 10;
-                        case MANEUVER -> 8;
-                        case OVERHEAT, GUN_JAM -> -5;
-                        case EMP -> 0;
-                    };
-                    for (int i=0; i<3; i++) {
-                        int age=(player.faultDuration()-faultTicks+5*i)%15;
-                        fx.line(side*9+(side+i-1)*age/4,y+age/2,2,1,90,i==0 ? UiTheme.GOLD : UiTheme.DANGER,1);
-                    }
-                }
-                return;
-            }
-        }
+        if (ships != null && drawHull(ships,sprite,design,flight,drawCenterX,drawCenterY,player.scale(),
+                flight.headingDegrees,stage,flight.muzzle(),player.overheated(),progress.breachThroughWave()>0,
+                fault,faultTicks,player.faultDuration(),CombatClock.nanos())) return;
         Graphics2D shipGraphics = (Graphics2D) g.create();
         shipGraphics.translate(drawCenterX, drawCenterY);
         shipGraphics.scale(player.scale(), player.scale());
@@ -152,9 +110,60 @@ public final class PlayerArt {
         }
         int index = hit ? 1 : 0;
         if (current[index] == null) {
-            current[index] = ShipAssembly.bake(128,32,g -> PlayerModules.draw(g,design,hit ? DAMAGED : NORMAL,hit));
+            current[index] = assemble(design,hit);
         }
         return HullDamage.sprite(current[index],stage);
+    }
+
+    static boolean drawHull(ShipAtlas ships, BufferedImage sprite, PlayerDesign model, ShipFlight flight,
+                            double drawCenterX, double drawCenterY, double scale, double heading, int stage,
+                            float flash, boolean hot, boolean leak, ShipFault fault, int faultTicks, int duration, long time) {
+        var fx=ships.effects().at(drawCenterX,drawCenterY,scale,heading,1);
+        engines(fx,flight,model.thrust());
+        if (ships.detail()!=Detail.LOW && flight.exhaust>.015f)
+            fx.glow(0,12,13+7*flight.exhaust,INNER,.62*flight.exhaust);
+        if (flash>0) {
+            double radians=Math.toRadians(heading);
+            double tip=Player.SPRITE_HEIGHT*.5*scale;
+            ships.flash(drawCenterX+Math.sin(radians)*tip,drawCenterY-Math.cos(radians)*tip,28,flash);
+            for (int i=0;i<flight.firedBarrels;i++) {
+                double x=(i-(flight.firedBarrels-1)*.5)*Player.BARREL_SPACING;
+                if (ships.detail()!=Detail.LOW) fx.glow(x,-11.5,10,UiTheme.GOLD,.50*flash);
+                fx.dot(x,-11.5,4.5,UiTheme.GOLD,.58*flash);
+                fx.line(x,-12,5*flash,1.6,90,WHITE,flash);
+            }
+        }
+        if (ships.hull(sprite,
+                drawCenterX,drawCenterY,16*scale,heading,1,stage,hot)) {
+            ships.playerLights(flight.exhaust,flash);
+            if (stage >= 3) HullDamage.plume(fx.at(drawCenterX,drawCenterY,scale*Player.SPRITE_HEIGHT/100,heading,1),stage,0);
+            fx.at(drawCenterX,drawCenterY,scale,heading,1);
+            if (ships.detail() != Detail.LOW && model.loadout().needsRepair())
+                ModuleDamage.sparks(fx, model, time);
+            if (leak) {
+                int drift=(int)(flight.flamePhase*2)%7;
+                fx.line(-7.5-drift,4+drift,4,1,146,UiTheme.CYAN,1);
+            }
+            if (fault != null) {
+                int side=fault==ShipFault.DRIVE ? 0 : (faultTicks/18%2==0 ? -1 : 1);
+                int y=switch(fault) {
+                    case DRIVE -> 10;
+                    case MANEUVER -> 8;
+                    case OVERHEAT, GUN_JAM -> -5;
+                    case EMP -> 0;
+                };
+                for (int i=0; i<3; i++) {
+                    int age=(duration-faultTicks+5*i)%15;
+                    fx.line(side*9+(side+i-1)*age/4,y+age/2,2,1,90,i==0 ? UiTheme.GOLD : UiTheme.DANGER,1);
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    static BufferedImage assemble(PlayerDesign model,boolean hit) {
+        return ShipAssembly.bake(128,32,g -> PlayerModules.draw(g,model,hit ? DAMAGED : NORMAL,hit));
     }
 
     private static final Color OUTER = new Color(235,43,30), INNER = new Color(255,112,23);

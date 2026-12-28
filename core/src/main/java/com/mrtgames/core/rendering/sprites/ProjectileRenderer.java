@@ -68,6 +68,7 @@ public final class ProjectileRenderer implements Disposable {
             HdpiUtils.glScissor(viewport.getScreenX(), viewport.getScreenY() + bottom,
                     viewport.getScreenWidth(), top - bottom);
             drawShots(batch, shots, shakeX, hudTop + shakeY);
+            if (used!=0) flushRemote(batch,hudTop);
             if (ships != null) ships.draw(batch, shakeX, hudTop + shakeY);
             batch.flush();
         } finally {
@@ -76,16 +77,15 @@ public final class ProjectileRenderer implements Disposable {
     }
 
     private void drawShots(SpriteBatch batch, List<Bullet> shots, float offsetX, float offsetY) {
-        float size = (float)GamePanel.shotScale();
-        float half = 5 * size, trailHalf = 1.5f * size;
-        for (int i = 0; i < shots.size(); i++) {
-            Bullet shot = shots.get(i);
-            float x = offsetX + (float) shot.getX(), y = offsetY + (float) shot.getY();
-            float dx = (float) shot.velocityX(), dy = (float) shot.velocityY();
-            float length = size * (float) Math.sqrt(dx * dx + dy * dy);
-            float angle = (float) Math.toDegrees(Math.atan2(dy, dx));
-            batch.draw(trail, x - length, y - trailHalf, length, trailHalf, length, 2 * trailHalf, 1, 1, angle);
-            int kind = shot.missile ? 3 : switch (shot.round) {
+        for (var shot:shots) {
+            drawShot(batch,offsetX+(float)shot.getX(),offsetY+(float)shot.getY(),
+                    (float)Math.toDegrees(Math.atan2(shot.velocityY(),shot.velocityX())),
+                    (float)Math.hypot(shot.velocityX(),shot.velocityY()),skin(shot));
+        }
+    }
+
+    public static int skin(Bullet shot) {
+        return shot.missile ? 3 : switch (shot.round) {
                 case AP -> 4;
                 case INCENDIARY -> 5;
                 case ENERGY -> 6;
@@ -95,8 +95,28 @@ public final class ProjectileRenderer implements Disposable {
                 case CORROSIVE -> 10;
                 default -> shot.piercing() ? 1 : shot.canBounce() ? 2 : 0;
             };
-            batch.draw(tips[kind], x - half, y - half, 2 * half, 2 * half);
-        }
+    }
+
+    private void drawShot(SpriteBatch batch,float x,float y,float angle,float speed,int kind) {
+        float size=(float)GamePanel.shotScale(), half=5*size, trailHalf=1.5f*size;
+        float length=size*speed;
+        batch.draw(trail,x-length,y-trailHalf,length,trailHalf,length,2*trailHalf,1,1,angle);
+        batch.draw(tips[kind],x-half,y-half,2*half,2*half);
+    }
+
+    private float[] remote=new float[320];
+    private int used;
+    public void queue(double x,double y,double angle,double speed,int kind) {
+        if (kind>=tips.length || kind<0) return;
+        if (used==remote.length) remote=java.util.Arrays.copyOf(remote,2*used);
+        remote[used++]=(float)x; remote[used++]=(float)y; remote[used++]=(float)angle;
+        remote[used++]=(float)speed; remote[used++]=kind;
+    }
+
+    private void flushRemote(SpriteBatch batch,int top) {
+        for (int i=0;i<used;i+=5)
+            drawShot(batch,remote[i],remote[i+1]+top,remote[i+2],remote[i+3],(int)remote[i+4]);
+        used=0;
     }
 
     @Override public void dispose() { atlas.dispose(); }

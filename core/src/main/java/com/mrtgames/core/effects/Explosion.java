@@ -26,6 +26,9 @@ public class Explosion {
     /** Увеличивает радиус эффекта; true означает, что анимация завершилась. */
     public double centerX() { return x; }
     public double centerY() { return y; }
+    public int sourceId() { return 0; }
+    public int age() { return (r-initialRadius)/2; }
+    public int limit() { return maxRadius; }
     public int radius() { return r; }
 
     public boolean update() {

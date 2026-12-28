@@ -35,7 +35,7 @@ final class EnemyRewards {
     private static final int ARMOR_WEIGHT = 12;
 
     static int grant(Enemy e, long runSeed, SplittableRandom random) {
-        int bonus = e.boss() == null ? 0 : rewardBoss(e, runSeed);
+        int bonus = e.boss() == null ? 0 : rewardBoss(e, runSeed,GamePanel.player);
         tryDropPowerUp(e, random);
         if (random.nextDouble() < .08) GamePanel.powerUps.add(new PowerUp(PowerUp.TYPE_MISSILE, e.getX(), e.getY()));
         GamePanel.player.addScore(e.reward());
@@ -88,8 +88,14 @@ final class EnemyRewards {
     }
 
     /** Гарантированная награда начисляется при удалении босса, отдельно от случайной добычи. */
-    private static int rewardBoss(Enemy enemy, long runSeed) {
-        var player = GamePanel.player;
+    // Опыт и награды босса получают все живые пилоты. Предметы и очки создаются один раз.
+    static void shareVictory(Enemy enemy,com.mrtgames.core.entities.player.Player pilot,long seed) {
+        if (enemy.boss()!=null) rewardBoss(enemy,seed,pilot);
+        pilot.progress().onKill(enemy.boss()!=null);
+        pilot.progress().earn(enemy.experience(),seed);
+    }
+
+    private static int rewardBoss(Enemy enemy,long runSeed,com.mrtgames.core.entities.player.Player player) {
         int tier = enemy.spec().boss().ordinal();
         int bonus = tier * 30;
         int before = player.progress().hp();
@@ -98,6 +104,7 @@ final class EnemyRewards {
         int plates = player.gainArmor(tier - 1);
         int ammo = player.gainAmmo(20 * tier);
         player.progress().earn(bonus, runSeed);
+        if (player!=GamePanel.player) return bonus;
         String text = tr("enemyrewards.boss") + bonus + " " + tr("enemyrewards.xp") + (repaired > 0 ? "  +" + repaired + " " + tr("enemyrewards.hp") : "")
                 + (plates > 0 ? "  +" + plates + " " + tr("enemyrewards.arm") : "") + (ammo > 0 ? "  +" + ammo + " " + tr("enemyrewards.ammo") : "");
         GamePanel.texts.add(new Text(GamePanel.fieldWidth() / 2, 100, 2200, text, UiTheme.GOLD));

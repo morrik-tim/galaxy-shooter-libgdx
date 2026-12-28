@@ -1,5 +1,7 @@
 package com.mrtgames.core.main;
 
+import com.mrtgames.core.spawning.WaveEvent;
+import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.OrthographicCamera;
@@ -9,16 +11,18 @@ import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.rendering.GameRenderer;
 import com.mrtgames.core.rendering.PilotHud;
 import com.mrtgames.core.entities.PowerUp;
-import com.mrtgames.core.entities.enemy.EnemySprites;
-import com.mrtgames.core.entities.player.PlayerArt;
+import com.mrtgames.core.entities.enemy.Enemy;
+import com.mrtgames.core.entities.player.PilotArt;
+import com.mrtgames.core.entities.player.progression.Loadout;
+import com.mrtgames.core.entities.player.progression.Evolution;
+import com.mrtgames.core.screens.settings.Controls;
+import com.mrtgames.core.ui.Lang;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
-import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.ui.UiCanvas;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.nio.ByteBuffer;
-import java.util.Set;
 import static com.mrtgames.core.ui.Lang.tr;
 import static com.mrtgames.core.ui.UiTheme.*;
 import static com.mrtgames.core.main.CoopBattle.*;
@@ -26,25 +30,59 @@ import static com.mrtgames.core.main.CoopBattle.*;
 /** Сцена одна для ведущего и гостей. Только ведущий выполняет такты боя. */
 public final class CoopLab {
     static final Color[] COLORS={new Color(0x54defb),new Color(0xffaf42),new Color(0x79f697),new Color(0xe48cff)};
-    private static final String[] OPTIONS={"coop.power","coop.rate","coop.repair"};
+    private final int[] category=new int[4], offers=new int[3], changes=new int[9];
+    private int round, waveTime, delay;
+    private WaveEvent event=WaveEvent.NONE;
+    private final byte[] sounds=new byte[CUES.length];
+    private boolean haveSounds,storm;
+    private boolean missileDown;
     private final OrthographicCamera camera=new OrthographicCamera();
     private final FitViewport view=new FitViewport(1273,716,camera);
     private final Vector2 cursor=new Vector2();
     private final CoopRoom room;
     private final boolean host;
     private final GalaxyShooterGame game;
-    private final BufferedImage[] hulls=new BufferedImage[4];
+    private final PilotArt[] hulls={new PilotArt(),new PilotArt(),new PilotArt(),new PilotArt()};
     private final PilotHud[] pilots={new PilotHud(),new PilotHud(),new PilotHud(),new PilotHud()};
     private final GameRenderer renderer=new GameRenderer();
     private final int[] hp=new int[4], votes=new int[4], x=new int[4], y=new int[4];
     private boolean pauseHover;
     private float switchPulse;
-    private final BufferedImage[][][] models=new BufferedImage[ShipSpec.Role.values().length][4][3];
-    private final BufferedImage[] bosses=new BufferedImage[4];
+    private final java.awt.Graphics2D metrics=new BufferedImage(1,1,BufferedImage.TYPE_INT_ARGB).createGraphics();
+    private final java.util.Map<Long,Track> tracks=new java.util.HashMap<>();
+    private long drawCount;
+    private static final class Track {
+        long seen;
+        Enemy enemy;
+        com.mrtgames.core.effects.Explosion wreck;
+        double x,y,angle,fromX,fromY,fromAngle;
+        int tick;
+        float age,interval;
+    }
+
+    private Track track(int kind,int id,double x,double y,double angle) {
+        long key=((long)kind<<32)|(id&0xffffffffL);
+        var t=tracks.computeIfAbsent(key,k->new Track());
+        if (host || phase!=PLAY || t.seen==0 || Math.hypot(x-t.x,y-t.y)>90) {
+            t.interval=0;
+        } else if (t.tick!=tick) {
+            t.fromX=t.x; t.fromY=t.y; t.fromAngle=t.angle;
+            t.age=0;
+            t.interval=Math.min(.08f,(tick-t.tick)/60f);
+        }
+        t.age+=Gdx.graphics.getDeltaTime();
+        double mix=t.interval<=0?1:Math.min(1,t.age/t.interval);
+        t.x=t.fromX+(x-t.fromX)*mix;
+        t.y=t.fromY+(y-t.fromY)*mix;
+        t.angle=t.fromAngle+Math.IEEEremainder(angle-t.fromAngle,360)*mix;
+        t.tick=tick; t.seen=drawCount;
+        return t;
+    }
+
     private CoopBattle battle;
     private ByteBuffer frame;
     private float elapsed, missilePulse;
-    private int phase, wave, score, tick, selection, ready, previousShots;
+    private int phase, wave, score, tick, selection, ready;
     private boolean exit, waitForRelease;
     private final java.util.Random frost=new java.util.Random();
 
@@ -61,31 +99,15 @@ public final class CoopLab {
             try { battle=new CoopBattle(room.mode); }
             catch (IOException e) { throw new UncheckedIOException(e); }
         }
-        var original=PlayerArt.prepare(GamePanel.player,false);
-        for (int i=0;i<4;i++) hulls[i]=paint(original,COLORS[i]);
-    }
-
-    private static BufferedImage paint(BufferedImage source,Color tint) {
-        int w=source.getWidth(),h=source.getHeight();
-        var result=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB_PRE);
-        float hue=Color.RGBtoHSB(tint.getRed(),tint.getGreen(),tint.getBlue(),null)[0];
-        float[] hsv=new float[3];
-        for (int y=0;y<h;y++) for (int x=0;x<w;x++) {
-            int pixel=source.getRGB(x,y);
-            Color.RGBtoHSB(pixel>>16&255,pixel>>8&255,pixel&255,hsv);
-            if (hsv[1]>.22f) pixel=(pixel&0xff000000)|(Color.HSBtoRGB(hue,hsv[1],hsv[2])&0xffffff);
-            result.setRGB(x,y,pixel);
-        }
-        return result;
     }
 
     void startMatch() { waitForRelease=true; }
     void resize(int w,int h) { if (w>0 && h>0) view.update(w,h,true); }
     boolean finished() { return exit || room.error!=null; }
-    void dispose() { if (battle!=null) battle.close(); }
+    void dispose() { Sfx.stopEngine(); metrics.dispose(); if (battle!=null) battle.close(); }
 
     private boolean pressed(int code) { return Gdx.input.isKeyJustPressed(code); }
-    private int key(int code,int mask) { return Gdx.input.isKeyPressed(code)?mask:0; }
+    private int key(Controls action,int mask) { return action.held(true)?mask:0; }
 
     void render() {
         view.unproject(cursor.set(Gdx.input.getX(),Gdx.input.getY()));
@@ -100,11 +122,14 @@ public final class CoopLab {
         boolean left=Gdx.input.isButtonPressed(Input.Buttons.LEFT);
         if (!left) waitForRelease=false;
         if (phase!=PLAY) waitForRelease=true;
-        int keys=key(Input.Keys.W,1)|key(Input.Keys.A,2)|key(Input.Keys.S,4)|key(Input.Keys.D,8);
-        if (!pauseHover && !waitForRelease && (left || key(Input.Keys.SPACE,1)!=0)) keys|=16;
-        if (phase==PLAY && (pressed(Input.Keys.C) || Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT))) missilePulse=.11f;
+        int keys=key(Controls.UP,1)|key(Controls.LEFT,2)|key(Controls.DOWN,4)|key(Controls.RIGHT,8)
+                |(Controls.worldRelative()?32:0)|key(Controls.BOOST,64);
+        if (!pauseHover && !waitForRelease && Controls.FIRE.held(true)) keys|=16;
+        boolean missile=Controls.MISSILE.held(true);
+        if (phase==PLAY && missile && !missileDown) missilePulse=.11f;
         else missilePulse-=Gdx.graphics.getDeltaTime();
-        room.controls=phase==LEVEL ? new CoopRoom.Input(ready,1280,wave%601)
+        missileDown=missile;
+        room.controls=phase==LEVEL ? new CoopRoom.Input(ready,1280,round)
                 : new CoopRoom.Input(keys,missilePulse>0?1278:switchPulse>0?1277:Math.max(0,Math.min(1273,(int)cursor.x)),Math.max(0,Math.min(600,(int)cursor.y-56)));
         float delta=Math.min(.1f,Gdx.graphics.getDeltaTime());
         if (host) {
@@ -135,33 +160,70 @@ public final class CoopLab {
         for (int i=0;i<4;i++) votes[i]=frame.get();
         frame.getShort();
         for (var pilot:pilots) pilot.read(frame);
+        waveTime=frame.getInt();
+        delay=frame.getInt();
+        int eventId=frame.getInt();
+        if (eventId<0 || eventId>=WaveEvent.values().length) return;
+        event=WaveEvent.values()[eventId];
+        for (int i=0;i<4;i++) {
+            float power=(frame.get()&255)/255f;
+            if (i==room.slot && phase==PLAY) Sfx.engine(power,delta);
+        }
+        if (phase!=PLAY) Sfx.stopEngine();
+        for (int i=0;i<CUES.length;i++) {
+            byte seq=frame.get();
+            if (!host && haveSounds && sounds[i]!=seq) CUES[i].play();
+            sounds[i]=seq;
+        }
+        haveSounds=true;
+        storm=frame.get()!=0;
+        frame.getShort();
+        int token=frame.getInt();
+        if (round!=token) { selection=ready=0; round=token; }
+        for (int i=0;i<4;i++) {
+            category[i]=frame.getShort();
+            for (int k=0;k<3;k++) {
+                int item=frame.getShort()&65535;
+                if (i==room.slot) offers[k]=item;
+            }
+            for (int k=0;k<9;k++) {
+                int stat=frame.getShort();
+                if (i==room.slot) changes[k]=stat;
+            }
+        }
         game.drawArena(view,phase==PLAY?delta:0,this::scene,this::hud);
     }
 
     private void scene(ShipAtlas atlas) {
-        int shots=0;
+        drawCount++;
+        double scale=view.getScreenWidth()/1273.0;
+        metrics.setTransform(java.awt.geom.AffineTransform.getScaleInstance(scale,scale));
         while (frame.remaining()>=12) {
-            int kind=frame.get()&255, px=frame.getShort(), py=frame.getShort(), r=frame.get()&255;
+            int kind=frame.get()&255;
+            double px=frame.getShort()/16.0, py=frame.getShort()/16.0;
+            int r=frame.get()&255;
             int a=frame.getShort(), b=frame.getShort(), c=frame.getShort();
+            if (kind==6 || kind==8) {
+                var t=track(kind,(b<<16)|(c&65535),px,py,a);
+                px=t.x; py=t.y; a=(int)Math.round(t.angle);
+            }
             var fx=atlas.effects().at(px,py,1,0,1);
             if (kind<4) {
-                x[kind]=px;
-                y[kind]=py+56;
-                fx.at(px,py,1,a,1).glow(0,r*1.3,25+3*Math.sin(tick*.5),COLORS[kind],.85);
-                fx.fire(0,r*1.6,10,20+3*Math.sin(tick*.5),COLORS[kind],.94);
-                atlas.hull(hulls[kind],px,py,2*r,a,1,Math.max(0,3-3*hp[kind]/Math.max(1,b)),false);
-                if (kind==room.slot) fx.ring(r*1.8,1.3,COLORS[kind],.7);
+                if (frame.remaining()<PilotArt.BYTES) break;
+                var t=track(kind,kind,px,py,a/64.0);
+                x[kind]=(int)Math.round(t.x);
+                y[kind]=(int)Math.round(t.y)+56;
+                hulls[kind].draw(frame,atlas,COLORS[kind],t.x,t.y,t.angle,hp[kind]/(double)Math.max(1,b),tick*16666667L);
+                if (kind==room.slot) fx.at(t.x,t.y,1,0,1).ring(r*1.8,1.3,COLORS[kind],.7);
             } else if (kind==4) {
-                int rank=b&15, boss=b>>4;
-                if (a<0 || a>=models.length || rank<1 || rank>3 || c<0 || c>2 || boss<0 || boss>=4) continue;
-                var image=boss==0?models[a][rank][c]:bosses[boss];
-                if (image==null) {
-                    var spec=new ShipSpec(ShipSpec.Role.values()[a],rank,ShipSpec.Rarity.COMMON,Set.of(),ShipSpec.Boss.values()[boss],0,c);
-                    image=EnemySprites.prepare(spec,false,1.5);
-                    if (boss==0) models[a][rank][c]=image;
-                    else bosses[boss]=image;
-                }
-                atlas.hull(image,px,py,r,0,1,0,false);
+                int tier=b>>4;
+                int length=Enemy.VIEW_BYTES+(tier==0?0:24);
+                if (frame.remaining()<length || tier<0 || tier>3) break;
+                int pos=frame.position();
+                var t=track(kind,frame.getInt(pos),px,py,frame.getShort(pos+14)/64.0);
+                if (t.enemy==null) t.enemy=Enemy.visual(frame,a,b&15,tier,wave);
+                if (t.enemy==null || (t.enemy.boss()!=null)!=(tier>0)) break;
+                t.enemy.drawView(frame,metrics,atlas,t.x,t.y,r,t.angle);
             } else if (kind==7 && a>=1 && a<=PowerUp.TYPE_MISSILE) {
                 new PowerUp(a,px,py).submit(atlas,null);
             } else if (kind==10) {
@@ -169,27 +231,67 @@ public final class CoopLab {
                 double length=60+Math.min(1,b*.01)*240;
                 fx.line(.5*length*Math.cos(angle),.5*length*Math.sin(angle),length,2,a,DANGER,.75);
             } else if (kind==9) {
-                fx.glow(0,0,r*3,GOLD,.6);
-                fx.ring(r,2.2,GOLD,.82);
-                atlas.flash(px,py,r,.8f);
-            } else if (kind==6 || kind==8) {
-                Color color=kind==8?DANGER:b==1?GOLD:CYAN;
-                if (kind==6) {
-                    shots++;
-                    fx.at(px,py,1,a+90,1).fire(0,6,5,b==1?26:14,color,.88);
+                int id=(b<<16)|(c&65535);
+                var t=a<0?null:tracks.get((4L<<32)|(id&0xffffffffL));
+                if (t!=null && t.enemy!=null) {
+                    t.seen=drawCount;
+                    if (t.wreck==null) {
+                        t.wreck=t.enemy.breakup();
+                    }
+                    while (t.wreck.age()<Math.min(53,a)) t.wreck.update();
+                    t.wreck.submit(atlas,metrics);
+                } else if (a<0 && a>=-128) {
+                    var ring=new com.mrtgames.core.effects.Explosion(px,py,r+2*(a+1),c);
+                    for (int i=0;i<-1-a;i++) ring.update();
+                    ring.submit(atlas,metrics);
+                } else {
+                    fx.ring(r,2.2,GOLD,.82);
                 }
+            } else if (kind==6) {
+                game.queueShot(px,py,a,r/8.0,(b&65535)>>>12);
+            } else if (kind==8) {
+                Color color=DANGER;
                 fx.glow(0,0,r*5,color,.88);
                 fx.dot(0,0,r*2,color,1);
                 fx.dot(0,0,r,Color.WHITE,1);
             }
         }
-        if (!host && shots>previousShots) Sfx.FIRE.play();
-        previousShots=shots;
+        tracks.values().removeIf(t->t.seen!=drawCount);
     }
 
     private boolean button(UiCanvas g,String label,int cy,boolean chosen) {
         boolean hover=contains((int)cursor.x,(int)cursor.y,636,cy,360,44);
         drawButton(g,label,636,cy,360,44,hover,chosen);
+        return hover && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
+    }
+
+    private boolean card(UiCanvas g,int index) {
+        int value=offers[index],cy=211+78*index;
+        boolean hover=contains((int)cursor.x,(int)cursor.y,636,cy,486,72);
+        boolean chosen=selection==index+1;
+        String title,detail,stats;
+        if (category[room.slot]==2) {
+            var hulls=Evolution.Hull.values();
+            if (value>=hulls.length) return false;
+            var hull=hulls[value];
+            title=Lang.name(hull);
+            detail=tr("bonus."+hull.name());
+            stats=tr("cost."+hull.name());
+        } else {
+            var items=Loadout.Part.values();
+            int rank=value>>8;
+            if ((value&255)>=items.length || rank<1 || rank>Loadout.MAX_RANK) return false;
+            var part=items[value&255];
+            title=new Loadout.Module(part,rank).label();
+            detail=Lang.name(part.rarity)+" · "+Lang.name(part.set)+" · "+tr("slot."+part.slot.name());
+            int n=3*index;
+            stats=String.format(java.util.Locale.ROOT,tr("dmg_d_pp_load_1f_kg_thrust_1f_pp"),
+                    changes[n],changes[n+1]/10.0,changes[n+2]/10.0);
+        }
+        drawButton(g,"",636,cy,486,72,hover,chosen);
+        drawFitted(g,(index+1)+"   "+title,636,cy-11,BUTTON_FONT,chosen?Color.BLACK:TEXT,464);
+        drawFitted(g,detail,636,cy+8,LABEL_FONT,chosen?Color.BLACK:CYAN,464);
+        drawFitted(g,stats,636,cy+26,LABEL_FONT,chosen?Color.BLACK:MUTED,464);
         return hover && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
     }
 
@@ -200,12 +302,29 @@ public final class CoopLab {
         String pilot=(watched==room.slot?"":tr("coop.watch")+" · ")+room.names[watched];
         pilots[watched].draw(g,1273,wave,score,room.mode.hasLimitedAmmo(),pilot,COLORS[watched],host,pauseHover);
         for (int i=0;i<4;i++) if (hp[i]>0) {
-            int cx=Math.max(85,Math.min(1188,x[i])),cy=Math.min(644,y[i]+47);
+            int cx=Math.max(85,Math.min(1188,x[i])),cy=y[i]+47>645?y[i]-40:y[i]+47;
             drawFitted(g,room.names[i],cx,cy+2,BUTTON_FONT,Color.BLACK,160);
             drawFitted(g,room.names[i],cx,cy,BUTTON_FONT,COLORS[i],160);
             if (i!=room.slot) drawProgressBar(g,cx-31,cy+4,62,3,pilots[i].percent()/100.0,COLORS[i]);
         }
-        if (phase==PLAY) return;
+        if (phase==PLAY) {
+            if (waveTime>=0 && delay>0) {
+                boolean special=event!=WaveEvent.NONE;
+                drawPanel(g,636,356, special?420:280,special?116:72);
+                int y=special?331:352;
+                drawCenteredText(g,tr("wave")+"  "+wave,636,y,VALUE_FONT,CYAN);
+                String group=Lang.name(CreateNewEnemies.group(wave));
+                drawFitted(g,special?group+" / "+tr(event.label):group,636,y+20,LABEL_FONT,MUTED,390);
+                if (special) {
+                    drawFitted(g,tr(event.hint),636,y+42,LABEL_FONT,GOLD,400);
+                    String reward=tr("clear")+event.score+" "+tr("score")
+                            +(room.mode.hasLimitedAmmo()?"   +"+WaveEvent.AMMO_REWARD+" "+tr("ammo"):"");
+                    drawFitted(g,reward,636,y+62,LABEL_FONT,CYAN,400);
+                }
+                drawProgressBar(g,536,y+(special?72:31),200,2,Math.min(1,waveTime/(double)delay),CYAN);
+            } else if (storm) drawFitted(g,tr(event.hint),636,80,LABEL_FONT,DANGER,490);
+            return;
+        }
         if (phase==PAUSE) {
             g.setColor(new Color(180,233,255,42));
             g.fillRect(0,56,1273,600);
@@ -232,17 +351,17 @@ public final class CoopLab {
             return;
         }
         drawPanel(g,636,358,540,568);
-        drawTitle(g,tr(phase==OVER?"game_over":"coop.level"),636,137,CYAN);
-        drawFitted(g,tr("wave")+" "+wave+"    "+tr("score")+" "+score,636,175,BUTTON_FONT,GOLD,450);
-        if (phase==LEVEL && hp[room.slot]>0) {
+        drawTitle(g,tr(phase==OVER?"game_over":category[room.slot]==2?"ship_evolution":"choose_part"),636,128,CYAN);
+        drawFitted(g,tr("wave")+" "+wave+"    "+tr("score")+" "+score,636,165,BUTTON_FONT,GOLD,450);
+        if (phase==LEVEL && hp[room.slot]>0 && category[room.slot]!=0) {
             for (int i=1;i<=3;i++)
-                if ((button(g,tr(OPTIONS[i-1]),157+58*i,selection==i) || pressed(Input.Keys.NUM_1+i-1)) && ready==0) selection=i;
-            if ((button(g,tr(ready==0?"coop.ready":"coop.wait"),394,ready==0 && selection>0) || pressed(Input.Keys.ENTER)) && selection>0)
+                if ((card(g,i-1) || pressed(Input.Keys.NUM_1+i-1)) && ready==0) selection=i;
+            if ((button(g,tr(ready==0?"coop.ready":"coop.confirmed"),434,ready==0 && selection>0) || pressed(Input.Keys.ENTER)) && selection>0)
                 ready=selection;
         } else drawFitted(g,tr(phase==OVER?"coop.result":"coop.watch"),636,290,VALUE_FONT,TEXT,450);
         for (int i=0;i<4;i++) if (hp[i]>=0) {
-            String state=phase==OVER?tr("coop.lost"):hp[i]==0?tr("coop.watch"):tr(votes[i]>0?"coop.ready":"coop.picking");
-            drawFitted(g,room.names[i]+"   ·   "+state,636,458+33*i,BUTTON_FONT,COLORS[i],450);
+            String state=phase==OVER?tr("coop.lost"):hp[i]==0?tr("coop.watch"):tr(votes[i]>0 || category[i]==0?"coop.ready":"coop.picking");
+            drawFitted(g,room.names[i]+"   ·   "+state,636,484+28*i,BUTTON_FONT,COLORS[i],450);
         }
         if (phase==OVER && button(g,tr("main_menu"),368,true)) exit=true;
     }

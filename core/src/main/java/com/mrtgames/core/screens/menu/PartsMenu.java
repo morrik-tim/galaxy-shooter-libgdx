@@ -87,6 +87,8 @@ public final class PartsMenu {
         selected=next;
     }
     public void move(int step) { select(selected + step); }
+    public Part option(int index) { return options.get(index); }
+    public Loadout design(int index) { return designs[index]; }
     public Loadout choice() { return designs[selected]; }
 
     public boolean update() {

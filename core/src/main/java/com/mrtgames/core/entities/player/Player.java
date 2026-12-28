@@ -222,6 +222,9 @@ public class Player {
         this.firingTimer = CombatClock.nanos();
     }
 
+    public double renderX() { return flight.x; }
+    public double renderY() { return flight.y; }
+
     public int getX() {
         return (int) Math.round(flight.x);
     }

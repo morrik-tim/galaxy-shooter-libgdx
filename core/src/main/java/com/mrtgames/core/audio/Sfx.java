@@ -46,7 +46,11 @@ public enum Sfx {
         }
     }
 
+    private byte sequence;
+    public byte sequence() { return sequence; }
+
     public void play() {
+        sequence++;
         if (sample==null || level==0 || this==ENGINE) return;
         long now=System.nanoTime();
         if (last!=0 && now-last<interval) return;
@@ -96,8 +100,11 @@ public enum Sfx {
             stopEngine();
             return;
         }
-        var player=GamePanel.player;
-        float target=player.engineDemand();
+        engine(GamePanel.player.engineDemand(),delta);
+    }
+
+    public static void engine(float target,float delta) {
+        if (level==0 || ENGINE.sample==null) { stopEngine(); return; }
         float response=target>throttle ? 12 : 5;
         throttle+=(target-throttle)*(float)(1-Math.exp(-response*delta));
         if (throttle<.008f && target==0) { stopEngine(); return; }

@@ -1,5 +1,6 @@
 package com.mrtgames.core.simulation.combat;
 
+import com.mrtgames.core.entities.player.Player;
 import static com.mrtgames.core.ui.Lang.tr;
 
 import com.mrtgames.core.audio.Sfx;
@@ -36,13 +37,14 @@ public final class CombatResolver {
     private final EnemyGrid grid = new EnemyGrid();
     private final ArrayList<Enemy> defeatedEnemies = new ArrayList<>();
 
-    private int earnedExperience;
-    public int earnedExperience() { return earnedExperience; }
 
     public RivalFleet resolve(RivalFleet fleet, int waveNumber, long runSeed) {
-        earnedExperience=0;
+        return resolve(fleet,waveNumber,runSeed,null);
+    }
+
+    public RivalFleet resolve(RivalFleet fleet, int waveNumber, long runSeed,Player[] team) {
         resolveShots();
-        fleet = resolveDefeats(fleet, waveNumber, runSeed);
+        fleet = resolveDefeats(fleet, waveNumber, runSeed,team);
         return resolveImpact(fleet, waveNumber);
     }
 
@@ -91,6 +93,13 @@ public final class CombatResolver {
     private boolean hit(Bullet shot, Enemy enemy) {
         var part = enemy.contact(shot.getX(), shot.getY(), shot.getR());
         if (part == BossEncounter.Part.MISS || !shot.registerHit(enemy)) return false;
+        var lead=GamePanel.player;
+        if (shot.shooter!=null) GamePanel.player=shot.shooter;
+        try { return applyHit(shot,enemy,part); }
+        finally { GamePanel.player=lead; }
+    }
+
+    private boolean applyHit(Bullet shot,Enemy enemy,BossEncounter.Part part) {
         enemy.contactPoint(shot.getX(),shot.getY());
         var stats = GamePanel.player.progress().stats();
         if (shot.contacts() == 1) {
@@ -208,7 +217,7 @@ public final class CombatResolver {
         return victims;
     }
 
-    private RivalFleet resolveDefeats(RivalFleet fleet, int waveNumber, long runSeed) {
+    private RivalFleet resolveDefeats(RivalFleet fleet, int waveNumber, long runSeed,Player[] team) {
         // Удаляем погибших врагов и запускаем их эффекты после столкновений со снарядами.
         for (int i = 0; i < GamePanel.enemies.size(); ++i) {
             Enemy enemy = GamePanel.enemies.get(i);
@@ -226,13 +235,18 @@ public final class CombatResolver {
                 GamePanel.texts.add(new Text(e.getX(), e.getY(), 1800, rival.name() + "  +" + bounty, UiTheme.GOLD));
                 fleet = fleet.record(rival, new RivalFleet.Meeting(waveNumber, RivalFleet.Outcome.DESTROYED, false));
             }
-            earnedExperience+=EnemyRewards.grant(e, runSeed, rewards);
+            EnemyRewards.grant(e, runSeed, rewards);
+            if (team!=null) for (int k=0;k<team.length;k++) {
+                var pilot=team[k];
+                if (pilot!=null && pilot!=GamePanel.player && !pilot.isDead())
+                    EnemyRewards.shareVictory(e,pilot,runSeed^k);
+            }
         }
         defeatedEnemies.clear();
         return fleet;
     }
 
-    private static RivalFleet resolveImpact(RivalFleet fleet, int waveNumber) {
+    public static RivalFleet resolveImpact(RivalFleet fleet, int waveNumber) {
         // За один такт корабль получает урон максимум от одного контакта.
         if (GamePanel.player.isVulnerable()) {
             int px = GamePanel.player.getX();

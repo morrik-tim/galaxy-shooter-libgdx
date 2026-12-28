@@ -1,5 +1,6 @@
 package com.mrtgames.core.entities.enemy;
 
+import com.mrtgames.core.entities.player.Player;
 import com.mrtgames.core.rendering.sprites.CombatFx;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.entities.player.progression.ShipFault;
@@ -489,16 +490,20 @@ public class Enemy {
         steer(SquadTactics.heading(this, ally, px, py));
     }
 
-    private void tactics(int px, int py) {
+    private void tactics(int px, int py,Player[] team) {
         if (maneuverTick % 60 == 0 && rivalLevel==0) formation(px,py);
         if (spec.role()==Role.SUPPRESSOR && !overloaded()) {
-            double vx=x-px, vy=y-py;
-            if (vx*vx+vy*vy < FIELD*FIELD) GamePanel.player.suppress();
+            for (int i=0;i<(team==null?1:team.length);i++) {
+                var pilot=team==null?GamePanel.player:team[i];
+                if (pilot==null || pilot.isDead()) continue;
+                double vx=x-pilot.getX(), vy=y-pilot.getY();
+                if (vx*vx+vy*vy < FIELD*FIELD) pilot.suppress();
+            }
         }
     }
 
     /** Ведущий фиксирует позицию на секунду. Прицел не преследует корабль после захвата. */
-    private void hunt(int px, int py) {
+    private void hunt(int px, int py,Player[] team) {
         if (reserve != null && ticks >= 4 * SECOND && !overloaded() && GamePanel.enemies.size() < 24) {
             var wingman = new Enemy(reserve, wave);
             wingman.setSlow(slow);
@@ -520,9 +525,13 @@ public class Enemy {
             aiming = true;
         } else if (aiming && --lockTicks == 0) {
             aiming = false;
-            double vx = aimX - px, vy = aimY - py;
-            if (vx*vx + vy*vy <= lockRadius*lockRadius && GamePanel.player.isVulnerable())
-                GamePanel.player.takeImpact(spec, wave, x, y);
+            for (int i=0;i<(team==null?1:team.length);i++) {
+                var pilot=team==null?GamePanel.player:team[i];
+                if (pilot==null || pilot.isDead()) continue;
+                double vx=aimX-pilot.getX(),vy=aimY-pilot.getY();
+                if (vx*vx+vy*vy<=lockRadius*lockRadius && pilot.isVulnerable())
+                    pilot.takeImpact(spec,wave,x,y);
+            }
         }
     }
 
@@ -553,14 +562,18 @@ public class Enemy {
         }
     }
 
-    private double bossStep(int px, int py) {
+    private double bossStep(int px, int py,Player[] team) {
         boolean trigger = boss.tick(health / (100.0 * maxHealth), Math.atan2(py - y, px - x));
         if (trigger) {
             switch (boss.move()) {
                 case RUSH -> steer(boss.angle());
                 case NOVA -> {
-                    if (Math.hypot(px - x, py - y) <= BossEncounter.NOVA_RADIUS && GamePanel.player.isVulnerable())
-                        GamePanel.player.takeDamage(ShipFault.DRIVE);
+                    for (int i=0;i<(team==null?1:team.length);i++) {
+                        var pilot=team==null?GamePanel.player:team[i];
+                        if (pilot!=null && !pilot.isDead() && pilot.isVulnerable()
+                                && Math.hypot(pilot.getX()-x,pilot.getY()-y)<=BossEncounter.NOVA_RADIUS)
+                            pilot.takeDamage(ShipFault.DRIVE);
+                    }
                 }
                 case HANGAR -> {
                     for (int i = 0; i < boss.droneCount() && drones < 12 && GamePanel.enemies.size() < 24; i++) {
@@ -575,11 +588,16 @@ public class Enemy {
             }
         }
         if (boss.active() && boss.move() == BossEncounter.Move.GRAVITY)
-            GamePanel.player.pullTowards(x, y, BossEncounter.GRAVITY_RADIUS);
+            for (int i=0;i<(team==null?1:team.length);i++) {
+                var pilot=team==null?GamePanel.player:team[i];
+                if (pilot!=null && !pilot.isDead()) pilot.pullTowards(x,y,BossEncounter.GRAVITY_RADIUS);
+            }
         return boss.movement();
     }
 
-    public void update() {
+    public void update() { update(null); }
+
+    public void update(Player[] team) {
         if (dead) return;
         tickStatus();
         if (dead) return;
@@ -593,11 +611,11 @@ public class Enemy {
         if (chillTicks > 0) chillTicks--;
         if (has(Mod.HASTE) || boosted > 0) movement *= 1.15;
         if (spec.role() == Role.BERSERKER) movement *= 1 + 0.65 * (1 - health / (100.0 * maxHealth));
-        if (ready) hunt(px, py);
+        if (ready) hunt(px, py,team);
         if (ready && boss != null) {
-            movement *= bossStep(px, py);
+            movement *= bossStep(px, py,team);
         } else if (ready) {
-            tactics(px,py);
+            tactics(px,py,team);
             if (style == Style.HUNTER && maneuverTick % 60 == 0) {
                 double target = Math.atan2(py - y, px - x);
                 double angle = Math.atan2(dy, dx);
@@ -854,5 +872,53 @@ public class Enemy {
         x *= ratio;
         previousX = (int) Math.round(previousX * ratio);
         warpX *= ratio;
+    }
+
+    public static final int VIEW_BYTES=48;
+    public void writeView(java.io.DataOutput out) throws java.io.IOException {
+        out.writeInt(System.identityHashCode(this)); out.writeLong(spec.seed());
+        int mods=0;
+        for (Mod m:spec.mods()) mods|=1<<m.ordinal();
+        out.writeByte(mods); out.writeByte(rivalLevel);
+        out.writeShort((int)Math.round(64*(Math.toDegrees(Math.atan2(dy,dx))+90)));
+        out.writeShort((int)Math.round(health*100.0/maxHealth));
+        out.writeInt(ticks);
+        out.writeShort((hit?1:0)|(shielded()?2:0)|(cloaked?4:0)|(burning()?8:0)|(chilled()?16:0)
+                |(overloaded()?32:0)|(pulsed()?64:0)|(corroding()?128:0)|(aiming?256:0)|(ready?512:0));
+        out.writeShort((int)aimX); out.writeShort((int)aimY); out.writeShort(lockRadius);
+        out.writeShort(lockTicks); out.writeShort((int)impactAngle);
+        out.writeShort(shieldHit<0?999:(int)Math.min(999,(CombatClock.nanos()-shieldHit)/1000000));
+        out.writeFloat((float)warpX); out.writeFloat((float)warpY);
+        out.writeShort(warpDelay); out.writeShort(impulseTicks);
+        if (boss!=null) boss.writeView(out);
+    }
+
+    public static Enemy visual(java.nio.ByteBuffer in,int role,int rank,int tier,int wave) {
+        int start=in.position();
+        var mods=java.util.EnumSet.noneOf(Mod.class);
+        int mask=in.get(start+12)&255;
+        for (var mod:Mod.values()) if ((mask&(1<<mod.ordinal()))!=0) mods.add(mod);
+        if (role<0 || role>=Role.values().length || rank<1 || rank>3 || mods.size()>=ShipSpec.Rarity.values().length) return null;
+        var model=new ShipSpec(Role.values()[role],rank,ShipSpec.Rarity.values()[mods.size()],mods,
+                Boss.values()[tier],in.get(start+13)&255,in.getLong(start+4));
+        return new Enemy(model,Math.max(1,wave));
+    }
+
+    public void drawView(java.nio.ByteBuffer in,Graphics2D g,ShipAtlas atlas,double px,double py,int radius,double heading) {
+        in.position(in.position()+16);
+        x=px; y=py; r=radius;
+        dx=Math.sin(Math.toRadians(heading)); dy=-Math.cos(Math.toRadians(heading));
+        health=(int)Math.round(in.getShort()*maxHealth*.01);
+        ticks=in.getInt(); maneuverTick=ticks%180;
+        int f=in.getShort();
+        hit=(f&1)!=0; shields=f&2; cloaked=(f&4)!=0; burnTicks=f&8; chillTicks=f&16;
+        overloadTicks=f&32; impulseTicks=f&64; corrosionTicks=f&128; aiming=(f&256)!=0; ready=(f&512)!=0;
+        aimX=in.getShort(); aimY=in.getShort(); lockRadius=in.getShort(); lockTicks=in.getShort();
+        impactAngle=in.getShort(); int age=in.getShort();
+        shieldHit=age>=999?-1:CombatClock.nanos()-age*1000000L;
+        warpX=in.getFloat(); warpY=in.getFloat();
+        warpDelay=in.getShort(); impulseTicks=in.getShort();
+        if (boss!=null) boss.readView(in);
+        draw(g,atlas);
     }
 }

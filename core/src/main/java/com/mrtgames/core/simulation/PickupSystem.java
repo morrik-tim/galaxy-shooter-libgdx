@@ -21,7 +21,7 @@ final class PickupSystem {
     private long slowDownTimer;
     private long slowDownTimerDiff;
     static final int SLOW_DOWN_LENGTH = 6000;
-    private int supplyTicks;
+    private final int[] supplyTicks=new int[4];
     private SplittableRandom scores = new SplittableRandom(0);
 
     void seedScores(long seed) {
@@ -29,7 +29,7 @@ final class PickupSystem {
     }
 
     void reset() {
-        supplyTicks = 0;
+        java.util.Arrays.fill(supplyTicks,0);
         slowDownTimer = 0;
         slowDownTimerDiff = 0;
     }
@@ -37,11 +37,13 @@ final class PickupSystem {
     boolean slowActive() { return slowDownTimer != 0L; }
     long slowElapsed() { return slowDownTimerDiff; }
 
-    void checkSupply() {
+    void checkSupply() { checkSupply(0); }
+
+    void checkSupply(int slot) {
         // Если боец остался без патронов против крепкого врага, через 6 секунд появится один запас.
         if (GamePanel.getGameMode().hasLimitedAmmo() && GamePanel.player.getAmmo() == 0 && !GamePanel.enemies.isEmpty()) {
-            if (++supplyTicks >= 360) {
-                supplyTicks = 0;
+            if (++supplyTicks[slot] >= 360) {
+                supplyTicks[slot] = 0;
                 // На широкой арене далёкий ящик не должен блокировать помощь у другого края.
                 double pilotX = GamePanel.player.getX();
                 double pilotY = GamePanel.player.getY();
@@ -54,18 +56,34 @@ final class PickupSystem {
                 }
             }
         } else {
-            supplyTicks = 0;
+            supplyTicks[slot] = 0;
         }
     }
 
-    void move() {
+    void move() { move(null); }
+
+    void move(com.mrtgames.core.entities.player.Player[] team) {
         if (GamePanel.powerUps.isEmpty()) return;
         var evolution = GamePanel.player.progress().evolution();
         int strength = evolution.count(Evolution.Hull.SINGULARITY);
         int px = GamePanel.player.getX(), py = GamePanel.player.getY();
         for (int powerUpIndex = 0; powerUpIndex < GamePanel.powerUps.size(); powerUpIndex++) {
             var pickup = GamePanel.powerUps.get(powerUpIndex);
-            pickup.attract(px, py, strength, evolution.hasAbility(Evolution.Hull.SINGULARITY), evolution.mastered(Evolution.Hull.SINGULARITY));
+            if (team==null) pickup.attract(px, py, strength, evolution.hasAbility(Evolution.Hull.SINGULARITY), evolution.mastered(Evolution.Hull.SINGULARITY));
+            else {
+                // Каждый жетон двигается один раз, даже если его притягивают несколько магнитов.
+                double best=Double.POSITIVE_INFINITY;
+                com.mrtgames.core.entities.player.Player nearest=null;
+                for (var pilot:team) if (pilot!=null && !pilot.isDead() && pilot.progress().evolution().count(Evolution.Hull.SINGULARITY)>0) {
+                    double distance=Math.hypot(pilot.getX()-pickup.getX(),pilot.getY()-pickup.getY());
+                    if (distance<best) { best=distance; nearest=pilot; }
+                }
+                if (nearest!=null) {
+                    var e=nearest.progress().evolution();
+                    pickup.attract(nearest.getX(),nearest.getY(),e.count(Evolution.Hull.SINGULARITY),
+                            e.hasAbility(Evolution.Hull.SINGULARITY),e.mastered(Evolution.Hull.SINGULARITY));
+                }
+            }
             pickup.update();
         }
     }

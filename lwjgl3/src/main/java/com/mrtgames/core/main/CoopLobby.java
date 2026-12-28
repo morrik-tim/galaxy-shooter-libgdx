@@ -150,7 +150,8 @@ final class CoopLobby extends InputAdapter {
                     200, 244 + 24*i, BUTTON_FONT, active ? CoopLab.COLORS[i] : MUTED, 300);
         }
         if (host) {
-            if (button(g, tr("coop.launch"), 200, 452, 296, true)) start = true;
+            if (Integer.bitCount(mask)<2) drawFitted(g,tr("coop.needpilot"),200,456,BODY_FONT,CYAN,310);
+            else if (button(g, tr("coop.launch"), 200, 452, 296, true)) start = true;
         } else drawFitted(g, tr("coop.wait"), 200, 456, BODY_FONT, CYAN, 300);
         if (button(g, tr("coop.leave"), 200, 516, 296, false)) close();
     }
@@ -224,7 +225,7 @@ final class CoopLobby extends InputAdapter {
             if (key == Input.Keys.V && (Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT)
                     || Gdx.input.isKeyPressed(Input.Keys.CONTROL_RIGHT))) paste();
             if (key == Input.Keys.ENTER) connect(false);
-        } else if (room != null && host && key == Input.Keys.ENTER) start = true;
+        } else if (room != null && host && Integer.bitCount(mask)>=2 && key == Input.Keys.ENTER) start = true;
         return true;
     }
 

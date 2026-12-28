@@ -283,4 +283,31 @@ public final class BossEncounter {
         lastHit = part;
         noticeTicks = 60;
     }
+
+    // 24 байта. Засылаем состояние атаки, не запускаем вторую симуляцию на клиенте.
+    void writeView(java.io.DataOutput out) throws java.io.IOException {
+        out.writeByte(current.ordinal()); out.writeByte(phase); out.writeShort(clock);
+        out.writeFloat((float)angle); out.writeByte(weakIndex); out.writeByte(enraged?1:0);
+        out.writeByte(criticalTicks); out.writeByte(interrupted); out.writeByte(comboStep);
+        out.writeByte(noticeTicks>0 && lastHit!=null?lastHit.ordinal():0);
+        for (var m:MODULES) {
+            out.writeByte((int)Math.round(255*integrity(m)));
+            out.writeByte(burst(m));
+        }
+    }
+
+    void readView(java.nio.ByteBuffer in) {
+        current=Move.values()[Math.floorMod(in.get(),Move.values().length)];
+        phase=Math.min(phases.size()-1,in.get()&255); clock=in.getShort()&65535;
+        angle=in.getFloat(); weakIndex=in.get(); enraged=in.get()!=0;
+        if (weakIndex>=MODULES.size()) weakIndex=-1;
+        criticalTicks=in.get(); interrupted=in.get(); comboStep=in.get();
+        int part=in.get();
+        lastHit=part>=2 && part<hp.length?Part.values()[part]:null;
+        noticeTicks=lastHit==null?0:1;
+        for (var m:MODULES) {
+            hp[m.ordinal()]=(int)Math.round((in.get()&255)*moduleHp/255.0);
+            bursts[m.ordinal()]=in.get()&255;
+        }
+    }
 }

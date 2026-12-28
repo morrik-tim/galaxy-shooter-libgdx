@@ -1,5 +1,6 @@
 package com.mrtgames.core.simulation;
 
+import com.mrtgames.core.entities.player.Player;
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.effects.Explosion;
 import com.mrtgames.core.effects.PickupEffect;
@@ -52,7 +53,7 @@ public final class GameSimulation {
     // Удаления в ArrayList выполняются пакетно, чтобы не сдвигать хвост списка для каждой сущности.
     private static final Predicate<Bullet> OUT_OF_BOUNDS_BULLET = bullet -> {
         if (!bullet.update()) return false;
-        if (!bullet.missile && bullet.contacts() == 0) GamePanel.player.buffs().bulletResult(false);
+        if (!bullet.missile && bullet.contacts() == 0) (bullet.shooter==null?GamePanel.player:bullet.shooter).buffs().bulletResult(false);
         return true;
     };
     private static final Predicate<Explosion> FINISHED_EXPLOSION = Explosion::update;
@@ -90,9 +91,8 @@ public final class GameSimulation {
         // Оставляем свежие жетоны. Внутри волны бонусы по-прежнему не исчезают по таймеру.
         int excess = GamePanel.powerUps.size() - CARRIED_PICKUPS;
         if (excess > 0) GamePanel.powerUps.subList(0, excess).clear();
-        GamePanel.player.clearFault();
-        GamePanel.player.rechargeForWave();
-        GamePanel.player.progress().beginWave(number);
+        if (team==null) beginPilotWave(GamePanel.player,number);
+        else for (var pilot:team) if (pilot!=null && !pilot.isDead()) beginPilotWave(pilot,number);
         fire.reset();
         waveNumber = number;
         if (number>1) (number%10==0 || number%25==0 ? Sfx.BOSS : Sfx.WAVE).play();
@@ -147,9 +147,33 @@ public final class GameSimulation {
     /** Выполняет один шаг симуляции: волны, движение, столкновения, бонусы и таймеры эффектов. */
     public void update() { update(false); }
 
-    public int earnedExperience() { return combat.earnedExperience(); }
+    private static void beginPilotWave(Player pilot,int number) {
+        pilot.clearFault();
+        pilot.rechargeForWave();
+        pilot.progress().beginWave(number);
+    }
 
-    public void collectForTeammate() { pickups.collect(); }
+    private Player[] team;
+    private java.util.function.IntConsumer controls;
+
+    public void updateTeam(Player[] pilots,java.util.function.IntConsumer input) {
+        var lead=GamePanel.player;
+        team=pilots;
+        controls=input;
+        try { update(true); }
+        finally { GamePanel.player=lead; team=null; controls=null; }
+    }
+
+    private Player closest(double x,double y,Player fallback) {
+        if (team==null) return fallback;
+        double best=Double.POSITIVE_INFINITY;
+        for (var pilot:team) if (pilot!=null && !pilot.isDead()) {
+            double dx=pilot.getX()-x,dy=pilot.getY()-y;
+            double distance=dx*dx+dy*dy;
+            if (distance<best) { best=distance; fallback=pilot; }
+        }
+        return fallback;
+    }
 
     public void update(boolean cooperative) {
         CombatClock.advance();
@@ -158,16 +182,52 @@ public final class GameSimulation {
             eventClock = (eventClock + 1) % (4 * SECOND);
             if (stormActive()) GamePanel.player.suppress();
         }
-        GamePanel.player.update();
-        pickups.checkSupply();
+        var lead=GamePanel.player;
+        if (team!=null && stormActive()) for (var pilot:team)
+            if (pilot!=null && pilot!=lead && !pilot.isDead()) pilot.suppress();
+        if (team==null) {
+            lead.update();
+            pickups.checkSupply();
+        } else {
+            for (int i=0;i<team.length;i++) {
+                var pilot=team[i];
+                if (pilot==null || pilot.isDead()) continue;
+                GamePanel.player=pilot;
+                int before=GamePanel.bullets.size();
+                controls.accept(i);
+                pilot.update();
+                for (int k=before;k<GamePanel.bullets.size();k++) GamePanel.bullets.get(k).shooter=pilot;
+                pickups.checkSupply(i);
+            }
+            GamePanel.player=lead;
+        }
         GamePanel.bullets.removeIf(OUT_OF_BOUNDS_BULLET);
         for (int index = 0, size = GamePanel.enemies.size(); index < size; index++) {
-            GamePanel.enemies.get(index).update();
+            var enemy=GamePanel.enemies.get(index);
+            GamePanel.player=closest(enemy.getX(),enemy.getY(),lead);
+            enemy.update(team);
+            GamePanel.player=lead;
         }
-        pickups.move();
-        fleet = combat.resolve(fleet, waveNumber, runSeed);
+        pickups.move(team);
+        fleet = combat.resolve(fleet, waveNumber, runSeed,team);
+        if (team!=null) for (var pilot:team) if (pilot!=null && pilot!=lead && !pilot.isDead()) {
+            GamePanel.player=pilot;
+            fleet=CombatResolver.resolveImpact(fleet,waveNumber);
+            GamePanel.player=lead;
+        }
+        var shooter=fire.shooter();
+        if (shooter!=null) GamePanel.player=closest(shooter.getX(),shooter.getY(),lead);
         fire.update(waveNumber, pickups.slowActive());
+        if (team!=null) for (var pilot:team) if (pilot!=null && !pilot.isDead()) {
+            if (pilot!=GamePanel.player) fire.intercept(pilot,waveNumber);
+        }
+        GamePanel.player=lead;
         pickups.collect();
+        if (team!=null) for (var pilot:team) if (pilot!=null && pilot!=lead && !pilot.isDead()) {
+            GamePanel.player=pilot;
+            pickups.collect();
+            GamePanel.player=lead;
+        }
         // После разрушения корпуса ремонт уже не может вернуть корабль в бой.
         if (!cooperative && GamePanel.player.isDead()) {
             GamePanel.clearSavedProgress();
@@ -191,6 +251,8 @@ public final class GameSimulation {
                 // Начало следующей волны сохраняет награду вместе с новым номером волны.
                 GamePanel.player.addScore(event.score);
                 GamePanel.player.gainAmmo(WaveEvent.AMMO_REWARD);
+                if (team!=null) for (var pilot:team)
+                    if (pilot!=null && pilot!=GamePanel.player && !pilot.isDead()) pilot.gainAmmo(WaveEvent.AMMO_REWARD);
             }
             beginWave(waveNumber + 1);
         } else if (waveStartTimer != 0L) {

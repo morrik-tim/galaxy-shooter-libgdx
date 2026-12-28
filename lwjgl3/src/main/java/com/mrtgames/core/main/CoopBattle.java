@@ -1,5 +1,6 @@
 package com.mrtgames.core.main;
 
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.entities.player.Player;
 import com.mrtgames.core.save.ProgressSave;
 import com.mrtgames.core.screens.menu.PartsMenu;
@@ -8,17 +9,20 @@ import com.mrtgames.core.simulation.GameSimulation;
 import java.io.*;
 import static com.mrtgames.core.main.GamePanel.*;
 
-/** Прототип сопровождения. Командир ведёт забег, ведомые добавляют огонь в общую симуляцию. */
+/** Ведущий симулирует общую арену. Каждый пилот управляет своим кораблём и его развитием. */
 final class CoopBattle {
+    static final Sfx[] CUES={Sfx.FIRE,Sfx.HIT,Sfx.BOUNCE,Sfx.MISSILE,Sfx.DAMAGE,Sfx.ARMOR,
+            Sfx.DEAD,Sfx.DETONATE,Sfx.PICKUP,Sfx.POWERUP,Sfx.WAVE,Sfx.BOSS,Sfx.TELEGRAPH,
+            Sfx.FOLLOWUP,Sfx.RAGE,Sfx.CRITICAL,Sfx.BOSS_STRIKE};
     private final GamePanel panel = new GamePanel();
     private final GameSimulation sim;
     private final Player[] ships = new Player[4];
     private final CoopRoom.Peer[] links = new CoopRoom.Peer[4];
-    static final int HEADER=136+4*com.mrtgames.core.rendering.PilotHud.BYTES;
-    static final int VERSION=0x4760;
+    static final int HEADER=280+4*com.mrtgames.core.rendering.PilotHud.BYTES;
+    static final int VERSION=0x4770;
     static final int PLAY=0, PAUSE=1, LEVEL=2, OVER=3;
     private final int[] votes = new int[4];
-    int phase, level=1, tick;
+    int phase, tick;
     private int score;
     private CoopRoom link;
 
@@ -27,6 +31,8 @@ final class CoopBattle {
     void pause() {
         if (phase==PLAY || phase==PAUSE) phase=phase==PLAY?PAUSE:PLAY;
     }
+
+    Player pilot(int slot) { return ships[slot]; }
 
     private boolean alive(int i) { return ships[i]!=null && !ships[i].isDead(); }
 
@@ -41,9 +47,7 @@ final class CoopBattle {
         switchHeld[i]=toggle;
         boolean missile=cmd.x()==1278;
         if (phase==PLAY && missile && !missileHeld[i]) {
-            int before=bullets.size();
             ships[i].launchMissile();
-            if (bullets.size()>before) bullets.get(before).shooter=ships[i];
         }
         missileHeld[i]=missile;
         if (missile || toggle) return new CoopRoom.Input(cmd.keys(),lastAim[i],cmd.y());
@@ -51,22 +55,62 @@ final class CoopBattle {
         return cmd;
     }
 
+    private final PartsMenu[] parts=new PartsMenu[4];
+    private final int[][] offers=new int[4][3];
+    private final int[][] changes=new int[4][9];
+    private final int[] category=new int[4];
+    private int round;
+
+    private void prepareChoices() {
+        boolean any=false;
+        for (int i=0;i<4;i++) {
+            votes[i]=category[i]=0;
+            parts[i]=null;
+            if (!alive(i)) continue;
+            var progress=ships[i].progress();
+            long seed=sim.runSeed()^i;
+            if (progress.ready()) {
+                category[i]=2;
+                var list=progress.evolution().choices(seed);
+                for (int k=0;k<3;k++) offers[i][k]=list.get(k).ordinal();
+            } else if (progress.awaitingPart()) {
+                category[i]=1;
+                parts[i]=new PartsMenu(seed,progress);
+                for (int k=0;k<3;k++) {
+                    var item=parts[i].option(k);
+                    var next=parts[i].design(k);
+                    var pilot=ships[i];
+                    offers[i][k]=item.ordinal()+256*next.at(item.slot).rank();
+                    changes[i][3*k]=pilot.damagePercent(next)-pilot.damagePercent();
+                    changes[i][3*k+1]=(int)Math.round(10*(pilot.payloadKg(next)-pilot.payloadKg()));
+                    changes[i][3*k+2]=(int)Math.round(1000*(pilot.thrustFactor(next)-pilot.thrustFactor()));
+                }
+            }
+            any|=category[i]!=0;
+        }
+        if (any) {
+            round=(round+1)%601;
+            phase=LEVEL;
+        } else phase=PLAY;
+    }
+
     private void choose() {
         boolean complete=true;
-        for (int i=0;i<4;i++) if (alive(i)) {
+        for (int i=0;i<4;i++) if (alive(i) && category[i]!=0) {
             var cmd=command(i);
-            if (cmd.x()==1280 && cmd.y()==level%601 && cmd.keys()>=1 && cmd.keys()<=3)
+            if (cmd.x()==1280 && cmd.y()==round && cmd.keys()>=1 && cmd.keys()<=3)
                 votes[i]=cmd.keys();
             if (votes[i]==0) complete=false;
         }
         if (!complete) return;
-        for (int i=0;i<4;i++) if (alive(i)) {
+        for (int i=0;i<4;i++) if (alive(i) && category[i]!=0) {
             var pilot=ships[i];
-            if (votes[i]==3) { pilot.gainLife(); pilot.gainArmor(1); }
-            else pilot.improveWeapon(votes[i]==1);
+            long seed=sim.runSeed()^i;
+            int k=votes[i]-1;
+            if (category[i]==2) pilot.evolve(pilot.progress().evolution().choices(seed).get(k),seed);
+            else pilot.progress().choosePart(parts[i].design(k));
         }
-        java.util.Arrays.fill(votes,0);
-        phase=PLAY;
+        prepareChoices();
     }
     private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     private final DataOutputStream out = new DataOutputStream(bytes);
@@ -86,7 +130,8 @@ final class CoopBattle {
     private static void control(Player pilot, CoopRoom.Input input) {
         mouseX = input.x();
         mouseY = input.y();
-        pilot.setWorldRelative(true);
+        pilot.setWorldRelative((input.keys()&32)!=0);
+        pilot.setShifting((input.keys()&64)!=0);
         pilot.setUp((input.keys() & 1) != 0);
         pilot.setLeft((input.keys() & 2) != 0);
         pilot.setDown((input.keys() & 4) != 0);
@@ -105,7 +150,7 @@ final class CoopBattle {
             var peer=room.peers.get(i);
             if (peer==links[i] || peer!=null && peer.seen==0) continue;
             links[i]=peer;
-            votes[i]=0;
+            votes[i]=category[i]=0;
             ships[i]=null;
             if (peer!=null) {
                 ships[i]=new Player();
@@ -121,47 +166,12 @@ final class CoopBattle {
         tick++;
         player=ships[lead];
         states=STATES.PLAY;
-        for (int i=0;i<4;i++) if (alive(i) && i!=lead) {
-            var pilot=ships[i];
+        int previous=teamScore();
+        sim.updateTeam(ships,i->{
             var cmd=command(i);
-            control(pilot,cmd.x()>=1279?CoopRoom.IDLE:cmd);
-            int before=bullets.size();
-            pilot.update();
-            for (int b=before;b<bullets.size();b++) bullets.get(b).shooter=pilot;
-            for (var enemy: enemies) {
-                if (!pilot.isVulnerable()) break;
-                if (Math.hypot(enemy.getX()-pilot.getX(),enemy.getY()-pilot.getY())<=pilot.getR()+enemy.getR())
-                    pilot.takeDamage();
-            }
-            sim.fire().intercept(pilot,sim.getWaveNumber());
-            if (!pilot.isDead()) {
-                player=pilot;
-                int previousScore=pilot.getScore();
-                sim.collectForTeammate();
-                score+=pilot.getScore()-previousScore;
-                player=ships[lead];
-            }
-        }
-        var cmd=command(lead);
-        control(player,cmd.x()>=1279?CoopRoom.IDLE:cmd);
-        for (int i=0;i<4;i++) if (alive(i)) {
-            var progress=ships[i].progress();
-            long seed=sim.runSeed()^i;
-            if (progress.ready()) ships[i].evolve(progress.evolution().choices(seed).get(0),seed);
-            while (progress.awaitingPart()) progress.choosePart(new PartsMenu(seed,progress).choice());
-        }
-        int previous=player.getScore();
-        sim.update(true);
-        score+=player.getScore()-previous;
-        for (int i=0;i<4;i++) if (i!=lead && alive(i)) {
-            var pilot=ships[i];
-            if (sim.getWaveNumber()>level || tick==1) {
-                pilot.clearFault();
-                pilot.rechargeForWave();
-                pilot.progress().beginWave(sim.getWaveNumber());
-            }
-            pilot.progress().earn(sim.earnedExperience(),sim.runSeed()^i);
-        }
+            control(ships[i],cmd.x()>=1279?CoopRoom.IDLE:cmd);
+        });
+        score+=teamScore()-previous;
         for (var shot:bullets) {
             if (shot.shooter==null) shot.shooter=player;
             if (!room.friendly || shot.isConsumed()) continue;
@@ -174,21 +184,30 @@ final class CoopBattle {
                 }
             }
         }
+        if (room.friendly) bullets.removeIf(com.mrtgames.core.entities.Bullet::isConsumed);
         if (!alive(0) && !alive(1) && !alive(2) && !alive(3)) {
             phase=OVER;
             clearSavedProgress();
-        } else if (sim.getWaveNumber()>level) {
-            level=sim.getWaveNumber();
-            phase=LEVEL;
+        } else {
+            for (int i=0;i<4;i++) if (alive(i) && (ships[i].progress().ready() || ships[i].progress().awaitingPart())) {
+                prepareChoices();
+                break;
+            }
         }
+    }
+
+    private int teamScore() {
+        int total=0;
+        for (var pilot:ships) if (pilot!=null) total+=pilot.getScore();
+        return total;
     }
 
     // Размер записи кратен шести для совместимости с транспортом ретранслятора.
     private void entity(int kind,double x,double y,double radius,int a,int b,int c) throws IOException {
         if (bytes.size()+12>65536) return;
         out.writeByte(kind);
-        out.writeShort((int)x);
-        out.writeShort((int)y);
+        out.writeShort((int)Math.round(16*x));
+        out.writeShort((int)Math.round(16*y));
         out.writeByte(Math.max(1,Math.min(255,(int)radius)));
         out.writeShort(a);
         out.writeShort(b);
@@ -208,26 +227,43 @@ final class CoopBattle {
         for (int vote:votes) out.writeByte(vote);
         out.writeShort(VERSION+getGameMode().ordinal());
         for (var pilot:ships) com.mrtgames.core.rendering.PilotHud.write(out,pilot);
+        out.writeInt(sim.getWaveStartTimer()==0?-1:(int)sim.getWaveStartTimerDiff());
+        out.writeInt(sim.getWaveDelay());
+        out.writeInt(sim.event().ordinal());
+        for (int i=0;i<4;i++) out.writeByte(alive(i)?Math.round(255*ships[i].engineDemand()):0);
+        for (var cue:CUES) out.writeByte(cue.sequence());
+        out.writeByte(sim.stormActive()?1:0);
+        out.writeShort(0);
+        out.writeInt(round);
+        for (int i=0;i<4;i++) {
+            out.writeShort(category[i]);
+            for (int item:offers[i]) out.writeShort(item);
+            for (int stat:changes[i]) out.writeShort(stat);
+        }
         if (bytes.size()!=HEADER) throw new IOException("Invalid HUD size");
         for (int i=0;i<4;i++) if (alive(i)) {
             var ship=ships[i];
-            entity(i,ship.getX(),ship.getY(),ship.getR(),(int)ship.heading(),ship.progress().maxHp(),ship.getArmor()+256*Math.min(255,ship.missiles));
+            entity(i,ship.renderX(),ship.renderY(),ship.getR(),(int)Math.round(64*Math.IEEEremainder(ship.heading(),360)),ship.progress().maxHp(),ship.getArmor()+256*Math.min(255,ship.missiles));
+            com.mrtgames.core.entities.player.PilotArt.write(out,ship);
         }
         for (var enemy:enemies) {
+            if (bytes.size()+84>65536) break;
             var spec=enemy.spec();
             entity(4,enemy.getX(),enemy.getY(),enemy.getR(),spec.role().ordinal(),
-                    spec.rank()+16*spec.boss().ordinal(),Math.floorMod(spec.seed(),3));
+                    spec.rank()+16*spec.boss().ordinal(),0);
+            enemy.writeView(out);
         }
-        for (var b:bullets) entity(6,b.getX(),b.getY(),b.getR(),(int)Math.toDegrees(Math.atan2(b.velocityY(),b.velocityX())),b.missile?1:0,0);
+        for (var b:bullets) entity(6,b.getX(),b.getY(),Math.hypot(b.velocityX(),b.velocityY())*8,(int)Math.toDegrees(Math.atan2(b.velocityY(),b.velocityX())),(System.identityHashCode(b)>>>16)&4095 | (com.mrtgames.core.rendering.sprites.ProjectileRenderer.skin(b)<<12),System.identityHashCode(b));
         for (var item:powerUps) entity(7,item.getX(),item.getY(),16,item.getType(),0,0);
         for (int i=0;i<sim.fire().size();i++) {
             var shot=sim.fire().shot(i);
-            entity(8,shot.x(),shot.y(),5,0,0,0);
+            entity(8,shot.x(),shot.y(),5,0,System.identityHashCode(shot)>>>16,System.identityHashCode(shot));
         }
         var fire=sim.fire();
         if (fire.shooter()!=null) for (int i=0;i<fire.rays();i++)
             entity(10,fire.shooter().getX(),fire.shooter().getY(),1,(int)Math.toDegrees(fire.direction(i)),(int)(100*fire.progress()),0);
-        for (var fx:explosions) entity(9,fx.centerX(),fx.centerY(),fx.radius(),0,0,0);
+        for (var fx:explosions) entity(9,fx.centerX(),fx.centerY(),fx.radius(),
+                fx.sourceId()==0?-1-fx.age():fx.age(),fx.sourceId()>>>16,fx.sourceId()==0?fx.limit():fx.sourceId());
         return bytes.toByteArray();
     }
 }

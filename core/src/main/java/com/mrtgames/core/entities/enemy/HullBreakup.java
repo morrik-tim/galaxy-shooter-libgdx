@@ -15,6 +15,8 @@ final class HullBreakup extends Explosion {
     private final double heading;
     private final Fragment[] parts;
     private int age;
+    private final int source;
+    @Override public int sourceId() { return source; }
 
     // Три ранга и босс, по 256 вариантов поворота. Кэш заполняется по мере игры.
     // Общая геометрия не держит ссылки на врагов, текстуры или состояние конкретного взрыва.
@@ -23,6 +25,7 @@ final class HullBreakup extends Explosion {
 
     HullBreakup(Enemy enemy, double heading) {
         super(enemy.getX(), enemy.getY(), enemy.getR(), enemy.getR() + 30);
+        source=System.identityHashCode(enemy);
         spec = enemy.spec();
         radius = enemy.getR();
         this.heading = heading;

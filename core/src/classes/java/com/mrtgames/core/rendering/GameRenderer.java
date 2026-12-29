@@ -85,27 +85,28 @@ public final class GameRenderer {
     /** Рисует только игровое поле: интерфейс выводится отдельно за его границами. */
     public void render(Graphics2D g, GameSimulation simulation) {
         preloadWave(g,simulation);
-        renderWorld(g);
+        renderWorld(g,GamePanel.enemies,soloPilot,simulation.isSlowDownActive());
         renderEffectsAndPower(g, simulation);
     }
 
-    private void renderWorld(Graphics2D g) {
-        for (int i = 0; i < GamePanel.enemies.size(); ++i) {
-            GamePanel.enemies.get(i).draw(g, ships);
-        }
-        PlayerArt.draw(g, GamePanel.player, ships);
+    @FunctionalInterface
+    public interface Pilots {
+        void draw(Graphics2D metrics,ShipAtlas atlas);
+    }
+
+    private static final Pilots soloPilot=(g,atlas)->PlayerArt.draw(g,GamePanel.player,atlas);
+
+    /** Сетевой кадр поставляет модели и пилотов, порядок слоёв общий. */
+    public void renderWorld(Graphics2D g,java.util.List<com.mrtgames.core.entities.enemy.Enemy> enemies,
+                            Pilots pilots,boolean slow) {
+        for (int i=0;i<enemies.size();i++) enemies.get(i).draw(g,ships);
+        pilots.draw(g,ships);
+        if (slow) drawSlow(g,ships);
     }
 
     /** Рисует бонусы, взрывы, всплывающий текст, индикатор волны и уровень оружия. */
     private void renderEffectsAndPower(Graphics2D g, GameSimulation simulation) {
         int i;
-        if (simulation.isSlowDownActive() && ships != null) {
-            ships.effects().at(GamePanel.fieldWidth()/2.0, GamePanel.HEIGHT/2.0,1,0,1)
-                    .line(0,0,GamePanel.fieldWidth()+8,GamePanel.HEIGHT+8,0,Color.WHITE,30/255.0);
-        } else if (simulation.isSlowDownActive()) {
-            g.setColor(SLOW_OVERLAY_COLOR);
-            g.fillRect(0, 0, GamePanel.fieldWidth(), GamePanel.HEIGHT);
-        }
         for (i = 0; i < GamePanel.powerUps.size(); ++i) {
             var item = GamePanel.powerUps.get(i);
             if (ships == null || !item.submit(ships, g)) item.draw(g);
@@ -121,6 +122,16 @@ public final class GameRenderer {
         for (i = 0; i < GamePanel.texts.size(); ++i) {
             var item = GamePanel.texts.get(i);
             if (ships == null || !item.submit(ships, g)) item.draw(g);
+        }
+    }
+
+    public static void drawSlow(Graphics2D g,ShipAtlas ships) {
+        if (ships != null) {
+            ships.effects().at(GamePanel.fieldWidth()/2.0, GamePanel.HEIGHT/2.0,1,0,1)
+                    .line(0,0,GamePanel.fieldWidth()+8,GamePanel.HEIGHT+8,0,Color.WHITE,30/255.0);
+        } else {
+            g.setColor(SLOW_OVERLAY_COLOR);
+            g.fillRect(0, 0, GamePanel.fieldWidth(), GamePanel.HEIGHT);
         }
     }
 
@@ -196,43 +207,45 @@ public final class GameRenderer {
         } finally {
             if (clipped) g.endLabels();
         }
-        if (simulation.getWaveStartTimer() != 0L) {
-            long progressMillis = Math.max(0L, Math.min(simulation.getWaveDelay(), simulation.getWaveStartTimerDiff()));
-            int alpha = (int) Math.round(220.0 * Math.sin(Math.PI * progressMillis / simulation.getWaveDelay()));
-            alpha = Math.max(0, Math.min(255, alpha));
-            int wave = simulation.getWaveNumber();
-            var rival = simulation.rival();
-            String group = Lang.name(CreateNewEnemies.group(wave));
-            var event = simulation.event();
-            boolean special = event != WaveEvent.NONE;
-            if (special) group += " / " + tr(event.label);
-            int center = GamePanel.fieldWidth() / 2;
-            int mid = GamePanel.HEIGHT / 2;
-            int officers = 0;
-            for (var entry : simulation.fleet().entries()) if (!entry.dead()) officers++;
-            int height = (rival == null ? 74 : 108 + 23 * officers) + (special ? 44 : 0);
-            int waveY = mid - height / 2 + 31;
-            UiTheme.drawPanel(g, center, mid, rival == null && !special ? 280 : 370, height);
-            UiTheme.drawCenteredText(g, tr("wave") + "  " + wave, center, waveY, UiTheme.VALUE_FONT, WAVE_COLORS[alpha]);
-            UiTheme.drawCenteredText(g, group, center, waveY + 19, UiTheme.LABEL_FONT, UiTheme.MUTED);
-            if (special) {
-                UiTheme.drawCenteredText(g, tr(event.hint), center, waveY + 40, UiTheme.LABEL_FONT, UiTheme.GOLD);
-                String reward = tr("clear") + event.score + " " + tr("score")
-                        + (GamePanel.isHardcoreRun() ? "   +" + WaveEvent.AMMO_REWARD + " " + tr("ammo") : "");
-                UiTheme.drawCenteredText(g, reward, center, waveY + 60, UiTheme.LABEL_FONT, UiTheme.CYAN);
-                waveY += 44;
-            }
-            if (rival != null) {
-                var leader = simulation.fleet().find(rival.shipSeed());
-                String warning = leader.grade() + "   /   " + leader.weapon() + (rival.level() >= 3 ? "   " + tr("4s_backup") : "");
-                UiTheme.drawCenteredText(g, warning, center, waveY + 44, UiTheme.LABEL_FONT, UiTheme.GOLD);
-                int y = waveY + 68;
-                for (var entry : simulation.fleet().entries()) {
-                    if (entry.dead()) continue;
-                    UiTheme.drawCenteredText(g, entry.rival().name() + " " + tr("shortLevel") + entry.rival().level() + "   /   "
-                            + entry.counter(), center, y, UiTheme.LABEL_FONT, UiTheme.CYAN);
-                    y += 23;
-                }
+        if (simulation.getWaveStartTimer()!=0L)
+            drawWave(g,simulation.getWaveNumber(),simulation.getWaveStartTimerDiff(),simulation.getWaveDelay(),
+                    simulation.event(),GamePanel.isHardcoreRun(),simulation.fleet());
+    }
+
+    public static void drawWave(UiCanvas g,int wave,long elapsed,int delay,WaveEvent event,
+                                boolean limited,com.mrtgames.core.spawning.rivals.RivalFleet fleet) {
+        if (elapsed<0 || delay<=0) return;
+        int alpha=(int)Math.round(220*Math.sin(Math.PI*Math.min(delay,elapsed)/delay));
+        var rival=fleet.leader();
+        String group = Lang.name(CreateNewEnemies.group(wave));
+        boolean special = event != WaveEvent.NONE;
+        if (special) group += " / " + tr(event.label);
+        int center = GamePanel.fieldWidth() / 2;
+        int mid = GamePanel.HEIGHT / 2;
+        int officers = 0;
+        if (rival!=null) for (var entry : fleet.entries()) if (!entry.dead()) officers++;
+        int height = (rival == null ? 74 : 108 + 23 * officers) + (special ? 44 : 0);
+        int waveY = mid - height / 2 + 31;
+        UiTheme.drawPanel(g, center, mid, rival == null && !special ? 280 : 370, height);
+        UiTheme.drawCenteredText(g, tr("wave") + "  " + wave, center, waveY, UiTheme.VALUE_FONT, WAVE_COLORS[alpha]);
+        UiTheme.drawCenteredText(g, group, center, waveY + 19, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        if (special) {
+            UiTheme.drawCenteredText(g, tr(event.hint), center, waveY + 40, UiTheme.LABEL_FONT, UiTheme.GOLD);
+            String reward = tr("clear") + event.score + " " + tr("score")
+                    + (limited ? "   +" + WaveEvent.AMMO_REWARD + " " + tr("ammo") : "");
+            UiTheme.drawCenteredText(g, reward, center, waveY + 60, UiTheme.LABEL_FONT, UiTheme.CYAN);
+            waveY += 44;
+        }
+        if (rival != null) {
+            var leader = fleet.find(rival.shipSeed());
+            String warning = leader.grade() + "   /   " + leader.weapon() + (rival.level() >= 3 ? "   " + tr("4s_backup") : "");
+            UiTheme.drawCenteredText(g, warning, center, waveY + 44, UiTheme.LABEL_FONT, UiTheme.GOLD);
+            int y = waveY + 68;
+            for (var entry : fleet.entries()) {
+                if (entry.dead()) continue;
+                UiTheme.drawCenteredText(g, entry.rival().name() + " " + tr("shortLevel") + entry.rival().level() + "   /   "
+                        + entry.counter(), center, y, UiTheme.LABEL_FONT, UiTheme.CYAN);
+                y += 23;
             }
         }
     }
@@ -252,54 +265,43 @@ public final class GameRenderer {
             drawFlightBar(g, width);
         } else {
             g.translate(inset, 0);
-            drawCompactBar(g, wave, bottomCenterY);
+            drawCompactBar(g);
+            g.translate(-inset,0);
         }
+        personal.updatePersonal(player,readouts.buffs);
+        personal.drawPersonal(g,width,bottomCenterY,wide,true,pauseButtonHovered,
+                com.mrtgames.core.simulation.CombatClock.nanos()%3_000_000_000L<2_000_000_000L,
+                simulation.stormWarning(),simulation.stormActive(),simulation.getSlowDownTimerDiff(),
+                simulation.isSlowDownActive()?simulation.getSlowDownLength():0,
+                GamePanel.isHardcoreRun()?null:simulation.rival());
+    }
 
-        int systemWidth = wide ? (width - 54) / 2 : 342;
-        int labelY = bottomCenterY - (wide ? 6 : 27);
-        var notice = ship.notice();
-        var fault = player.fault();
-        for (var system : ShipProgress.SYSTEMS) {
-            drawSystem(g,system,systemWidth,labelY,ship.rank(system),fault,player.faultTicks(),
-                    player.faultDuration(),notice!=null && notice.system()==system);
-        }
-        int active = 0;
-        for (var perk : Perk.ALL) if (ship.effectivePerk(perk) > 0) active++;
-        int statusX = wide ? (width - 54) * 3 / 4 : 178;
-        int perkX = statusX - (active - 1) * 43;
-        for (var perk : Perk.ALL) {
-            if (ship.effectivePerk(perk) == 0) continue;
-            UiTheme.drawFitted(g, Lang.name(perk) + " " + ship.perk(perk) + (ship.effectivePerk(perk) > ship.perk(perk) ? "+" + (ship.effectivePerk(perk)-ship.perk(perk)) : ""), perkX, wide ? labelY : bottomCenterY + 12,
-                    UiTheme.LABEL_FONT, perk.color, 80);
-            perkX += 86;
-        }
-        int statusY = bottomCenterY + (wide ? (active > 0 ? 11 : 0) : (active > 0 ? 30 : 20));
-        if (simulation.stormWarning() || simulation.stormActive()) {
-            boolean warning = simulation.stormWarning();
-            String pulse = warning ? tr("solar_pulse_in_1s") : player.suppressed() ? tr("fire_rate_20") : tr("pulse_blocked");
-            UiTheme.drawFitted(g, pulse, statusX, statusY + 4, UiTheme.LABEL_FONT, warning ? UiTheme.GOLD : UiTheme.DANGER, 176);
-        } else if (player.recentModuleHit() != null) {
-            var slot = player.recentModuleHit();
-            var module = ship.loadout().at(slot);
-            UiTheme.drawFitted(g, tr("slot." + slot.name()) + " / " + (module.broken() ? tr("offline") : "1/2"),
-                    statusX, statusY + 4, UiTheme.LABEL_FONT, module.broken() ? UiTheme.DANGER : UiTheme.GOLD, 176);
-        } else if (fault != null && player.faultDuration() - player.faultTicks() < 90) {
-            UiTheme.drawFitted(g, tr("damage_alt") + "   " + tr(fault.label), statusX, statusY + 4,
-                    UiTheme.LABEL_FONT, UiTheme.DANGER, 176);
-        } else if (notice != null) {
-            UiTheme.drawFitted(g, tr("lv_up") + "   " + notice.message(), statusX, statusY + 4,
-                    UiTheme.LABEL_FONT, UiTheme.GOLD, 176);
-        } else {
-            drawRunStatus(g, simulation, statusX, statusY);
-        }
+    private final PilotHud personal=new PilotHud();
 
-        boolean emp = fault == ShipFault.EMP;
-        String power = emp ? tr("emp") : player.sealing() ? tr("seal") : player.getShifting() ? tr("boost") :
-                player.energyPercent() < 10 ? tr("charge") : player.reservePower() ? tr("reserve") : tr("energy");
-        drawStatusBar(g, power, 100 - player.energyPercent(), 100, statusX + 128, statusY,
-                emp || player.reservePower() ? UiTheme.DANGER : player.getShifting() ? UiTheme.GOLD : UiTheme.CYAN);
-        g.translate(-inset, 0);
-        drawPause(g,width-24,bottomCenterY,pauseButtonHovered);
+    static int statusCenter(int width,boolean wide) { return wide?(width-54)*3/4:178; }
+
+    static int drawSystems(UiCanvas g,int width,boolean wide,int bottom,int[] ranks,int[] perks,
+                           ShipFault fault,int ticks,int duration,ShipProgress.SystemType changed) {
+        int labelY=bottom-(wide?6:27);
+        for (var system:ShipProgress.SYSTEMS)
+            drawSystem(g,system,wide?(width-54)/2:342,labelY,ranks[system.ordinal()],fault,ticks,duration,changed==system);
+        int active=0;
+        for (int value:perks) if ((value&255)>0) active++;
+        int px=statusCenter(width,wide)-(active-1)*43;
+        for (var perk:Perk.ALL) {
+            int value=perks[perk.ordinal()], total=value&255, base=value>>>8;
+            if (total==0) continue;
+            UiTheme.drawFitted(g,Lang.name(perk)+" "+base+(total>base?"+"+(total-base):""),px,
+                    wide?labelY:bottom+12,UiTheme.LABEL_FONT,perk.color,80);
+            px+=86;
+        }
+        return bottom+(wide?(active>0?11:0):(active>0?30:20));
+    }
+
+    static void drawEnergy(UiCanvas g,int x,int y,ShipFault fault,boolean sealing,boolean shifting,int energy,boolean reserve) {
+        boolean emp=fault==ShipFault.EMP;
+        String power=tr(emp?"emp":sealing?"seal":shifting?"boost":energy<10?"charge":reserve?"reserve":"energy");
+        drawStatusBar(g,power,100-energy,100,x+128,y,emp||reserve?UiTheme.DANGER:shifting?UiTheme.GOLD:UiTheme.CYAN);
     }
 
     static void drawSystem(UiCanvas g,ShipProgress.SystemType system,int width,int labelY,int rank,
@@ -376,28 +378,26 @@ public final class GameRenderer {
         return player.overheated() ? UiTheme.DANGER : player.heatPercent() >= 75 ? UiTheme.GOLD : UiTheme.CYAN;
     }
 
-    private void drawCompactBar(UiCanvas g, int wave, int bottomCenterY) {
+    private void drawCompactBar(UiCanvas g) {
         var player = GamePanel.player;
         var ship = player.progress();
         drawInstruments(g,400,72,readouts,ship.hp()/(double)ship.maxHp(),ship.breachThroughWave()>0,
                 ship.ready()?1:ship.xp()/(double)ship.required(),player.heatPercent(),heatColor(),
                 player.thrustFactor()<1,null,UiTheme.CYAN);
-        drawHudPanel(g, 200, bottomCenterY, 390, 90);
     }
 
     public void renderSquad(UiCanvas g,int width,int height,PilotHud[] pilots,String[] names,
                             Color[] colors,int wave,boolean limited) {
-        int count=0;
-        for (var pilot:pilots) if (pilot.connected()) count++;
-        if (count==0) return;
-        int n=0;
-        for (int i=0;i<pilots.length;i++) {
-            if (!pilots[i].connected()) continue;
-            int left=n*width/count, right=(n+1)*width/count;
-            g.translate(left,0);
-            pilots[i].drawCard(g,right-left,height,names[i],colors[i],wave,limited);
-            g.translate(-left,0);
-            n++;
+        int rows=height/72, columns=4/rows;
+        for (int i=0;i<4;i++) {
+
+            int col=i%columns, left=col*width/columns, right=(col+1)*width/columns;
+            int y=i/columns*72;
+            g.translate(left,y);
+            if (pilots[i].connected()) pilots[i].drawCard(g,right-left,72,names[i],colors[i],wave,limited);
+            else UiTheme.drawFitted(g,"P"+(i+1)+"  ·  "+tr("coop.free"),(right-left)/2,40,
+                    UiTheme.LABEL_FONT,UiTheme.MUTED,right-left-16);
+            g.translate(-left,-y);
         }
     }
 
@@ -428,25 +428,8 @@ public final class GameRenderer {
         UiTheme.drawFitted(g,d.weight,right,last,UiTheme.SMALL_FONT,heavy?UiTheme.GOLD:UiTheme.CYAN,side-10);
     }
 
-    private void drawRunStatus(UiCanvas g, GameSimulation simulation, int statusX, int statusY) {
-        var player = GamePanel.player;
-        var ship = player.progress();
-        if (simulation.isSlowDownActive()) drawStatusBar(g, tr("slow"), simulation.getSlowDownTimerDiff(),
-                simulation.getSlowDownLength(), statusX - 128, statusY, UiTheme.BLUE);
-        // Чередуем усиления с обычной строкой, чтобы режим залпа оставался доступен.
-        if (!readouts.buffs.isEmpty() && com.mrtgames.core.simulation.CombatClock.nanos() % 3_000_000_000L < 2_000_000_000L) {
-            UiTheme.drawFitted(g, readouts.buffs, statusX, statusY + 4, UiTheme.LABEL_FONT, UiTheme.CYAN, 176);
-            return;
-        }
-        var rival = simulation.rival();
-        String status = player.canSwitchFire() ? "[F] " + (ship.single() ? tr("single") : tr("volley_alt")) + " ×" + player.volleySize()
-                : tr("dmg") + "  " + player.damagePercent() + "%   /   x" + player.volleySize();
-        if (rival != null && !GamePanel.isHardcoreRun()) status = rival.name() + " " + tr("shortLevel") + rival.level();
-        UiTheme.drawFitted(g, status, statusX, statusY + 4, UiTheme.LABEL_FONT, UiTheme.MUTED, 176);
-    }
-
     /** Рисует затемнённую стеклянную подложку, через которую видны звёзды на фоне. */
-    private static void drawHudPanel(UiCanvas g, int centerX, int centerY, int width, int height) {
+    static void drawHudPanel(UiCanvas g, int centerX, int centerY, int width, int height) {
         int x = centerX - width / 2;
         int y = centerY - height / 2;
         Color oldColor = g.getColor();

@@ -9,7 +9,7 @@ import java.awt.Graphics2D;
 import java.awt.geom.Path2D;
 
 /** Осколки исходного корпуса. Не участвуют в столкновениях и не дают дополнительных наград. */
-final class HullBreakup extends Explosion {
+public final class HullBreakup extends Explosion {
     private final ShipSpec spec;
     private final int mask, radius, duration;
     private final double heading;
@@ -24,16 +24,52 @@ final class HullBreakup extends Explosion {
     private record Fragment(double[] sector, double x, double y, double spin, double speed) {}
 
     HullBreakup(Enemy enemy, double heading) {
-        super(enemy.getX(), enemy.getY(), enemy.getR(), enemy.getR() + 30);
-        source=System.identityHashCode(enemy);
-        spec = enemy.spec();
-        radius = enemy.getR();
-        this.heading = heading;
-        mask = enemy.boss() == null ? 0 : BossArt.moduleMask(enemy.boss());
-        duration = enemy.boss() == null ? 32 : 53;
-        int variant = enemy.boss() == null ? spec.rank() - 1 : 3;
+        this(enemy.getX(),enemy.getY(),enemy.getR(),heading,enemy.spec(),
+                enemy.boss()==null?0:BossArt.moduleMask(enemy.boss()),System.identityHashCode(enemy));
+    }
+
+    private HullBreakup(double x,double y,int size,double heading,ShipSpec model,int mask,int source) {
+        super(x,y,size,size+30);
+        this.source=source;
+        spec=model;
+        radius=size;
+        this.heading=heading;
+        this.mask=mask;
+        duration=spec.boss()==ShipSpec.Boss.NONE?32:53;
+        int variant = spec.boss() == ShipSpec.Boss.NONE ? spec.rank() - 1 : 3;
         int rotation = (int) (spec.seed() & 255);
         parts = shape(variant, rotation);
+    }
+
+    // Полный рецепт нужен даже клиенту, который пропустил последний кадр живого врага.
+    public static final int VIEW_BYTES=24;
+
+    public void writeView(java.io.DataOutput out) throws java.io.IOException {
+        out.writeLong(spec.seed());
+        out.writeDouble(heading);
+        out.writeByte(spec.role().ordinal());
+        out.writeByte(spec.rank());
+        out.writeByte(spec.boss().ordinal());
+        out.writeByte(spec.rivalLevel());
+        int bits=0;
+        for (var mod:spec.mods()) bits|=1<<mod.ordinal();
+        out.writeByte(bits);
+        out.writeShort(mask);
+        out.writeByte(radius);
+    }
+
+    public static HullBreakup readView(java.nio.ByteBuffer in,double x,double y,int id) {
+        long seed=in.getLong();
+        double angle=in.getDouble();
+        int role=in.get()&255, rank=in.get()&255, boss=in.get()&255, level=in.get()&255;
+        int bits=in.get()&255, mask=in.getShort()&65535, size=in.get()&255;
+        var mods=java.util.EnumSet.noneOf(ShipSpec.Mod.class);
+        for (var mod:ShipSpec.Mod.values()) if ((bits&(1<<mod.ordinal()))!=0) mods.add(mod);
+        if (role>=ShipSpec.Role.values().length || boss>=ShipSpec.Boss.values().length ||
+                rank<1 || rank>3 || mods.size()>=ShipSpec.Rarity.values().length || !Double.isFinite(angle)) return null;
+        var model=new ShipSpec(ShipSpec.Role.values()[role],rank,ShipSpec.Rarity.values()[mods.size()],mods,
+                ShipSpec.Boss.values()[boss],level,seed);
+        return new HullBreakup(x,y,size,angle,model,mask,id);
     }
 
     private static synchronized Fragment[] shape(int variant, int rotation) {

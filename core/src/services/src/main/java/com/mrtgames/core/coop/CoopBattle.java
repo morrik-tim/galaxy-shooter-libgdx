@@ -1,6 +1,7 @@
 package com.mrtgames.core.coop;
 
 import com.mrtgames.core.audio.Sfx;
+import com.mrtgames.core.entities.enemy.HullBreakup;
 import com.mrtgames.core.entities.player.Player;
 import com.mrtgames.core.save.ProgressSave;
 import com.mrtgames.core.screens.menu.PartsMenu;
@@ -19,7 +20,7 @@ final class CoopBattle {
     private final Player[] ships = new Player[4];
     private final CoopRoom.Peer[] links = new CoopRoom.Peer[4];
     static final int HEADER=280+4*com.mrtgames.core.rendering.PilotHud.BYTES;
-    static final int VERSION=0x4770;
+    static final int VERSION=0x4780;
     static final int PLAY=0, PAUSE=1, LEVEL=2, OVER=3;
     private final int[] votes = new int[4];
     int phase, tick;
@@ -86,8 +87,11 @@ final class CoopBattle {
         }
         missileHeld[i]=missile;
         if (missile || toggle) return new CoopRoom.Input(cmd.keys(),lastAim[i],cmd.y());
-        if (cmd.x()<=1273) lastAim[i]=cmd.x();
-        return cmd;
+        if (cmd.x()<=1273) {
+            lastAim[i]=Math.round(cmd.x()*fieldWidth()/1273f);
+            return new CoopRoom.Input(cmd.keys(),lastAim[i],cmd.y());
+        }
+        return CoopRoom.IDLE;
     }
 
     private final PartsMenu[] parts=new PartsMenu[4];
@@ -150,11 +154,13 @@ final class CoopBattle {
     private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
     private final DataOutputStream out = new DataOutputStream(bytes);
 
-    CoopBattle(GameMode mode) throws IOException {
+    CoopBattle(GameMode mode) throws IOException { this(mode,1273); }
+
+    CoopBattle(GameMode mode,int width) throws IOException {
         var profile = ProgressSave.coop();
         if (!profile.ready()) throw new IOException(profile.statusMessage());
         sim = panel.initializeRun(profile);
-        resizeArena(1280, 720);
+        resizeField(width);
         while (getSelectedMode()!=java.util.Objects.requireNonNull(mode)) toggleSelectedMode();
         restartRun();
         ships[0] = player;
@@ -201,7 +207,7 @@ final class CoopBattle {
         int previous=teamScore();
         sim.updateTeam(ships,i->{
             var cmd=command(i);
-            control(ships[i],cmd.x()>=1279?CoopRoom.IDLE:cmd);
+            control(ships[i],cmd);
         });
         score+=teamScore()-previous;
         int wave=sim.getWaveNumber();
@@ -257,6 +263,17 @@ final class CoopBattle {
         out.writeShort(c);
     }
 
+    // Переменный хвост выравниваем так же, как записи объектов.
+    private void label(int kind,double x,double y,int age,int duration,int rgb,String value) throws IOException {
+        byte[] text=value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        int size=(text.length+12)/12*12;
+        if (size==0 || size>255*12 || bytes.size()+12+size>65536) return;
+        entity(kind,x,y,size/12,age,(duration&65535),rgb&65535);
+        out.writeByte(rgb>>>16);
+        out.write(text);
+        for (int i=text.length+1;i<size;i++) out.writeByte(0);
+    }
+
     byte[] snapshot() throws IOException {
         bytes.reset();
         out.writeInt(fieldWidth());
@@ -275,7 +292,7 @@ final class CoopBattle {
         out.writeInt(sim.event().ordinal());
         for (int i=0;i<4;i++) out.writeByte(alive(i)?Math.round(255*ships[i].engineDemand()):0);
         for (var cue:CUES) out.writeByte(cue.sequence());
-        out.writeByte(sim.stormActive()?1:0);
+        out.writeByte((sim.stormActive()?1:0)|(sim.isSlowDownActive()?2:0)|(sim.stormWarning()?4:0));
         out.writeShort(runId);
         out.writeInt(round);
         for (int i=0;i<4;i++) {
@@ -305,10 +322,18 @@ final class CoopBattle {
         var fire=sim.fire();
         if (fire.shooter()!=null) for (int i=0;i<fire.rays();i++)
             entity(10,fire.shooter().getX(),fire.shooter().getY(),1,(int)Math.toDegrees(fire.direction(i)),(int)(100*fire.progress()),fire.shooter().boss()!=null && fire.shooter().boss().comboStep()==2?1:0);
-        for (var fx:explosions) entity(9,fx.centerX(),fx.centerY(),fx.radius(),
-                fx.sourceId()==0?-1-fx.age():fx.age(),fx.sourceId()>>>16,fx.sourceId()==0?fx.limit():fx.sourceId());
+        for (var fx:explosions) {
+            if (fx instanceof HullBreakup wreck) {
+                if (bytes.size()+12+HullBreakup.VIEW_BYTES>65536) break;
+                entity(9,fx.centerX(),fx.centerY(),fx.radius(),fx.age(),fx.sourceId()>>>16,fx.sourceId());
+                wreck.writeView(out);
+            } else entity(9,fx.centerX(),fx.centerY(),fx.radius(),-1-fx.age(),0,fx.limit());
+        }
         for (var fx:pickupEffects) entity(11,fx.centerX(),fx.centerY(),1,
                 (int)Math.round(1000*fx.progress()),fx.rgb()>>>16,fx.rgb());
+        for (var text:texts) label(12,text.centerX(),text.centerY(),(int)text.age(),(int)text.duration(),text.rgb(),text.message());
+        if (sim.rival()!=null) label(13,0,0,0,0,0,sim.fleet().encode());
+        if (sim.isSlowDownActive()) entity(14,0,0,1,(int)sim.getSlowDownTimerDiff(),sim.getSlowDownLength(),0);
         return bytes.toByteArray();
     }
 }

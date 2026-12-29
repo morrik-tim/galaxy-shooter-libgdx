@@ -914,7 +914,7 @@ public class Enemy {
         return new Enemy(model,Math.max(1,wave));
     }
 
-    public void drawView(java.nio.ByteBuffer in,Graphics2D g,ShipAtlas atlas,double px,double py,int radius,double heading) {
+    public void readView(java.nio.ByteBuffer in,double px,double py,int radius,double heading) {
         in.position(in.position()+16);
         x=px; y=py; r=radius;
         dx=Math.sin(Math.toRadians(heading)); dy=-Math.cos(Math.toRadians(heading));
@@ -929,6 +929,5 @@ public class Enemy {
         warpX=in.getFloat(); warpY=in.getFloat();
         warpDelay=in.getShort(); impulseTicks=in.getShort();
         if (boss!=null) boss.readView(in);
-        draw(g,atlas);
     }
 }

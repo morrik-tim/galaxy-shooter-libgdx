@@ -8,7 +8,7 @@ final class HudReadouts {
     String heat, thermal, buffs;
     private int focus, airflow, retaliation, emergency;
 
-    private static void timer(StringBuilder text, String key, int seconds) {
+    static void timer(StringBuilder text, String key, int seconds) {
         if (seconds == 0) return;
         if (!text.isEmpty()) text.append("  ");
         text.append(tr(key)).append(' ').append(seconds);

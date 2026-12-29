@@ -93,7 +93,17 @@ public final class Text {
 
     /** Растеризуем надпись один раз, в кадре меняются только её положение, масштаб и прозрачность. */
     public boolean submit(ShipAtlas atlas, Graphics2D context) {
-        long elapsed = elapsedMillis();
+        return submitAt(atlas,context,elapsedMillis());
+    }
+
+    public double centerX() { return x; }
+    public double centerY() { return y; }
+    public String message() { return message; }
+    public int rgb() { return color.getRGB(); }
+    public long duration() { return durationMillis; }
+    public long age() { return elapsedMillis(); }
+
+    public boolean submitAt(ShipAtlas atlas,Graphics2D context,long elapsed) {
         if (elapsed >= durationMillis) return true;
         if (card == null) {
             var key = new Label(message,color.getRGB());

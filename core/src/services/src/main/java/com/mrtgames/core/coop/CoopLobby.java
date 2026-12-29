@@ -119,7 +119,7 @@ final class CoopLobby extends InputAdapter {
                     frame.position(28);
                     room.readNames(frame);
                 }
-                else if (header == 1273) {
+                else if (CoopLab.validWidth(header)) {
                     int id=frame.limit()>=CoopBattle.HEADER ? frame.getShort(134)-CoopBattle.VERSION : -1;
                     if (id<0 || id>=GameMode.values().length) {
                         close();

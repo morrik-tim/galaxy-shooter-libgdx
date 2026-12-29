@@ -41,7 +41,11 @@ final class GameFrame {
     int shakeY() { return impact.y; }
 
     void resize(int width, int height) {
-        metrics.setTransform(java.awt.geom.AffineTransform.getScaleInstance(width/(double)fieldWidth(),height/(double)frameHeight()));
+        configureMetrics(metrics,width/(double)fieldWidth(),height/(double)frameHeight());
+    }
+
+    static void configureMetrics(Graphics2D metrics,double sx,double sy) {
+        metrics.setTransform(java.awt.geom.AffineTransform.getScaleInstance(sx,sy));
         metrics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
         metrics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         metrics.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
@@ -63,13 +67,21 @@ final class GameFrame {
             case EVOLUTION -> evolutionMenu.draw(g);
             case GAMEOVER -> gameOver.draw(g);
             case PLAY -> {
-                renderer.renderHudBackdrop(g);
-                g.translate(impact.x,hudTop()+impact.y);
+                beginArena(g,renderer,impact,hudTop(),hudBottom());
                 renderer.renderLabels(g,simulation);
-                g.translate(-impact.x,-hudTop()-impact.y);
+                endArena(g,impact,hudTop());
                 renderer.renderHud(g,simulation);
             }
         }
+    }
+
+    static void beginArena(UiCanvas g,GameRenderer renderer,Impact impact,int top,int bottom) {
+        renderer.renderHudBackdrop(g,top,bottom);
+        g.translate(impact.x,top+impact.y);
+    }
+
+    static void endArena(UiCanvas g,Impact impact,int top) {
+        g.translate(-impact.x,-top-impact.y);
     }
 
     void drawHeadless(GameRenderer renderer, GameSimulation simulation) {

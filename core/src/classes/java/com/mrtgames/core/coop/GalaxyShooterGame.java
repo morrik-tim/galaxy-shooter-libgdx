@@ -155,11 +155,6 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     public FitViewport resizeMatch(int width,int height,int top,int bottom) {
         viewport.setWorldSize(GamePanel.fieldWidth(),GamePanel.HEIGHT+top+bottom);
         viewport.update(width,height,true);
-        // Участники видят всю сетевую арену от края до края окна.
-        if (viewport.getScreenWidth() < width) {
-            viewport.setScreenBounds(0, viewport.getScreenY(), width, viewport.getScreenHeight());
-            viewport.apply();
-        }
         updateBackdropCamera(Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight());
         return viewport;
     }

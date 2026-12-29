@@ -59,6 +59,9 @@ final class CoopRoom implements AutoCloseable {
 
     final String code;
 
+    /** Воспроизведение записанных снимков без подключения к ретранслятору. */
+    CoopRoom() { code=""; client=null; }
+
     CoopRoom(String invite) throws IOException, java.security.GeneralSecurityException {
         var relay = new OnlineRelay(this, invite);
         code = relay.code;
@@ -71,5 +74,5 @@ final class CoopRoom implements AutoCloseable {
         thread.start();
     }
 
-    public void close() throws IOException { client.close(); }
+    public void close() throws IOException { if (client!=null) client.close(); }
 }

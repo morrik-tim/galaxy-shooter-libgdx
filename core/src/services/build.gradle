@@ -123,6 +123,7 @@ def soloFrames = [[1920,1080], [1024,768], [480,900]].collect { size ->
         dependsOn ':core:classes'
         classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
         mainClass = 'com.mrtgames.core.coop.SoloReference'
+        systemProperty 'coop.reference', providers.gradleProperty('coopReference').isPresent()
         args size
         workingDir layout.buildDirectory.dir("solo-reference/${resolution}").get().asFile
         doFirst { workingDir.mkdirs() }

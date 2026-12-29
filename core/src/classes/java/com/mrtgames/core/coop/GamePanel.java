@@ -51,6 +51,10 @@ public class GamePanel
         double aspect = (double) width / height;
         wideHud = aspect >= 1.3;
         int next = Math.max(WIDTH, (int) Math.round(frameHeight() * aspect));
+        resizeField(next);
+    }
+
+    static void resizeField(int next) {
         if (next == fieldWidth) return;
         double ratio = (double) next / fieldWidth;
         fieldWidth = next;

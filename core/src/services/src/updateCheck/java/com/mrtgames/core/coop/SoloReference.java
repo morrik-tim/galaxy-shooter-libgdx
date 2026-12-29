@@ -89,6 +89,10 @@ public final class SoloReference extends ApplicationAdapter {
         start(GameMode.HARDCORE);
         capture("hardcore");
         System.out.printf("Solo %dx%d HIGH RU | %dx600 | HUD %d/%d%n",width,height,fieldWidth(),hudTop(),hudBottom());
+        if (Boolean.getBoolean("coop.reference")) {
+            try { CoopReference.run(game,width,height); }
+            catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        }
         Gdx.app.exit();
     }
 

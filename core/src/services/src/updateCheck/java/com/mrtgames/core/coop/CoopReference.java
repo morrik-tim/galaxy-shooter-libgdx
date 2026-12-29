@@ -83,6 +83,7 @@ final class CoopReference {
                 host.advanceHost(1f/60);
                 if (mouseX!=fieldWidth()) throw new AssertionError("Правый край прицела "+mouseX+" / "+fieldWidth());
                 capture("alone",host,room.frame,w,h);
+                CoopFeedbackCheck.run(game,host,client,room,w,h);
             } finally {
                 client.dispose();
                 host.dispose();
@@ -90,7 +91,7 @@ final class CoopReference {
         }
     }
 
-    private static void pair(String scene,byte[] data,CoopLab host,CoopLab client,int w,int h) {
+    static void pair(String scene,byte[] data,CoopLab host,CoopLab client,int w,int h) {
         // Дождаться конца клиентской интерполяции (до 80 мс), затем заморозить фон для обеих ролей.
         client.drawSnapshot(data,.1f);
         capture(scene+"-host",host,data,w,h);
@@ -102,13 +103,17 @@ final class CoopReference {
             int top=switch (w) { case 480 -> 288; case 1024 -> 144; default -> 72; };
             double scale=h/(double)(top+600+(w==480?96:60));
             if (Math.abs(fieldWidth()*scale-w)>1) throw new AssertionError("Боковые зазоры");
-            int end=(int)((top+(scene.equals("impact")?0:400))*scale);
+            int end=(int)((top+(scene.startsWith("impact")?0:400))*scale);
             for (int y=0;y<end;y++) for (int x=0;x<w;x++) {
                 int a=left.getPixel(x,y), b=right.getPixel(x,y);
                 if (a==b) continue;
                 for (int shift=8;shift<=24;shift+=8)
                     if (Math.abs(((a>>>shift)&255)-((b>>>shift)&255))>4)
                         throw new AssertionError(scene+" расходится в "+x+","+y);
+            }
+            if (scene.startsWith("impact")) {
+                checkFlash(left,top,scale,!scene.equals("impact-guest"));
+                checkFlash(right,top,scale,!scene.equals("impact"));
             }
             if (scene.equals("boss")) {
                 int different=0;
@@ -119,7 +124,18 @@ final class CoopReference {
         } finally { left.dispose(); right.dispose(); }
     }
 
-    private static void capture(String name,CoopLab match,byte[] data,int w,int h) {
+    static void checkFlash(Pixmap image,int top,double scale,boolean expected) {
+        // Белая вспышка поднимает все три канала. Проверяем тёмный участок вдали от объектов.
+        int y=(int)((top+60)*scale);
+        for (int shift=8;shift<=24;shift+=8) {
+            int sum=0;
+            for (int x=10;x<110;x++) sum+=(image.getPixel(x,y)>>>shift)&255;
+            if (expected ? sum<5000 : sum>3000)
+                throw new AssertionError("Вспышка камеры, ожидание="+expected+", канал="+shift+", среднее="+sum/100);
+        }
+    }
+
+    static void capture(String name,CoopLab match,byte[] data,int w,int h) {
         match.drawSnapshot(data,0);
         Pixmap pixels=Pixmap.createFromFrameBuffer(0,0,w,h);
         try {

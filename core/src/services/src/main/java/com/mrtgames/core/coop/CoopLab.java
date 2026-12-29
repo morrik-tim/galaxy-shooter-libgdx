@@ -49,7 +49,8 @@ public final class CoopLab {
     private final GalaxyShooterGame game;
     private final PilotArt[] hulls={new PilotArt(),new PilotArt(),new PilotArt(),new PilotArt()};
     private final PilotHud[] pilots={new PilotHud(),new PilotHud(),new PilotHud(),new PilotHud()};
-    private final GameFrame.Impact impact=new GameFrame.Impact();
+    private final CoopFeedback feedback=new CoopFeedback();
+    private final GameFrame.Impact impact=feedback.camera;
     private final GameRenderer renderer=new GameRenderer();
     private final int[] hp=new int[4], votes=new int[4], x=new int[4], y=new int[4];
     private boolean pauseHover;
@@ -116,6 +117,8 @@ public final class CoopLab {
             catch (IOException e) { throw new UncheckedIOException(e); }
         }
     }
+
+    CoopBattle hostBattle() { return battle; }
 
     void startMatch() { waitForRelease=true; }
     static boolean validWidth(int width) { return width>=400 && width<=2047; }
@@ -233,6 +236,7 @@ public final class CoopLab {
             missilePulse=switchPulse=0;
             waitForRelease=true;
         }
+        feedback.read(frame,tick,room.slot);
         int token=frame.getInt();
         if (round!=token) { selection=ready=0; round=token; }
         for (int i=0;i<4;i++) {
@@ -267,14 +271,14 @@ public final class CoopLab {
             var t=track(kind,kind,px,py,a/64.0);
             x[kind]=(int)Math.round(t.x);
             y[kind]=(int)Math.round(t.y);
-            long elapsedHit=hulls[kind].draw(frame,atlas,COLORS[kind],t.x,t.y,t.angle,hp[kind]/(double)Math.max(1,b),tick*16666667L);
-            if (kind==room.slot && phase==PLAY) impact.update(elapsedHit);
+            hulls[kind].draw(frame,atlas,COLORS[kind],t.x,t.y,t.angle,hp[kind]/(double)Math.max(1,b),
+                    tick*1_000_000_000L/com.mrtgames.core.simulation.CombatClock.TICKS_PER_SECOND,
+                    feedback.age(kind),feedback.type(kind)==com.mrtgames.core.entities.player.Player.Recovery.RESPAWN);
         }
         frame.position(resume);
     }
 
     private void scene(ShipAtlas atlas) {
-        impact.update(-1L);
         drawCount++;
         shotCount=rayCount=slowLength=0;
         boolean hasFleet=false;

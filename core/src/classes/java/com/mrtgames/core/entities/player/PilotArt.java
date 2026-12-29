@@ -34,14 +34,11 @@ public final class PilotArt {
         var f=p.flight;
         out.writeFloat((float)p.scale()); out.writeFloat((float)f.flamePhase);
         out.writeFloat((float)f.forwardJet); out.writeFloat((float)f.lateralJet);
-        out.writeByte(Math.round(255*f.exhaust)); out.writeByte(Math.round(255*f.muzzle()));
+        out.writeShort(Math.round(65535*f.exhaust)); out.writeShort(Math.round(65535*f.muzzle()));
         out.writeByte(f.firedBarrels);
-        long elapsed=p.hitElapsedNanos();
-        out.writeByte((elapsed<0?0:1)|(p.overheated()?2:0)|(p.progress().breachThroughWave()>0?4:0));
+        out.writeByte((p.overheated()?2:0)|(p.progress().breachThroughWave()>0?4:0));
         out.writeByte(p.fault()==null?-1:p.fault().ordinal());
         out.writeShort(p.faultTicks()); out.writeShort(p.faultDuration());
-        // Последние два байта записи отведены под возраст попадания в миллисекундах.
-        out.writeShort(elapsed<0?0:(int)(elapsed/1_000_000L));
     }
 
     private void updateModel() {
@@ -63,18 +60,21 @@ public final class PilotArt {
         Arrays.fill(skins,null);
     }
 
-    public long draw(ByteBuffer in, ShipAtlas atlas, Color color, double x,double y,double angle,double health,long time) {
+    public void draw(ByteBuffer in, ShipAtlas atlas, Color color, double x,double y,double angle,double health,long time,long elapsed,boolean respawn) {
         in.get(incoming);
         updateModel();
         float scale=in.getFloat();
         flight.flamePhase=in.getFloat(); flight.forwardJet=in.getFloat(); flight.lateralJet=in.getFloat();
-        flight.exhaust=(in.get()&255)/255f;
-        float flash=(in.get()&255)/255f;
+        flight.exhaust=(in.getShort()&65535)/65535f;
+        float flash=(in.getShort()&65535)/65535f;
         flight.firedBarrels=Math.min(7,in.get()&255);
-        int flags=in.get(),hit=flags&1,id=in.get(),ticks=in.getShort(),duration=in.getShort();
-        int age=in.getShort()&65535;
-        long elapsed=hit==0?-1L:age*1_000_000L;
-        if (!(scale>0 && scale<10)) return -1L;
+        int flags=in.get(),hit=elapsed>=0 && !respawn?1:0,id=in.get(),ticks=in.getShort(),duration=in.getShort();
+        if (!(scale>0 && scale<10)) return;
+        if (respawn && elapsed>=0) {
+            double left=1-elapsed/(double)Player.DAMAGE_FEEDBACK_DURATION_NANOS;
+            atlas.effects().at(x,y,scale,0,1).ring(11,0.65,color,.8*left);
+            elapsed=-1;
+        }
         if (skins[hit]==null) skins[hit]=hit==0?paint(PlayerArt.assemble(model,false),color):PlayerArt.assemble(model,true);
         int stage=HullDamage.stage(health);
         y+=Player.SPRITE_CENTER_OFFSET_Y;
@@ -82,7 +82,6 @@ public final class PilotArt {
         y+=PlayerArt.hitOffsetY(elapsed);
         PlayerArt.drawHull(atlas,HullDamage.sprite(skins[hit],stage),model,flight,x,y,scale,angle,stage,flash,
                 (flags&2)!=0,(flags&4)!=0,id<0||id>=FAULTS.length?null:FAULTS[id],ticks,duration,time);
-        return elapsed;
     }
 
     private static BufferedImage paint(BufferedImage source,Color tint) {

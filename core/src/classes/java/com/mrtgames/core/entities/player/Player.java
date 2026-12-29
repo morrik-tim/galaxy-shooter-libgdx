@@ -33,7 +33,7 @@ public class Player {
     private static final int MAX_SPEED = 6;
     private static final int[] REQUIRED_POWER = {1, 2, 3, 4, 5, 6};
     /** Красный спрайт и тряска длятся столько же, сколько защита после попадания: 1,3 секунды. */
-    private static final long DAMAGE_FEEDBACK_DURATION_NANOS = 1_300_000_000L;
+    public static final long DAMAGE_FEEDBACK_DURATION_NANOS = 1_300_000_000L;
     /** Уровни систем и прочность относятся только к текущему забегу. */
     private final ShipProgress progress = new ShipProgress();
 
@@ -57,7 +57,7 @@ public class Player {
 
     /** Подсказка исчезает вместе с защитой после удара, а при ремонте — сразу. */
     public Slot recentModuleHit() {
-        return recovering && damagedSlot != null && progress.loadout().at(damagedSlot).integrity() < 2
+        return recovery!=Recovery.NONE && damagedSlot != null && progress.loadout().at(damagedSlot).integrity() < 2
                 ? damagedSlot : null;
     }
     public int heatPercent() { return engineering.percent(); }
@@ -161,8 +161,8 @@ public class Player {
     /** Состояние стрельбы и время, когда был произведён последний выстрел. */
     private boolean firing = false;
     private long firingTimer;
-    private boolean respawnProtection;
-    private boolean recovering = false;
+    public enum Recovery { NONE, ARMOR, HULL, RESPAWN }
+    private Recovery recovery=Recovery.NONE;
     private long recoveryTimer = 0L;
     /** Игровые показатели и накопленная энергия оружия. */
     private int score = 0;
@@ -284,7 +284,7 @@ public class Player {
         if (this.score >= 3) {
             this.score -= 3;
         }
-        this.startDamageRecovery();
+        startRecovery(Recovery.HULL);
     }
 
     /** Во всех режимах сначала расходует пластину брони и сохраняет обычную неуязвимость после удара. */
@@ -338,7 +338,7 @@ public class Player {
             Sfx.DAMAGE.play();
             progress.lightShot();
             buffs.hullHit(progress.hp(), progress.maxHp());
-            startDamageRecovery();
+            startRecovery(Recovery.HULL);
             if (isDead()) {
                 clearFault();
                 progress.stats().destroyedBy(source.role().name());
@@ -359,7 +359,7 @@ public class Player {
             progress.stats().add(Key.BLOCKED, 1);
             --this.armor;
             buffs.plateLost();
-            this.startDamageRecovery();
+            startRecovery(Recovery.ARMOR);
             return;
         }
         Sfx.DAMAGE.play();
@@ -378,14 +378,19 @@ public class Player {
         }
     }
 
-    public long hitElapsedNanos() {
-        return !recovering || respawnProtection ? -1L : Math.max(0L,CombatClock.nanos()-recoveryTimer);
+    public Recovery recovery() { return recovery; }
+
+    public long recoveryElapsedNanos() {
+        return recovery!=Recovery.NONE ? Math.max(0L,CombatClock.nanos()-recoveryTimer) : -1L;
     }
 
-    private void startDamageRecovery() {
-        respawnProtection = false;
+    public long hitElapsedNanos() {
+        return recovery==Recovery.RESPAWN ? -1L : recoveryElapsedNanos();
+    }
+
+    private void startRecovery(Recovery reason) {
+        recovery=reason;
         damagedSlot = null;
-        this.recovering = true;
         this.recoveryTimer = CombatClock.nanos();
     }
 
@@ -429,7 +434,7 @@ public class Player {
     }
 
     public boolean isVulnerable() {
-        return !this.recovering;
+        return recovery==Recovery.NONE;
     }
 
     /** Включает боковую тягу влево. */
@@ -510,8 +515,7 @@ public class Player {
         clearFault();
         rechargeForWave();
         firing = false;
-        startDamageRecovery();
-        respawnProtection = true;
+        startRecovery(Recovery.RESPAWN);
     }
 
     /** Сбрасывает забег и выдаёт стартовые ресурсы выбранного режима. */
@@ -521,7 +525,7 @@ public class Player {
         speed = 3;
         this.firing = false;
         this.firingTimer = CombatClock.nanos();
-        this.recovering = false;
+        recovery=Recovery.NONE;
         this.recoveryTimer = 0L;
         this.score = 0;
         this.powerLevel = 0;
@@ -612,8 +616,8 @@ public class Player {
             }
         }
         if (faultTicks > 0 && --faultTicks == 0) clearFault();
-        if (this.recovering && CombatClock.nanos() - this.recoveryTimer >= DAMAGE_FEEDBACK_DURATION_NANOS) {
-            this.recovering = false;
+        if (recovery!=Recovery.NONE && CombatClock.nanos() - this.recoveryTimer >= DAMAGE_FEEDBACK_DURATION_NANOS) {
+            recovery=Recovery.NONE;
             this.recoveryTimer = 0L;
         }
     }

@@ -22,6 +22,8 @@ import com.mrtgames.core.ui.UiCanvas;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.*;
+import com.mrtgames.core.entities.player.FlightPrediction;
+import com.mrtgames.core.entities.player.Player.Recovery;
 import java.nio.ByteBuffer;
 import static com.mrtgames.core.ui.Lang.tr;
 import static com.mrtgames.core.ui.UiTheme.*;
@@ -31,7 +33,15 @@ import static com.mrtgames.core.coop.CoopBattle.*;
 public final class CoopLab {
     static final Color[] COLORS={new Color(0x54defb),new Color(0xffaf42),new Color(0x79f697),new Color(0xe48cff)};
     private final int[] category=new int[4], offers=new int[3], changes=new int[9];
-    private int round, waveTime, delay, runId;
+    private int round, waveTime, delay, runId=-1;
+    private int lastSnapshot;
+    private byte[] accepted;
+    private final FlightPrediction prediction=new FlightPrediction();
+    private boolean localInput;
+    private int localKeys;
+    private double localAimX,localAimY;
+    private float snapshotAge;
+    private boolean reconnect;
     private WaveEvent event=WaveEvent.NONE;
     private final byte[] sounds=new byte[CUES.length];
     private boolean haveSounds,storm,slow,stormWarning;
@@ -64,13 +74,19 @@ public final class CoopLab {
         com.mrtgames.core.effects.Explosion wreck;
         double x,y,angle,fromX,fromY,fromAngle;
         int tick;
+        boolean respawning;
         float age,interval;
     }
 
     private Track track(int kind,int id,double x,double y,double angle) {
         long key=((long)kind<<32)|(id&0xffffffffL);
         var t=tracks.computeIfAbsent(key,k->new Track());
-        if (host || phase!=PLAY || t.seen==0 || Math.hypot(x-t.x,y-t.y)>90) {
+        boolean respawn=kind<4 && feedback.type(kind)==Recovery.RESPAWN;
+        boolean reset=host || phase!=PLAY || t.seen==0 || reconnect || tick<t.tick
+                || tick-t.tick>21 || (respawn && !t.respawning);
+        t.respawning=respawn;
+        if (reset) {
+            if (kind==room.slot) prediction.reset();
             t.interval=0;
         } else if (t.tick!=tick) {
             t.fromX=t.x; t.fromY=t.y; t.fromAngle=t.angle;
@@ -173,18 +189,45 @@ public final class CoopLab {
         // В протоколе координаты выше 1273 зарезервированы под команды.
         int aimX=Math.max(0,Math.min(1273,Math.round(cursor.x*1273/width)));
         int aimY=Math.max(0,Math.min(600,(int)cursor.y-56));
-        room.controls=phase==LEVEL ? new CoopRoom.Input(ready,1280,round)
-                : new CoopRoom.Input(keys,missilePulse>0?1278:switchPulse>0?1277:aimX,aimY);
+        localAim(keys,cursor.x,aimY);
+        room.submit(phase==LEVEL ? new CoopRoom.Input(ready,1280,round)
+                : new CoopRoom.Input(keys,missilePulse>0?1278:switchPulse>0?1277:aimX,aimY),phase==PLAY);
+        if (room.trace!=null) room.trace.log(System.nanoTime(),"input",room.slot,-1,CoopTrace.key(room.controls),0);
         float delta=Math.min(.1f,Gdx.graphics.getDeltaTime());
         if (host) advanceHost(delta);
-        drawSnapshot(room.frame,delta);
+        present(room.frame,delta);
+    }
+
+    void localAim(int keys,double aimX,int aimY) {
+        localInput=!host;
+        localKeys=keys;
+        localAimX=Math.max(0,Math.min(width,aimX));
+        localAimY=aimY;
+    }
+
+    void present(byte[] data,float delta) {
+        long start=room.trace==null?0:System.nanoTime();
+        drawSnapshot(data,delta);
+        if (room.trace!=null && data.length>=HEADER)
+            room.trace.log(start,"draw",room.slot,CoopTrace.tick(data),CoopTrace.sequence(data),data.length);
     }
 
     void advanceHost(float delta) {
+        long start=room.trace==null?0:System.nanoTime();
         elapsed+=delta;
+        // На мониторах с частотой выше 60 Гц повторно рисуем уже готовый снимок.
+        if (elapsed<1f/60) return;
         while (elapsed>=1f/60) { battle.step(room); elapsed-=1f/60; }
         if (battle.linked()) {
-            try { room.frame=battle.snapshot(); }
+            if (room.trace!=null) {
+                room.trace.log(start,"step",0,battle.tick,-1,0);
+                start=System.nanoTime();
+            }
+            try {
+                var data=battle.snapshot();
+                if (room.trace!=null) room.trace.log(start,"snapshot",0,battle.tick,CoopTrace.sequence(data),data.length);
+                room.frame=data;
+            }
             catch (IOException e) { throw new UncheckedIOException(e); }
         }
     }
@@ -193,20 +236,38 @@ public final class CoopLab {
         if (data.length<HEADER || (data.length-HEADER)%12!=0) return;
         frame=ByteBuffer.wrap(data);
         if (frame.getInt()!=width || frame.getShort(134)!=VERSION+room.mode.ordinal()) return;
+        int sequence=frame.getInt(SNAPSHOT_OFFSET);
+        if (!host && accepted!=null && sequence-lastSnapshot<0) {
+            frame=ByteBuffer.wrap(accepted);
+            frame.getInt();
+        } else {
+            lastSnapshot=sequence;
+            if (!host) accepted=data;
+        }
         wave=frame.getInt();
         score=frame.getInt();
         for (int i=0;i<4;i++) hp[i]=frame.getInt();
         room.readNames(frame);
+        int previousTick=tick;
         tick=frame.getInt();
+        reconnect=previousTick!=tick && snapshotAge>.35f;
+        snapshotAge=previousTick==tick?snapshotAge+delta:0;
         int next=frame.get();
         if (phase!=next) {
+            prediction.reset();
+            snapshotAge=0;
             selection=ready=0;
             waitForRelease=true;
             (next==LEVEL?Sfx.UPGRADE:next==OVER?Sfx.DEFEAT:next==PAUSE?Sfx.PAUSE:Sfx.RESUME).play();
             phase=next;
         }
         room.friendly=frame.get()!=0;
-        for (int i=0;i<4;i++) votes[i]=frame.get();
+        boolean confirm=false;
+        for (int i=0;i<4;i++) {
+            int value=frame.get()&255;
+            if (i==room.slot) confirm=(value&128)!=0;
+            votes[i]=value&127;
+        }
         frame.getShort();
         for (var pilot:pilots) pilot.read(frame);
         waveTime=frame.getInt();
@@ -219,6 +280,8 @@ public final class CoopLab {
             if (i==room.slot && phase==PLAY) Sfx.engine(power,delta);
         }
         if (phase!=PLAY) Sfx.stopEngine();
+        // При смене забега старые счётчики не должны запускать звуки заново.
+        if ((frame.getShort(CoopBattle.SNAPSHOT_OFFSET-2)&65535)!=runId) haveSounds=false;
         for (int i=0;i<CUES.length;i++) {
             byte seq=frame.get();
             if (!host && haveSounds && sounds[i]!=seq) CUES[i].play();
@@ -230,11 +293,16 @@ public final class CoopLab {
         slow=(effects&2)!=0;
         stormWarning=(effects&4)!=0;
         int run=frame.getShort()&65535;
+        if (!host) room.confirm(run,confirm);
         if (runId!=run) {
             runId=run;
             tracks.clear();
-            missilePulse=switchPulse=0;
+            prediction.reset();
+            snapshotAge=0;
+            selection=ready=0;
             waitForRelease=true;
+            missilePulse=switchPulse=0;
+            localKeys=0;
         }
         frame.getInt(); // Номер снимка, включая паузы.
         feedback.read(frame,tick,room.slot);
@@ -270,6 +338,12 @@ public final class CoopLab {
             int a=frame.getShort(), b=frame.getShort();
             frame.getShort();
             var t=track(kind,kind,px,py,a/64.0);
+            if (kind==room.slot && localInput && phase==PLAY && !host) {
+                prediction.update(frame,tick,px,py,a/64.0,localKeys,localAimX,localAimY,frameDelta);
+                t.x=prediction.x();
+                t.y=prediction.y();
+                t.angle=prediction.angle();
+            } else frame.position(frame.position()+FlightPrediction.BYTES);
             x[kind]=(int)Math.round(t.x);
             y[kind]=(int)Math.round(t.y);
             hulls[kind].draw(frame,atlas,COLORS[kind],t.x,t.y,t.angle,hp[kind]/(double)Math.max(1,b),
@@ -288,8 +362,8 @@ public final class CoopLab {
         visibleEnemies.clear();
         // В снимке сначала идут пилоты, затем противники. Рисуем в порядке одиночки.
         while (frame.remaining()>=12 && (frame.get(frame.position())&255)<4) {
-            if (frame.remaining()<12+PilotArt.BYTES) return;
-            frame.position(frame.position()+12+PilotArt.BYTES);
+            if (frame.remaining()<12+FlightPrediction.BYTES+PilotArt.BYTES) return;
+            frame.position(frame.position()+12+FlightPrediction.BYTES+PilotArt.BYTES);
         }
         while (frame.remaining()>=12 && frame.get(frame.position())==4) {
             int kind=frame.get()&255;
@@ -480,7 +554,11 @@ public final class CoopLab {
             drawPanel(g,center,358,Math.min(446,width-10),host?314:130);
             drawTitle(g,tr("paused"),center,host?276:370,CYAN);
             if (host && button(g,tr("resume"),333,true)) battle.pause();
-            if (host && button(g,tr("restart_run"),394,false)) battle.restart();
+            if (host && button(g,tr("restart_run"),394,false)) {
+                battle.restart();
+                missilePulse=switchPulse=0;
+                waitForRelease=true;
+            }
             if (host && button(g,tr("main_menu"),455,false)) exit=true;
             return;
         }

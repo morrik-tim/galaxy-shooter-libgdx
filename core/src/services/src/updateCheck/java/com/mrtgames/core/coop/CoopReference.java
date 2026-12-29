@@ -4,6 +4,8 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.mrtgames.core.entities.Bullet;
+import com.mrtgames.core.entities.PowerUp;
+import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.spawning.ShipSpec;
 import java.io.IOException;
@@ -31,6 +33,7 @@ final class CoopReference {
                 }
                 // Шаги со стороны хоста до старта первой волны.
                 host.startMatch();
+                CoopTransportCheck.run(host,room);
                 host.advanceHost(.75f);
                 if (room.frame.length==0) throw new AssertionError("Нет снимка хоста");
                 guest.frame=room.frame;
@@ -47,6 +50,8 @@ final class CoopReference {
                     enemies.add(enemy);
                 }
                 bullets.add(new Bullet(270,fieldWidth()/2,240,player.progress(),false));
+                // Как в SoloReference, снимаем разведчиков и пулю до первого шага движения.
+                pair("placed",host.hostBattle().snapshot(),host,client,w,h);
                 room.peers.set(2,null);
                 host.advanceHost(1f/60);
                 pair("arena",room.frame,host,client,w,h);
@@ -77,6 +82,7 @@ final class CoopReference {
                 player.takeDamage();
                 host.advanceHost(.1f);
                 pair("impact",room.frame,host,client,w,h);
+                pauseAndPickup(room,host,client,w,h);
                 room.peers.set(1,null);
                 // После шага глобальный прицел принадлежит последнему активному пилоту.
                 room.controls=new CoopRoom.Input(0,1273,120);
@@ -84,11 +90,47 @@ final class CoopReference {
                 if (mouseX!=fieldWidth()) throw new AssertionError("Правый край прицела "+mouseX+" / "+fieldWidth());
                 capture("alone",host,room.frame,w,h);
                 CoopFeedbackCheck.run(game,host,client,room,w,h);
+                // После рестарта подмешиваем снимок из первого забега.
+                var restarted=host.hostBattle().snapshot();
+                client.drawSnapshot(restarted,1f/60);
+                client.drawSnapshot(room.frame,1f/60);
+                int run=java.nio.ByteBuffer.wrap(restarted).getShort(CoopBattle.SNAPSHOT_OFFSET-2)&65535;
+                var marker=guest.outgoing();
+                if (marker.x()!=1279 || marker.keys()!=12 || marker.y()!=run%601)
+                    throw new AssertionError("Старый снимок изменил забег");
+                room.receive(room.peers.get(1),1,marker);
+                client.drawSnapshot(host.hostBattle().snapshot(),1f/60);
+                if (guest.outgoing().x()==1279) throw new AssertionError("Подтверждение рестарта не завершено");
+                System.out.println("Restart handshake and delayed snapshot passed");
             } finally {
                 client.dispose();
                 host.dispose();
             }
         }
+    }
+
+    private static void pauseAndPickup(CoopRoom room,CoopLab host,CoopLab client,int w,int h) {
+        var battle=host.hostBattle();
+        var guest=battle.pilot(1);
+        int tick=battle.tick, before=guest.missiles, own=battle.pilot(0).missiles;
+        var item=new PowerUp(PowerUp.TYPE_MISSILE,guest.getX(),guest.getY());
+        powerUps.add(item);
+        byte sound=Sfx.PICKUP.sequence();
+        battle.pause();
+        host.advanceHost(.25f);
+        capture("pause-host",host,room.frame,w,h);
+        capture("pause-client",client,room.frame,w,h);
+        if (battle.tick!=tick || guest.missiles!=before || item.isCollected() || Sfx.PICKUP.sequence()!=sound)
+            throw new AssertionError("Подбор во время паузы");
+        battle.pause();
+        host.advanceHost(1f/60);
+        if (guest.missiles!=before+1 || battle.pilot(0).missiles!=own || Sfx.PICKUP.sequence()!=(byte)(sound+1))
+            throw new AssertionError("Подбор ракеты гостем");
+        // Хост и гость в одной JVM. Счётчик увеличивается один раз у каждого.
+        capture("pickup-host",host,room.frame,w,h);
+        capture("pickup-client",client,room.frame,w,h);
+        client.drawSnapshot(room.frame,0);
+        if (Sfx.PICKUP.sequence()!=(byte)(sound+2)) throw new AssertionError("Повтор звука подбора");
     }
 
     static void pair(String scene,byte[] data,CoopLab host,CoopLab client,int w,int h) {

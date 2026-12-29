@@ -22,7 +22,8 @@ final class CoopBattle {
     // Ретранслятор принимает размеры 28 + 6*n. Номер снимка сохраняет выравнивание.
     private int snapshotId;
     static final int HEADER=280+Integer.BYTES+CoopFeedback.BYTES+4*com.mrtgames.core.rendering.PilotHud.BYTES;
-    static final int VERSION=0x47A0;
+    static final int SNAPSHOT_OFFSET=HEADER-108-CoopFeedback.BYTES-Integer.BYTES;
+    static final int VERSION=0x47C0;
     static final int PLAY=0, PAUSE=1, LEVEL=2, OVER=3;
     private final int[] votes = new int[4];
     int phase, tick;
@@ -43,15 +44,19 @@ final class CoopBattle {
 
     void restart() {
         if (phase!=PAUSE) return;
+        runId=(runId+1)&65535;
+        if (link!=null) link.controls=CoopRoom.IDLE;
         player=ships[0]=new Player();
         restartRun();
         for (int i=0;i<4;i++) {
             if (i>0 && ships[i]!=null) spawn(i);
+            if (links[i]!=null) links[i].restart(runId);
             votes[i]=category[i]=returnWave[i]=lastAim[i]=0;
             switchHeld[i]=missileHeld[i]=false;
             parts[i]=null;
+            java.util.Arrays.fill(offers[i],0);
+            java.util.Arrays.fill(changes[i],0);
         }
-        runId++;
         score=tick=0;
         round=(round+1)%601;
         phase=PLAY;
@@ -79,7 +84,10 @@ final class CoopBattle {
     private final int[] lastAim=new int[4];
 
     private CoopRoom.Input command(int i) {
-        var cmd=i==0 ? link.controls : links[i].current();
+        var cmd=i==0 ? link.controls : links[i].current(phase==PLAY);
+        if (link.trace!=null) link.trace.log(System.nanoTime(),"apply",i,tick,CoopTrace.key(cmd),0);
+        // Голос содержит номер раунда вместо координаты. В бою старый голос игнорируем.
+        if (phase==LEVEL) return cmd;
         boolean toggle=cmd.x()==1277;
         if (phase==PLAY && toggle && !switchHeld[i] && ships[i].canSwitchFire()) ships[i].progress().toggleFire();
         switchHeld[i]=toggle;
@@ -184,15 +192,21 @@ final class CoopBattle {
 
     void step(CoopRoom room) {
         link=room;
-        for (int i=1;i<4;i++) {
-            var peer=room.peers.get(i);
-            if (peer!=null && !peer.name.isBlank()) room.names[i]=peer.name;
-        }
         if (phase==OVER) return;
         for (int i=1;i<4;i++) {
             var peer=room.peers.get(i);
-            if (peer==links[i] || peer!=null && peer.seen==0) continue;
+            if (peer!=null && peer.seen==0) continue;
+            if (peer==links[i]) {
+                if (peer!=null && !peer.name.isBlank()) room.names[i]=peer.name;
+                continue;
+            }
             links[i]=peer;
+            room.names[i]=peer==null || peer.name.isBlank()?"P"+(i+1):peer.name;
+            lastAim[i]=0;
+            switchHeld[i]=missileHeld[i]=false;
+            parts[i]=null;
+            java.util.Arrays.fill(offers[i],0);
+            java.util.Arrays.fill(changes[i],0);
             votes[i]=category[i]=0;
             ships[i]=null;
             returnWave[i]=0;
@@ -201,7 +215,10 @@ final class CoopBattle {
         int lead=0;
         while (lead<4 && !alive(lead)) lead++;
         if (lead==4) { phase=OVER; return; }
-        if (phase==PAUSE) return;
+        if (phase==PAUSE) {
+            for (var peer:links) if (peer!=null) peer.reset();
+            return;
+        }
         if (phase==LEVEL) { choose(); return; }
         tick++;
         player=ships[lead];
@@ -286,7 +303,8 @@ final class CoopBattle {
         out.writeInt(tick);
         out.writeByte(phase);
         out.writeBoolean(link.friendly);
-        for (int vote:votes) out.writeByte(vote);
+        for (int i=0;i<4;i++)
+            out.writeByte(votes[i] | (links[i]!=null && links[i].waiting()?128:0));
         out.writeShort(VERSION+getGameMode().ordinal());
         for (int i=0;i<4;i++) com.mrtgames.core.rendering.PilotHud.write(out,ships[i],Math.max(0,returnWave[i]-sim.getWaveNumber()));
         out.writeInt(sim.getWaveStartTimer()==0?-1:(int)sim.getWaveStartTimerDiff());
@@ -308,6 +326,7 @@ final class CoopBattle {
         for (int i=0;i<4;i++) if (alive(i)) {
             var ship=ships[i];
             entity(i,ship.renderX(),ship.renderY(),ship.getR(),(int)Math.round(64*Math.IEEEremainder(ship.heading(),360)),ship.progress().maxHp(),ship.getArmor()+256*Math.min(255,ship.missiles));
+            com.mrtgames.core.entities.player.FlightPrediction.write(out,ship);
             com.mrtgames.core.entities.player.PilotArt.write(out,ship);
         }
         for (var enemy:enemies) {

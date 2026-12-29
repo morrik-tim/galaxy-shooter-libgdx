@@ -71,7 +71,7 @@ final class ShipFlight {
     void advance(Player player) {
         headingDegrees = bearing();
         updateVelocity(player);
-        updatePosition(player);
+        updatePosition(movementMargin(player.progress().evolution().size()));
         headingDegrees = bearing();
         flamePhase += 0.47;
     }
@@ -92,22 +92,32 @@ final class ShipFlight {
         float demand = forwardJet > 0 ? (float)Math.min(1,.78*forwardJet*response*boost/Math.hypot(horizontalInput,1)) : 0;
         exhaust+=(demand-exhaust)*(demand>exhaust ? .34f : .19f);
         if (horizontalInput == 0 && verticalInput == 0) {
-            double drag = Math.exp((player.progress().evolution().mastered(Hull.INTERCEPTOR) ? -4 : -3) * Math.max(0, handling) * response * FIXED_STEP_SECONDS);
-            velocityX *= drag;
-            velocityY *= drag;
-            if (player.fault() == ShipFault.DRIVE) limitSpeed(player, boost);
+            coast(drag(player,handling,response));
+            if (player.fault() == ShipFault.DRIVE) limitSpeed(cruiseSpeed(player)*boost);
             return;
         }
+        accelerate(horizontalInput, verticalInput, lateral, acceleration(player, handling, response, boost));
+        limitSpeed(cruiseSpeed(player)*boost);
+    }
 
+    private static double drag(Player player,double handling,double response) {
+        return Math.exp((player.progress().evolution().mastered(Hull.INTERCEPTOR) ? -4 : -3)
+                * Math.max(0, handling) * response * FIXED_STEP_SECONDS);
+    }
+
+    void coast(double drag) {
+        velocityX *= drag;
+        velocityY *= drag;
+    }
+
+    void accelerate(int horizontalInput,int verticalInput,double lateral,double thrust) {
         double inputLength = Math.hypot(horizontalInput, verticalInput);
-        double acceleration = acceleration(player, handling, response, boost) * FIXED_STEP_SECONDS / inputLength;
+        double acceleration = thrust * FIXED_STEP_SECONDS / inputLength;
         double heading = worldRelative ? 0 : Math.toRadians(headingDegrees);
         double cos = Math.cos(heading);
         double sin = Math.sin(heading);
         velocityX += (lateral * cos - verticalInput * sin) * acceleration;
         velocityY += (lateral * sin + verticalInput * cos) * acceleration;
-
-        limitSpeed(player, boost);
     }
 
     private static double handling(Player player) {
@@ -144,8 +154,7 @@ final class ShipFlight {
         return maxVelocity * (1 + player.thrustFactor()) / 2;
     }
 
-    private void limitSpeed(Player player, double boost) {
-        double maxVelocity = cruiseSpeed(player) * boost;
+    void limitSpeed(double maxVelocity) {
         double currentSpeed = Math.hypot(this.velocityX, this.velocityY);
         if (currentSpeed > maxVelocity) {
             double scale = maxVelocity / currentSpeed;
@@ -156,8 +165,12 @@ final class ShipFlight {
 
     /** Нос корабля следует за прицелом в координатах игрового поля. */
     private double bearing() {
-        double dx = GamePanel.mouseX - this.x;
-        double dy = GamePanel.mouseY - (this.y + Player.SPRITE_CENTER_OFFSET_Y);
+        return bearing(GamePanel.mouseX,GamePanel.mouseY);
+    }
+
+    double bearing(double aimX,double aimY) {
+        double dx = aimX - this.x;
+        double dy = aimY - (this.y + Player.SPRITE_CENTER_OFFSET_Y);
         return dx * dx + dy * dy >= 1.0 ? Math.toDegrees(Math.atan2(dx, -dy)) : headingDegrees;
     }
 
@@ -169,11 +182,23 @@ final class ShipFlight {
         y += (cy - y) * .8 / distance;
     }
 
+    void writeMotion(Player player,java.io.DataOutput out) throws java.io.IOException {
+        out.writeFloat((float)velocityX);
+        out.writeFloat((float)velocityY);
+        out.writeFloat((float)forwardAcceleration(player));
+        out.writeFloat((float)(cruiseSpeed(player)*(shifting?BOOST_MULTIPLIER:1)));
+        out.writeFloat((float)drag(player,handling(player),response(player)));
+        out.writeShort(movementMargin(player.progress().evolution().size()));
+        out.writeBoolean(lateralFactor(player)>1);
+        out.writeBoolean(player.fault()==ShipFault.DRIVE);
+    }
+
+    void velocity(double vx,double vy) { velocityX=vx; velocityY=vy; }
+
     /** Перемещает корабль по накопленной скорости и останавливает его у границы поля. */
-    private void updatePosition(Player player) {
+    void updatePosition(int margin) {
         this.x += this.velocityX * FIXED_STEP_SECONDS;
         this.y += this.velocityY * FIXED_STEP_SECONDS;
-        int margin = movementMargin(player.progress().evolution().size());
         if (this.x < margin) {
             this.x = margin;
             if (this.velocityX < 0.0) this.velocityX = 0.0;

@@ -54,11 +54,17 @@ public final class SoloReference extends ApplicationAdapter {
         if (Gdx.graphics.getBackBufferWidth()!=width || Gdx.graphics.getBackBufferHeight()!=height ||
                 !GameSettings.detail().name().equals("HIGH") || !profileReady())
             throw new AssertionError("Проверьте размер окна, качество и тестовый профиль");
+        if (Boolean.getBoolean("coop.squad")) {
+            SquadProbe.play(game,width,height);
+            Gdx.app.exit();
+            return;
+        }
         boolean wide = width >= 1.3 * height;
         int expected = Math.max(400, (int)Math.round((wide ? 716.0 : 768.0)*width/height));
         if (fieldWidth()!=expected || hudTop()!=(wide ? 56 : 72) || hudBottom()!=(wide ? 60 : 96) || HEIGHT!=600)
             throw new AssertionError("Изменилась геометрия одиночной игры");
-        Lang.select("ru");
+        String language = Boolean.getBoolean("reference.english") ? "en" : "ru";
+        Lang.select(language);
         start(GameMode.NORMAL);
         capture("hud");
         int x = fieldWidth()/2;
@@ -88,7 +94,9 @@ public final class SoloReference extends ApplicationAdapter {
         capture("hull");
         start(GameMode.HARDCORE);
         capture("hardcore");
-        System.out.printf("Solo %dx%d HIGH RU | %dx600 | HUD %d/%d%n",width,height,fieldWidth(),hudTop(),hudBottom());
+        System.out.printf("Solo %dx%d HIGH %s | %dx600 | HUD %d/%d%n",width,height,language,fieldWidth(),hudTop(),hudBottom());
+        if (Boolean.getBoolean("coop.hostProfile")) CoopHostProfile.run(game,width,height);
+        if (Boolean.getBoolean("coop.trace")) CoopTraceProbe.run(game,width,height);
         if (Boolean.getBoolean("coop.reference")) {
             try { CoopReference.run(game,width,height); }
             catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }

@@ -112,6 +112,7 @@ tasks.register('coopLab', JavaExec) {
     dependsOn ':core:classes'
     classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
     mainClass = 'com.mrtgames.core.coop.CoopProbe'
+    if (providers.gradleProperty('coopLocal').isPresent()) args rootProject.file('relay/probe_queue.py').absolutePath
     workingDir layout.buildDirectory.dir('coop-lab').get().asFile
     doFirst { workingDir.mkdirs() }
 }
@@ -123,10 +124,25 @@ def soloFrames = [[1920,1080], [1024,768], [480,900]].collect { size ->
         dependsOn ':core:classes'
         classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
         mainClass = 'com.mrtgames.core.coop.SoloReference'
+        systemProperty 'coop.hostProfile', providers.gradleProperty('coopHostProfile').isPresent()
+        systemProperty 'coop.trace', providers.gradleProperty('coopTrace').isPresent()
         systemProperty 'coop.reference', providers.gradleProperty('coopReference').isPresent()
+        def english = providers.gradleProperty('referenceEnglish').isPresent()
+        systemProperty 'reference.english', english
         args size
-        workingDir layout.buildDirectory.dir("solo-reference/${resolution}").get().asFile
+        workingDir layout.buildDirectory.dir((english ? "en/" : "") + "solo-reference/${resolution}").get().asFile
         doFirst { workingDir.mkdirs() }
     }
 }
 tasks.register('soloReference') { dependsOn soloFrames }
+
+// Четыре изолированных процесса с собственными окнами OpenGL.
+tasks.register('coopSquad', JavaExec) {
+    group = 'verification'
+    dependsOn ':core:classes'
+    classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.coop.SquadProbe'
+    args rootProject.file('relay/probe_queue.py').absolutePath
+    workingDir layout.buildDirectory.dir('coop-squad').get().asFile
+    doFirst { workingDir.mkdirs() }
+}

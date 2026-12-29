@@ -37,18 +37,20 @@ final class CoopFeedbackCheck {
         try {
             int center=image.getWidth()/2, radius=(int)(70*scale);
             // У P2 белая вспышка накладывается и на плашку. Измеряем по одинаковой яркости до смешивания.
-            int threshold=name.equals("impact-guest-client")?Math.round(90+(255-90)*67.5f/255):90;
-            int sum=0,count=0;
+            // Взвешиваем сглаженные края букв, чтобы вспышка не меняла состав выборки скачком.
+            double flash=name.equals("impact-guest-client") ? 67.5 : 0;
+            double background=flash+(1-flash/255)*35;
+            double sum=0,weight=0;
             for (int y=(int)((top+302)*scale);y<(top+320)*scale;y++)
                 for (int x=center-radius;x<center+radius;x++) {
                     int color=image.getPixel(x,y);
-                    if ((color>>>24)>threshold && ((color>>>16)&255)>threshold && ((color>>>8)&255)>threshold) {
-                        sum+=x;
-                        count++;
-                    }
+                    int light=Math.min(color>>>24,Math.min((color>>>16)&255,(color>>>8)&255));
+                    double brightness=Math.max(0,light-background);
+                    sum+=x*brightness;
+                    weight+=brightness;
                 }
-            if (count==0) throw new AssertionError("Нет подписи волны");
-            return sum/(double)count;
+            if (weight==0) throw new AssertionError("Нет подписи волны");
+            return sum/weight;
         } finally { image.dispose(); }
     }
 

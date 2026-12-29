@@ -103,7 +103,7 @@ public final class GameSettings {
             prefs.putString("language", Lang.code()).flush();
             return;
         }
-        if (VERSIONS.clicked()) { VersionMenu.show(); return; }
+        if (VersionMenu.available() && VERSIONS.clicked()) { VersionMenu.show(); return; }
         int nextMusic = MUSIC.update(music);
         int nextEffects = EFFECTS.update(effects);
         if (music != nextMusic || effects != nextEffects) {
@@ -152,7 +152,7 @@ public final class GameSettings {
         };
         UiTheme.drawCenteredText(g, materials, 200, 404, UiTheme.LABEL_FONT, UiTheme.MUTED);
         BINDINGS.draw(g, tr("controls"));
-        VERSIONS.draw(g, tr("versions"));
+        if (VersionMenu.available()) VERSIONS.draw(g, tr("versions"));
         LANGUAGE.draw(g, tr("language_en"));
         REPORT.draw(g, tr("report_bug"));
         BACK.draw(g, tr("back"));

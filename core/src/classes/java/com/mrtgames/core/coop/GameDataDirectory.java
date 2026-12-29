@@ -43,6 +43,8 @@ public final class GameDataDirectory {
      * Для запуска из IDE оставляем рабочую папку проекта.
      */
     private static Path locateDirectory() {
+        String profile = System.getProperty("galaxy.dataDirectory");
+        if (profile != null && !profile.isBlank()) return Path.of(profile).toAbsolutePath().normalize();
         try {
             var protectionDomain = GameDataDirectory.class.getProtectionDomain();
             var codeSource = protectionDomain == null ? null : protectionDomain.getCodeSource();

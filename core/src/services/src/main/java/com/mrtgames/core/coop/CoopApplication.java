@@ -45,6 +45,10 @@ public final class CoopApplication extends ApplicationAdapter {
             }
         } else {
             game.render();
+            if (Boolean.getBoolean("galaxy.smoke") && !game.loading()) {
+                System.out.println("Galaxy Shooter ready " + GameVersion.VERSION);
+                Gdx.app.exit();
+            }
             if (MainMenu.coopRequested) {
                 MainMenu.coopRequested = false;
                 game.pause();

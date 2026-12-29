@@ -35,6 +35,7 @@ public final class VersionMenu {
 
     private VersionMenu() {}
     public static void configure(Source backend) { source = backend; }
+    static boolean available() { return source != null; }
     public static void onSwitch(Runnable handler) { switchChannel = handler; }
     private static boolean lab() { return Boolean.getBoolean("galaxy.experimental"); }
 

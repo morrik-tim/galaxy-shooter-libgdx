@@ -24,14 +24,15 @@ public final class Launcher {
         if (System.getProperty("java.net.useSystemProxies") == null)
             System.setProperty("java.net.useSystemProxies", "true");
         GameDataDirectory.loadChannel();
-        com.mrtgames.core.screens.settings.VersionMenu.configure(new GitHubUpdateChecker());
+        boolean windows = System.getProperty("os.name", "").startsWith("Windows");
+        if (windows) com.mrtgames.core.screens.settings.VersionMenu.configure(new GitHubUpdateChecker());
         // Игра и помощник Windows по очереди владеют одним профилем. Другие установки независимы.
         try (var channel = openSession(sessionId()); var lock = channel.tryLock(0, 1, false)) {
             if (lock == null) {
                 showLaunchError("Эта копия Galaxy Shooter уже запущена или обновляется.");
                 return;
             }
-            if (GitHubUpdateChecker.checkAndUpdate()) runGame();
+            if (!windows || GitHubUpdateChecker.checkAndUpdate()) runGame();
         } catch (RuntimeException | LinkageError failure) {
             failure.printStackTrace();
             try {

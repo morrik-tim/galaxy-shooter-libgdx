@@ -236,6 +236,7 @@ public final class CoopLab {
             missilePulse=switchPulse=0;
             waitForRelease=true;
         }
+        frame.getInt(); // Номер снимка, включая паузы.
         feedback.read(frame,tick,room.slot);
         int token=frame.getInt();
         if (round!=token) { selection=ready=0; round=token; }

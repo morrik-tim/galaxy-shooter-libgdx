@@ -19,8 +19,10 @@ final class CoopBattle {
     private final GameSimulation sim;
     private final Player[] ships = new Player[4];
     private final CoopRoom.Peer[] links = new CoopRoom.Peer[4];
-    static final int HEADER=280+CoopFeedback.BYTES+4*com.mrtgames.core.rendering.PilotHud.BYTES;
-    static final int VERSION=0x4790;
+    // Ретранслятор принимает размеры 28 + 6*n. Номер снимка сохраняет выравнивание.
+    private int snapshotId;
+    static final int HEADER=280+Integer.BYTES+CoopFeedback.BYTES+4*com.mrtgames.core.rendering.PilotHud.BYTES;
+    static final int VERSION=0x47A0;
     static final int PLAY=0, PAUSE=1, LEVEL=2, OVER=3;
     private final int[] votes = new int[4];
     int phase, tick;
@@ -294,6 +296,7 @@ final class CoopBattle {
         for (var cue:CUES) out.writeByte(cue.sequence());
         out.writeByte((sim.stormActive()?1:0)|(sim.isSlowDownActive()?2:0)|(sim.stormWarning()?4:0));
         out.writeShort(runId);
+        out.writeInt(++snapshotId);
         CoopFeedback.write(out,ships,tick);
         out.writeInt(round);
         for (int i=0;i<4;i++) {

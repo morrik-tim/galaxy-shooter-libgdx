@@ -92,6 +92,8 @@ final class CoopReference {
     }
 
     static void pair(String scene,byte[] data,CoopLab host,CoopLab client,int w,int h) {
+        if (data.length>65536 || (data.length-28)%6!=0)
+            throw new AssertionError("GS01: "+scene+" "+data.length);
         // Дождаться конца клиентской интерполяции (до 80 мс), затем заморозить фон для обеих ролей.
         client.drawSnapshot(data,.1f);
         capture(scene+"-host",host,data,w,h);

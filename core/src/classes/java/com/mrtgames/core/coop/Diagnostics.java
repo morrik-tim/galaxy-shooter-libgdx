@@ -13,9 +13,14 @@ import java.util.zip.ZipOutputStream;
 
 /** Локальная диагностика без сохранений, переменных окружения и сообщений с путями. */
 public final class Diagnostics {
+    public static volatile boolean automatic;
     private Diagnostics() {}
 
     static String snapshot() {
+        return snapshot(true);
+    }
+
+    private static String snapshot(boolean liveGraphics) {
         var text = new StringBuilder("Galaxy Shooter ").append(GameVersion.VERSION)
                 .append("\n").append(System.getProperty("os.name")).append(" ")
                 .append(System.getProperty("os.arch")).append(" / Java ").append(System.getProperty("java.version"));
@@ -25,7 +30,7 @@ public final class Diagnostics {
             if (GamePanel.enemies != null) text.append("\nEnemies ").append(GamePanel.enemies.size());
             if (GamePanel.bullets != null) text.append(" / bullets ").append(GamePanel.bullets.size());
             var graphics = Gdx.graphics;
-            if (graphics != null) {
+            if (liveGraphics && graphics != null) {
                 text.append("\n").append(graphics.getWidth()).append("x").append(graphics.getHeight())
                         .append(" / ").append(GameSettings.detail())
                         .append("\n").append(graphics.getGLVersion().getRendererString());
@@ -43,7 +48,8 @@ public final class Diagnostics {
     }
 
     public static Path crash(Throwable error) throws IOException {
-        var text = new StringBuilder(snapshot());
+        // После выхода из цикла LWJGL окно и контекст OpenGL уже могут быть уничтожены.
+        var text = new StringBuilder(snapshot(false));
         for (int i = 0; i < 8 && error != null; i++, error = error.getCause()) {
             text.append("\n").append(error.getClass().getName());
             var frames = error.getStackTrace();

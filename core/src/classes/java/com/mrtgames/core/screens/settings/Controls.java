@@ -51,6 +51,11 @@ public enum Controls {
         }
         return false;
     }
+    static void close() {
+        waiting = null;
+        open = skipClick = false;
+    }
+
     public static void capture(int code) {
         if (code == Keys.ESCAPE) { if (waiting == null) { open = false; GameSettings.ignoreEscapeRelease = true; } waiting = null; return; }
         if (waiting == null) return;

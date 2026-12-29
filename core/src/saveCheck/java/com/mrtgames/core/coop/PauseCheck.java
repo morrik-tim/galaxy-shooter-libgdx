@@ -111,7 +111,7 @@ public final class PauseCheck {
         states = STATES.MENU;
         panel.resizeFrame(400, 600);
         mouseX = 200;
-        mouseY = 301;
+        mouseY = 326;
         leftMouse = true;
         panel.drawFrame();
         panel.drawFrame();
@@ -130,7 +130,7 @@ public final class PauseCheck {
         check(states == STATES.REPORT, "Из справочника возвращаемся в отчёт");
         click(panel, 313, 540);
         check(states == STATES.MENU, "Из отчёта возвращаемся в паузу");
-        click(panel, 200, 365);
+        click(panel, 200, 376);
         check(states == STATES.MENUDEF, "Главное меню");
         toggleSelectedMode();
         check(getSelectedMode() != getGameMode(), "Выбор нового режима не влияет на текущий");

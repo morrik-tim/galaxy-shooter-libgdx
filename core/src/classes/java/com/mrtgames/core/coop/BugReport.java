@@ -16,7 +16,8 @@ import java.nio.file.Path;
 final class BugReport {
     private static final MenuButton SAVE = new MenuButton(200, 378, 284, 40);
     private static final MenuButton ISSUE = new MenuButton(200, 428, 284, 40);
-    private static final MenuButton BACK = new MenuButton(200, 520, 158, 36);
+    private static final MenuButton AUTO = new MenuButton(200, 493, 300, 32);
+    private static final MenuButton BACK = new MenuButton(200, 544, 158, 32);
     private static final String URL = "https://github.com/morrik-tim/galaxy-shooter-libgdx/issues/new"
             + "?title=Bug%20in%20Galaxy%20Shooter%20" + GameVersion.VERSION
             + "&body=Steps%20to%20reproduce%3A%0A%0AExpected%3A%0A%0AActual%3A%0A%0AOptional%3A%20attach%20reviewed%20ZIP.";
@@ -39,6 +40,12 @@ final class BugReport {
 
     boolean update() {
         if (BACK.clicked()) return false;
+        if (AUTO.clicked()) {
+            Diagnostics.automatic=!Diagnostics.automatic;
+            Gdx.app.getPreferences(com.mrtgames.core.screens.settings.DisplaySettings.PROFILE)
+                    .putBoolean("automaticReports",Diagnostics.automatic).flush();
+            return true;
+        }
         try {
             if (SAVE.clicked()) {
                 if (saved == null) {
@@ -66,7 +73,9 @@ final class BugReport {
         UiTheme.drawCenteredText(ui, tr("bugreport.no_save_files_or_account_data"), 200, 329, UiTheme.LABEL_FONT, UiTheme.MUTED);
         SAVE.draw(ui, saved == null ? tr("bugreport.save_zip") : tr("bugreport.open_reports_folder"));
         ISSUE.draw(ui, tr("bugreport.open_github_draft"));
-        UiTheme.drawCenteredText(ui, status, 200, 476, UiTheme.LABEL_FONT, UiTheme.CYAN);
+        UiTheme.drawFitted(ui, status, 200, 467, UiTheme.LABEL_FONT, UiTheme.CYAN,320);
+        AUTO.draw(ui,tr(Diagnostics.automatic?"reports.on":"reports.off"));
+        UiTheme.drawFitted(ui,tr("reports.notice"),200,522,UiTheme.SMALL_FONT,UiTheme.MUTED,325);
         BACK.draw(ui, tr("bugreport.back"));
     }
 

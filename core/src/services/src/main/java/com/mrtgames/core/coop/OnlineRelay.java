@@ -21,7 +21,7 @@ final class OnlineRelay {
         this(room,invite,connect(invite));
     }
 
-    private static SSLSocket connect(String invite) throws IOException, GeneralSecurityException {
+    static SSLSocket connect(String invite) throws IOException, GeneralSecurityException {
         if (!invite.isEmpty() && !invite.matches("[A-HJ-NP-Z2-9]{8}"))
             throw new IOException("Invalid room code");
         var trust = KeyStore.getInstance("PKCS12");
@@ -50,13 +50,23 @@ final class OnlineRelay {
     }
 
     OnlineRelay(CoopRoom room,String invite,Socket socket) throws IOException {
+        this(room,invite,socket,null,0);
+    }
+
+    OnlineRelay(CoopRoom room,String invite,Socket socket,String pin,long owner) throws IOException {
         this.socket=socket;
         this.room=room;
         try {
             in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
             out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
-            out.writeBytes("GS01");
-            out.write(invite.isEmpty() ? new byte[8] : invite.getBytes(StandardCharsets.US_ASCII));
+            if (pin != null) {
+                out.writeBytes("GSH1");
+                out.writeLong(owner);
+                out.writeBytes(pin.isEmpty() ? "----" : pin);
+            } else {
+                out.writeBytes("GS01");
+                out.write(invite.isEmpty() ? new byte[8] : invite.getBytes(StandardCharsets.US_ASCII));
+            }
             out.flush();
             int id = in.readUnsignedByte();
             if (id > 3 || (id == 0) != invite.isEmpty()) throw new IOException("Room unavailable or full");

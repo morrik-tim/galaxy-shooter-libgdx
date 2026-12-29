@@ -1,5 +1,9 @@
 """Galaxy Shooter. TLS relay for private four-pilot rooms."""
 import asyncio
+import json
+import sqlite3
+import re
+from contextlib import closing
 import collections
 import os
 import secrets
@@ -9,8 +13,11 @@ import struct
 import time
 
 rooms = {}
+online = {}
+pin_failures = {}
 connections = collections.Counter()
 attempts = {}
+report_limits = {}
 alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
@@ -21,6 +28,10 @@ FRAME_PERIOD = 1 / 30
 
 class Room:
     def __init__(self):
+        self.owner = None
+        self.pin = b""
+        self.public_id = secrets.token_hex(8)
+        self.next_invite = 0.
         self.open = True
         self.pilots = [None] * 3
         self.seen = [0.] * 3
@@ -121,6 +132,138 @@ async def receive(room, slot, reader):
             await asyncio.sleep(-credit/50)
 
 
+def listing(room):
+    if room.owner is None or None not in room.pilots or len(room.frame) != 124 or room.frame[:4] != b"GSLB":
+        return None
+    _, friendly, mode = struct.unpack_from("!III", room.frame, 4)
+    if mode > 2:
+        return None
+    name = room.frame[28:52].decode("utf-16-be", "replace").strip()
+    return dict(id=room.public_id, name=name, mode=mode, ff=bool(friendly),
+                locked=bool(room.pin), count=4-room.pilots.count(None))
+
+
+async def directory(reader, writer, owner, ip):
+    # Идентификатор для списка не даёт прав ведущего и не раскрывает код комнаты.
+    uid = secrets.token_hex(8)
+    user = online[uid] = dict(invite=None, ready=False, name="", cooldown=0.)
+    try:
+        while True:
+            line = await asyncio.wait_for(reader.readline(), 12)
+            if not line or len(line) > 256:
+                return
+            name, page, action, target, pin = line.decode().rstrip("\n").split("\t")
+            now = time.monotonic()
+            user.update(name=name[:12], ready=page in ("menu", "home", "rooms"))
+            available = {r.public_id: (key, r, info) for key, r in rooms.items()
+                         if (info := listing(r))}
+            reply = dict(rows=[], status="")
+            if page in ("rooms", "hiddenRooms"):
+                reply["rows"] = [v[2] for v in available.values()]
+            if page == "people":
+                reply["rows"] = [dict(id=k, name=p["name"]) for k,p in online.items()
+                                 if p["ready"] and k != uid]
+            pending = user["invite"]
+            if pending and (pending[1] <= now or pending[0] not in available or not user["ready"]):
+                user["invite"] = pending = None
+            if action == "invite":
+                peer = online.get(target)
+                room = next((r for _,r,_ in available.values() if r.owner == owner), None)
+                if not room or not peer or not peer["ready"] or peer["invite"] or peer["cooldown"] > now or room.next_invite > now:
+                    reply["status"] = "busy"
+                else:
+                    peer["invite"] = (room.public_id, now+30, secrets.token_hex(8))
+                    peer["cooldown"] = now+10
+                    room.next_invite = now+1
+                    reply["status"] = "sent"
+            elif action in ("accept", "decline"):
+                if pending and pending[2] == target:
+                    if action == "accept":
+                        reply["code"] = available[pending[0]][0].decode()
+                    user["invite"] = None
+                elif action == "accept":
+                    reply["status"] = "gone"
+            elif action == "join":
+                if target not in available:
+                    reply["status"] = "gone"
+                else:
+                    key, room, _ = available[target]
+                    failures = [t for t in pin_failures.get(ip, []) if now-t < 60]
+                    if room.pin and len(failures) >= 5:
+                        reply["status"] = "limited"
+                    elif room.pin and not secrets.compare_digest(room.pin, pin.encode()):
+                        pin_failures[ip] = failures + [now]
+                        reply["status"] = "badpin"
+                    else:
+                        reply["code"] = key.decode()
+            if user["invite"]:
+                rid, _, token = user["invite"]
+                reply["invite"] = dict(available[rid][2], token=token)
+            writer.write(json.dumps(reply, ensure_ascii=False).encode()+b"\n")
+            await asyncio.wait_for(writer.drain(), 5)
+            await asyncio.sleep(.2)
+    finally:
+        online.pop(uid, None)
+
+
+def scores(request):
+    # База доступна только службе, работа с диском вынесена из цикла комнат.
+    command, channel, mode, size, owner, *data = request.split("\t")
+    if (channel not in ("lab", "stable") or mode not in ("EASY", "NORMAL", "HARDCORE")
+            or size not in ("1","2","3","4") or not re.fullmatch("[0-9a-f]{32}", owner)):
+        raise ValueError()
+    scope = (channel, mode, int(size))
+    path = os.path.join(os.environ["STATE_DIRECTORY"], "scores.db")
+    with closing(sqlite3.connect(path, timeout=3)) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS runs (
+            run TEXT PRIMARY KEY, channel TEXT, mode TEXT, size INTEGER,
+            owner TEXT, pilot TEXT, score INTEGER, wave INTEGER)""")
+        db.execute("""CREATE INDEX IF NOT EXISTS leaderboard
+            ON runs(channel, mode, size, score DESC, wave DESC)""")
+        if command == "put":
+            run, points, wave, pilot = data
+            if (not re.fullmatch("[0-9a-f]{32}", run) or not 0 <= int(points) <= 2147483647
+                    or not 1 <= int(wave) <= 2147483647 or not pilot.strip()
+                    or not re.fullmatch(r"[a-zA-Zа-яА-ЯёЁ0-9_. -]{1,12}", pilot)):
+                raise ValueError()
+            db.execute("INSERT OR IGNORE INTO runs VALUES (?,?,?,?,?,?,?,?)",
+                       (run, *scope, owner, pilot, int(points), int(wave)))
+            return {"ack": run}
+        if command != "top" or data:
+            raise ValueError()
+        rows = db.execute("""SELECT pilot,score,wave,owner=? FROM runs
+            WHERE channel=? AND mode=? AND size=?
+            ORDER BY score DESC, wave DESC, rowid LIMIT 10""", (owner, *scope))
+        return {"rows":[dict(name=n, score=s, wave=w, mine=bool(m)) for n,s,w,m in rows]}
+
+
+def record_crash(packet):
+    # Не принимаем от клиента произвольный текст, вложения, пути или данные профиля.
+    event, channel, version, kind, site = packet.split("\t")
+    if not (re.fullmatch("[a-f0-9]{32}", event) and channel in ("stable", "lab")
+            and re.fullmatch(r"[0-9]{1,4}(?:\.[0-9]{1,4}){2}", version)
+            and re.fullmatch(r"[A-Za-z0-9_$]{1,80}", kind)
+            and re.fullmatch(r"com\.mrtgames\.[A-Za-z0-9_$.]{1,150}:[0-9]{1,7}", site)):
+        raise ValueError()
+    path = os.path.join(os.environ["STATE_DIRECTORY"], "crashes.db")
+    with closing(sqlite3.connect(path, timeout=2)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("""CREATE TABLE IF NOT EXISTS reports (
+            id INTEGER PRIMARY KEY, channel TEXT, version TEXT, kind TEXT, site TEXT,
+            hits INTEGER, last_seen INTEGER, UNIQUE(channel,version,kind,site))""")
+        db.execute("CREATE TABLE IF NOT EXISTS received (event TEXT UNIQUE)")
+        if not db.execute("INSERT OR IGNORE INTO received VALUES (?)", (event,)).rowcount:
+            return event
+        db.execute("DELETE FROM received WHERE rowid <= last_insert_rowid()-16384")
+        db.execute("""INSERT INTO reports(channel,version,kind,site,hits,last_seen)
+            VALUES (?,?,?,?,1,?) ON CONFLICT(channel,version,kind,site)
+            DO UPDATE SET hits=hits+1,last_seen=excluded.last_seen""",
+                   (channel, version, kind, site, int(time.time())))
+        db.execute("""DELETE FROM reports WHERE id IN
+            (SELECT id FROM reports ORDER BY last_seen DESC,id DESC LIMIT -1 OFFSET 1024)""")
+    return event
+
+
 async def session(reader, writer):
     ip = writer.get_extra_info("peername")[0]
     now = time.monotonic()
@@ -128,6 +271,8 @@ async def session(reader, writer):
         for key in list(attempts):
             if now - attempts[key][0] >= 60:
                 del attempts[key]
+                pin_failures.pop(key, None)
+                report_limits.pop(key, None)
     start, count = attempts.get(ip, (now, 0))
     if now - start >= 60:
         start, count = now, 0
@@ -140,9 +285,42 @@ async def session(reader, writer):
     tasks = []
     try:
         hello = await asyncio.wait_for(reader.readexactly(12), 6)
-        if hello[:4] != b"GS01":
+        if hello == b"GSC100000000":
+            if "STATE_DIRECTORY" not in os.environ or now < report_limits.get(ip, 0):
+                return
+            report_limits[ip] = now + 10
+            line = await asyncio.wait_for(reader.readline(), 5)
+            if not line.endswith(b"\n") or len(line) > 321:
+                return
+            try:
+                event = await asyncio.to_thread(record_crash, line[:-1].decode("ascii"))
+            except sqlite3.Error:
+                return
+            writer.write(event.encode("ascii")+b"\n")
+            await asyncio.wait_for(writer.drain(), 5)
             return
-        code = hello[4:]
+        if hello == b"GSS100000000":
+            line = await asyncio.wait_for(reader.readline(), 5)
+            if not line.endswith(b"\n") or len(line) > 512 or "STATE_DIRECTORY" not in os.environ:
+                return
+            try:
+                result = await asyncio.to_thread(scores, line[:-1].decode())
+            except sqlite3.Error:
+                return
+            writer.write(json.dumps(result).encode()+b"\n")
+            await asyncio.wait_for(writer.drain(), 5)
+            return
+        if hello[:4] == b"GSDB":
+            await directory(reader, writer, hello[4:], ip)
+            return
+        listed = hello[:4] == b"GSH1"
+        if not listed and hello[:4] != b"GS01":
+            return
+        code = bytes(8) if listed else hello[4:]
+        if listed:
+            pin = await asyncio.wait_for(reader.readexactly(4), 5)
+            if pin != b"----" and not pin.isdigit():
+                return
         if code == bytes(8):
             if len(rooms) >= 32:
                 writer.write(b"\xff")
@@ -151,9 +329,12 @@ async def session(reader, writer):
                 code = "".join(secrets.choice(alphabet) for _ in range(8)).encode()
             slot = 0
             rooms[code] = room = Room()
+            if listed:
+                room.owner = hello[4:]
+                room.pin = b"" if pin == b"----" else pin
         else:
             target = rooms.get(code)
-            if target is None or None not in target.pilots:
+            if target is None or None not in target.pilots or (target.owner is not None and not listing(target)):
                 writer.write(b"\xff")
                 return
             slot = target.pilots.index(None) + 1
@@ -166,7 +347,7 @@ async def session(reader, writer):
         tasks = [asyncio.create_task(transmit(room, slot, writer)),
                  asyncio.create_task(receive(room, slot, reader))]
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-    except (OSError, asyncio.IncompleteReadError, TimeoutError):
+    except (OSError, asyncio.IncompleteReadError, TimeoutError, ValueError):
         pass
     finally:
         if room is not None:

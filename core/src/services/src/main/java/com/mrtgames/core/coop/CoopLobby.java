@@ -3,6 +3,7 @@ package com.mrtgames.core.coop;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
+import com.badlogic.gdx.utils.JsonValue;
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
 import java.io.IOException;
@@ -15,11 +16,28 @@ import static com.mrtgames.core.ui.UiTheme.*;
 final class CoopLobby extends InputAdapter {
     private static final int ROSTER = 0x47534c42;
     private GameMode mode = GamePanel.getSelectedMode();
-    private String nick = Gdx.app.getPreferences("GalaxyShooterSettings").getString("pilotName", "");
-    private boolean editing;
+    private final String nick = com.mrtgames.core.screens.settings.GameSettings.pilotName();
     private boolean connecting;
     private int request, mask, hovered;
     private String input = "", error = "";
+    private final CoopDirectory directory;
+    private boolean popup, locked, keyOnly;
+    private String page="home", pin="", target="";
+    private int offset;
+
+    CoopLobby(CoopDirectory directory,boolean popup) {
+        this.directory=directory;
+        this.popup=popup;
+        if (!popup) screen("home");
+    }
+
+    private void screen(String next) {
+        page=next;
+        offset=0;
+        error=pin=input="";
+        directory.show(next);
+        directory.status="";
+    }
     private float copied;
     CoopRoom room;
     boolean host, start, exit;
@@ -40,13 +58,27 @@ final class CoopLobby extends InputAdapter {
 
     void draw(UiCanvas g) {
         hovered = 0;
+        if (!directory.code.isEmpty() && !connecting && room==null) {
+            input=directory.code;
+            directory.code="";
+            popup=false;
+            connect(false);
+        }
+        if (directory.invite!=null && !connecting && room==null) {
+            invitation(g,directory.invite);
+            return;
+        }
+        if (popup && !directory.busy && directory.status.isEmpty()) { exit=true; return; }
+        if (popup && !directory.status.isEmpty()) popup=false;
         drawPanel(g, 200, 300, 360, 540);
         drawTitle(g, tr("coop.title"), 200, 86, CYAN);
         if (room != null && room.error != null) {
             close();
             error = "coop.failed";
         }
-        if (connecting || (room != null && !host && room.slot == 0)) {
+        if (directory.busy) {
+            drawFitted(g,tr("coop.connecting"),200,300,BUTTON_FONT,CYAN,308);
+        } else if (connecting || (room != null && !host && room.slot == 0)) {
             drawFitted(g, tr("coop.connecting"), 200, 300, BUTTON_FONT, CYAN, 308);
             if (button(g, tr("back"), 200, 516, 296, false)) close();
         } else if (room == null) {
@@ -58,20 +90,113 @@ final class CoopLobby extends InputAdapter {
     }
 
     private void setup(UiCanvas g) {
-        drawBadge(g,tr("coop.limit"),200,121);
-        if (button(g,tr("coop.nick")+"   "+nick+(editing?"|":""),200,171,296,editing)) editing=!editing;
-        if (button(g,modeLabel(),200,220,296,false)) mode=mode.next();
-        if (button(g, tr("coop.create"), 200, 275, 296, true)) connect(true);
-        drawFitted(g, tr("coop.code"), 200, 324, BODY_FONT, CYAN, 296);
-        g.setColor(new java.awt.Color(76,186,228,140));
-        g.fillRect(52,370,176,1);
-        drawFitted(g, input + (System.currentTimeMillis() % 1000 < 550 ? "|" : " "),
-                140, 357, BUTTON_FONT, TEXT, 174);
-        if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT) && GamePanel.mouseY > 300) editing = false;
-        if (button(g, tr("coop.paste"), 294, 350, 108, false)) paste();
-        if (button(g, tr("coop.join"), 200, 412, 296, false)) connect(false);
-        if (!error.isEmpty()) drawFitted(g, tr(error), 200, 468, BODY_FONT, DANGER, 312);
-        if (button(g, tr("back"), 200, 516, 296, false)) exit = true;
+        switch (page) {
+            case "home" -> {
+                drawFitted(g,tr("coop.nick")+"   "+nick,200,166,BUTTON_FONT,CYAN,296);
+                if (button(g,tr("coop.create"),200,249,296,true)) screen("create");
+                if (button(g,tr("coop.browse"),200,309,296,false)) screen("rooms");
+                if (button(g,tr(directory.visible()?"coop.visible":"coop.hidden"),200,381,296,false))
+                    directory.toggleVisibility();
+            }
+            case "create", "pin" -> {
+                boolean create=page.equals("create");
+                if (create) {
+                    if (button(g,modeLabel(),200,162,296,false)) mode=mode.next();
+                    if (button(g,tr(keyOnly?"coop.keyOnly":locked?"coop.private":"coop.public"),200,215,296,false)) {
+                        if (keyOnly) keyOnly=false;
+                        else if (locked) { keyOnly=true; locked=false; }
+                        else locked=true;
+                        pin="";
+                    }
+                    if (!directory.connected && !keyOnly) {
+                        drawFitted(g,tr("coop.offline"),200,252,SMALL_FONT,MUTED,302);
+                        if (button(g,tr("coop.keyOnly"),200,439,296,false)) {
+                            keyOnly=true;
+                            locked=false;
+                            pin=error="";
+                        }
+                    }
+                }
+                if (!create || locked) {
+                    drawFitted(g,tr("coop.pin"),200,275,BODY_FONT,CYAN,300);
+                    drawFitted(g,(create?pin:"*".repeat(pin.length()))+"_".repeat(4-pin.length()),200,318,VALUE_FONT,GOLD,250);
+                }
+                if (button(g,tr(create?"coop.create":"coop.join"),200,385,296,true)) submit();
+            }
+            case "rooms", "people" -> list(g);
+            case "key" -> {
+                drawFitted(g,tr("coop.code"),200,196,BODY_FONT,CYAN,296);
+                drawFitted(g,input+"_",200,253,VALUE_FONT,GOLD,270);
+                if (button(g,tr("coop.paste"),200,311,296,false)) paste();
+                if (button(g,tr("coop.join"),200,370,296,true)) submit();
+            }
+        }
+        String message=!error.isEmpty()?error:directory.status.isEmpty()?"":"coop."+directory.status;
+        if (!message.isEmpty()) drawFitted(g,tr(message),200,468,BODY_FONT,message.equals("coop.sent")?CYAN:DANGER,312);
+        if (button(g,tr("back"),200,516,296,false)) back();
+    }
+
+    private void list(UiCanvas g) {
+        boolean people=page.equals("people");
+        JsonValue rows=directory.rows;
+        int size=rows==null?0:rows.size;
+        offset=Math.min(offset,Math.max(0,(size-1)/4*4));
+        drawFitted(g,tr(people?"coop.people":"coop.rooms")+" · "+size,200,126,BUTTON_FONT,CYAN,310);
+        if (size==0) drawFitted(g,tr(!directory.connected?"coop.offline":rows==null?"coop.connecting":"coop.empty"),200,247,BODY_FONT,MUTED,312);
+        for (int i=offset;i<Math.min(size,offset+4);i++) {
+            var row=rows.get(i);
+            int y=167+(i-offset)*50;
+            String label=row.getString("name");
+            if (people) label+=" · "+row.getString("id").substring(0,4);
+            else label+="  "+row.getInt("count")+"/4"+(row.getBoolean("locked")?"  PIN":"");
+            drawFitted(g,label,141,y+(people?5:-3),BUTTON_FONT,CYAN,204);
+            if (!people) drawFitted(g,details(row),141,y+14,SMALL_FONT,MUTED,204);
+            if (button(g,tr(people?"coop.invite":"coop.join"),300,y,108,false)) {
+                target=row.getString("id");
+                if (people) directory.send("invite",target,"");
+                else if (row.getBoolean("locked")) screen("pin");
+                else directory.send("join",target,"");
+                return;
+            }
+        }
+        if (offset>0 && button(g,"<",105,367,90,false)) offset-=4;
+        if (offset+4<size && button(g,">",295,367,90,false)) offset+=4;
+        if (!people && button(g,tr("coop.direct"),200,418,296,false)) screen("key");
+    }
+
+    private String details(JsonValue row) {
+        return tr(GameMode.values()[row.getInt("mode")].name().toLowerCase(Locale.ROOT))+" · "+
+                tr(row.getBoolean("ff")?"coop.ffon":"coop.ffoff");
+    }
+
+    private void invitation(UiCanvas g,JsonValue offer) {
+        if (popup) {
+            GamePanel.mainMenu.draw(g);
+            g.setColor(new java.awt.Color(0,7,19,195));
+            g.fillRect(0,0,400,600);
+        }
+        drawPanel(g,200,300,360,338);
+        drawFitted(g,tr("coop.invited"),200,186,BUTTON_FONT,CYAN,320);
+        drawFitted(g,offer.getString("name")+" · "+offer.getInt("count")+"/4",200,238,VALUE_FONT,GOLD,305);
+        drawFitted(g,details(offer),200,277,BODY_FONT,TEXT,314);
+        if (button(g,tr("coop.accept"),200,338,296,true)) directory.send("accept",offer.getString("token"),"");
+        if (button(g,tr("coop.decline"),200,397,296,false)) directory.send("decline",offer.getString("token"),"");
+    }
+
+    private void submit() {
+        if (page.equals("key")) connect(false);
+        else if (page.equals("pin") || page.equals("create")) {
+            if ((locked || page.equals("pin")) && pin.length()!=4) { error="coop.pin"; return; }
+            error="";
+            if (page.equals("pin")) directory.send("join",target,pin);
+            else connect(true);
+        }
+    }
+
+    private void back() {
+        if (page.equals("home")) exit=true;
+        else if (page.equals("people")) screen("host");
+        else screen(page.equals("pin") || page.equals("key")?"rooms":"home");
     }
 
     private void roster(UiCanvas g) {
@@ -90,12 +215,13 @@ final class CoopLobby extends InputAdapter {
                 if (!room.names[i].equals(name)) changed = true;
                 room.names[i] = name;
             }
-            if (button(g,modeLabel(),200,347,296,false)) {
+            boolean browsing=page.equals("people");
+            if (!browsing && button(g,modeLabel(),keyOnly?200:121,356,keyOnly?296:146,false)) {
                 mode=mode.next();
                 room.mode=mode;
                 changed=true;
             }
-            if (button(g,tr(room.friendly?"coop.ffon":"coop.ffoff"),200,395,296,false)) {
+            if (!browsing && button(g,tr(room.friendly?"coop.ffon":"coop.ffoff"),200,402,296,false)) {
                 room.friendly = !room.friendly;
                 changed = true;
             }
@@ -107,6 +233,7 @@ final class CoopLobby extends InputAdapter {
                     for (int k=0;k<12;k++) packet.putChar(k<name.length()?name.charAt(k):' ');
                 room.frame = packet.array();
             }
+            if (browsing) { setup(g); return; }
         } else {
             var frame = ByteBuffer.wrap(room.frame);
             if (frame.remaining() >= 28) {
@@ -150,6 +277,7 @@ final class CoopLobby extends InputAdapter {
                     200, 244 + 24*i, BUTTON_FONT, active ? CoopLab.COLORS[i] : MUTED, 300);
         }
         if (host) {
+            if (!keyOnly && button(g,tr("coop.people"),278,356,144,false)) screen("people");
             if (button(g, tr(Integer.bitCount(mask)==1?"coop.solo":"coop.launch"), 200, 452, 296, true)) start = true;
         } else drawFitted(g, tr("coop.wait"), 200, 456, BODY_FONT, CYAN, 300);
         if (button(g, tr("coop.leave"), 200, 516, 296, false)) close();
@@ -166,23 +294,26 @@ final class CoopLobby extends InputAdapter {
         error = "";
         int ticket = ++request;
         String target = hosting ? "" : input;
+        String password=locked?pin:"";
+        boolean listed=hosting && !keyOnly;
+        directory.show("joining");
         CoopRoom.start(() -> {
             try {
-                CoopRoom link = new CoopRoom(target);
+                CoopRoom link = listed ? new CoopRoom(password,directory.owner) : new CoopRoom(target);
                 Gdx.app.postRunnable(() -> {
                     if (ticket != request) { disconnect(link); return; }
                     connecting = false;
                     room = link;
-                    String name = nick.trim();
-                    Gdx.app.getPreferences("GalaxyShooterSettings").putString("pilotName",name).flush();
-                    if (hosting) room.names[0] = name.isEmpty()?"P1":name;
-                    else room.nickname = name;
+                    screen(hosting?"host":"guest");
+                    if (hosting) room.names[0] = nick;
+                    else room.nickname = nick;
                     if (hosting) room.mode=mode;
                 });
             } catch (Exception failure) {
                 Gdx.app.postRunnable(() -> {
                     if (ticket != request) return;
                     connecting = false;
+                    screen("home");
                     error = "coop.failed";
                     Gdx.app.error("Coop", "Connection failed", failure);
                 });
@@ -198,11 +329,13 @@ final class CoopLobby extends InputAdapter {
     }
 
     @Override public boolean keyTyped(char c) {
-        if (editing && !connecting && room == null) {
-            if (nick.length()<12 && CoopRoom.LETTERS.indexOf(c)>=0) nick+=c;
+        if (connecting || room != null || directory.busy || directory.invite!=null) return false;
+        if (page.equals("pin") || page.equals("create") && locked) {
+            if (c>='0' && c<='9' && pin.length()<4) pin+=c;
+            error=directory.status="";
             return true;
         }
-        if (connecting || room != null || input.length() >= 8) return false;
+        if (!page.equals("key") || input.length() >= 8) return false;
         if (c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') {
             input += String.valueOf(c).toUpperCase(Locale.ROOT);
             error = "";
@@ -211,24 +344,26 @@ final class CoopLobby extends InputAdapter {
     }
 
     @Override public boolean keyDown(int key) {
+        if (directory.invite!=null) {
+            if (key==Input.Keys.ESCAPE) directory.send("decline",directory.invite.getString("token"),"");
+            return true;
+        }
+        if (directory.busy) return true;
         if (key == Input.Keys.ESCAPE) {
-            if (connecting || room != null) close();
-            else exit = true;
+            if (connecting || room != null && !page.equals("people")) close();
+            else back();
         } else if (!connecting && room == null) {
-            if (editing) {
-                if (key == Input.Keys.BACKSPACE && !nick.isEmpty()) nick=nick.substring(0,nick.length()-1);
-                if (key == Input.Keys.ENTER || key == Input.Keys.TAB) editing=false;
-                return true;
-            }
+            if (key==Input.Keys.BACKSPACE && !pin.isEmpty()) pin=pin.substring(0,pin.length()-1);
             if (key == Input.Keys.BACKSPACE && !input.isEmpty()) input = input.substring(0, input.length()-1);
             if (key == Input.Keys.V && (Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT)
                     || Gdx.input.isKeyPressed(Input.Keys.CONTROL_RIGHT))) paste();
-            if (key == Input.Keys.ENTER) connect(false);
-        } else if (room != null && host && key == Input.Keys.ENTER) start = true;
+            if (key == Input.Keys.ENTER || key==Input.Keys.NUMPAD_ENTER) submit();
+        } else if (room != null && host && page.equals("host") && key == Input.Keys.ENTER) start = true;
         return true;
     }
 
     void close() {
+        screen("home");
         request++;
         connecting = start = false;
         mask = 0;

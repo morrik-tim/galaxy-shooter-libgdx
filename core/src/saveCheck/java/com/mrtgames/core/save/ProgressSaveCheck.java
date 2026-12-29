@@ -51,16 +51,15 @@ public final class ProgressSaveCheck {
     private static void checkArcadeScores(Path file) throws IOException {
         var board = new com.mrtgames.core.screens.menu.ScoreBoard(new ProgressSave(file).scores());
         board.finish(GameMode.HARDCORE, 250, 12);
-        "Ёж-77!".chars().forEach(c -> board.type((char)c));
-        board.release(com.badlogic.gdx.Input.Keys.BACKSPACE);
+        check(board.open(), "После поражения сразу видна таблица");
         board.release(com.badlogic.gdx.Input.Keys.ENTER);
         board.release(com.badlogic.gdx.Input.Keys.ENTER);
         var scores = new ProgressSave(file).scores();
         check(board.bestScore(GameMode.HARDCORE).equals("250") && board.bestScore(GameMode.NORMAL).equals("—"),
                 "Рекорд завершённой игры не попадает в пустую таблицу другой сложности");
-        var first = new ArcadeScores.Entry("Ёж-7", 250, 12);
+        var first = new ArcadeScores.Entry(com.mrtgames.core.screens.settings.GameSettings.pilotName(), 250, 12);
         check(!board.open() && scores.top(GameMode.HARDCORE).equals(java.util.List.of(first)),
-                "Ввод имени и однократное сохранение");
+                "Ник профиля и однократное сохранение");
         board.finish(GameMode.EASY, 0, 1);
         board.release(com.badlogic.gdx.Input.Keys.ENTER);
         check(scores.top(GameMode.EASY).size() == 1 && scores.top(GameMode.NORMAL).isEmpty(),

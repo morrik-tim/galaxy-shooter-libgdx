@@ -4,6 +4,7 @@ After=network.target
 
 [Service]
 DynamicUser=yes
+StateDirectory=galaxy-relay
 WorkingDirectory=/opt/galaxy
 LoadCredential=key:/opt/galaxy/relay.key
 ExecStart=/usr/bin/python3 -I -B /opt/galaxy/relay.py

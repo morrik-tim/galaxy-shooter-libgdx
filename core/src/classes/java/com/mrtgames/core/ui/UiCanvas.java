@@ -53,7 +53,12 @@ public final class UiCanvas implements Disposable {
         if (texture != null) texture.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
     }
 
+    private float opacity=1;
+
+    public void setOpacity(float opacity) { this.opacity=opacity; }
+
     public void begin(float scale) {
+        opacity=1;
         tx = ty = 0;
         setColor(Color.WHITE);
         font = UiTheme.BODY_FONT;
@@ -159,7 +164,7 @@ public final class UiCanvas implements Disposable {
     }
 
     private void tint(Color c) {
-        float a=c.getAlpha()/255f;
+        float a=opacity*c.getAlpha()/255f;
         batch.setColor(c.getRed()*a/255,c.getGreen()*a/255,c.getBlue()*a/255,a);
     }
 

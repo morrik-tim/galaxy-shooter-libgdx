@@ -6,6 +6,8 @@ import com.mrtgames.core.coop.GameMode;
 import com.mrtgames.core.coop.GamePanel;
 import com.mrtgames.core.save.ArcadeScores;
 import com.mrtgames.core.save.ArcadeScores.Entry;
+import com.mrtgames.core.screens.settings.GameSettings;
+import com.mrtgames.core.save.Rankings;
 import com.mrtgames.core.ui.UiCanvas;
 
 import java.io.IOException;
@@ -16,16 +18,20 @@ import java.util.Locale;
 import static com.mrtgames.core.ui.Lang.tr;
 import static com.mrtgames.core.ui.UiTheme.*;
 
-/** Ввод имени и просмотр рекордов поверх главного меню или итогов забега. */
+/** Автоматическая запись и просмотр рекордов поверх главного меню или итогов забега. */
 public final class ScoreBoard {
-    private enum Page { CLOSED, ENTRY, TABLE }
+    private enum Page { CLOSED, TABLE }
     private final ArcadeScores scores;
     private Page page = Page.CLOSED;
     private GameMode mode;
     private List<Entry> rows = List.of();
-    private String name = "";
-    private int score, wave, rank;
+    private int rank;
+    private boolean writeFailed;
     private boolean error;
+    private boolean online, loading, queued;
+    private int request;
+    private int players=1;
+    private List<Rankings.Row> remote=List.of();
 
     // Читаем рекорды при загрузке профиля и обновлении таблицы, без доступа к диску в draw().
     private final EnumMap<GameMode, String> best = new EnumMap<>(GameMode.class);
@@ -52,17 +58,31 @@ public final class ScoreBoard {
     public boolean open() { return page != Page.CLOSED; }
 
     public void finish(GameMode mode, int score, int wave) {
+        players=1;
+        online=false;
         this.mode = mode;
-        this.score = score;
-        this.wave = Math.max(1, wave);
-        name = "";
         rank = 0;
-        error = false;
-        GamePanel.enter = false;
-        page = Page.ENTRY;
+        writeFailed = false;
+        Entry entry=new Entry(GameSettings.pilotName(),score,Math.max(1,wave));
+        queued=GameSettings.publishing() && GameSettings.rankings().enqueue(mode,1,entry);
+        try {
+            rank = scores.append(mode, entry);
+        } catch (IOException e) {
+            writeFailed = true;
+            System.err.println("Запись рекорда: " + e);
+        }
+        loadTable();
     }
 
     public void browse(GameMode mode) {
+        players=1;
+        online=false;
+        queued=false;
+        changeMode(mode);
+    }
+
+    private void changeMode(GameMode mode) {
+        writeFailed = false;
         this.mode = mode;
         rank = 0;
         loadTable();
@@ -71,6 +91,20 @@ public final class ScoreBoard {
     private void loadTable() {
         GamePanel.leftMouse = GamePanel.enter = false;
         page = Page.TABLE;
+        int ticket=++request;
+        loading=online;
+        error=false;
+        if (online) {
+            rows=List.of();
+            GameSettings.rankings().top(mode,players,result->{
+                if (ticket!=request) return;
+                loading=false;
+                error=result==null;
+                remote=error?List.of():result;
+                rows=remote.stream().map(Rankings.Row::entry).toList();
+            });
+            return;
+        }
         try {
             rows = readRows(mode);
             error = false;
@@ -81,38 +115,18 @@ public final class ScoreBoard {
         }
     }
 
-    public void type(char c) {
-        if (page == Page.ENTRY && name.length() < 12 && ArcadeScores.allowed(c)) name += c;
-    }
-
-    private void submit() {
-        if (page != Page.ENTRY) return;
-        String pilot = name.isBlank() ? tr("scores.guest") : name.strip();
-        try {
-            rank = scores.append(mode, new Entry(pilot, score, wave));
-            loadTable();
-            Sfx.CLICK.play();
-        } catch (IOException e) {
-            error = true;
-            System.err.println("Запись рекорда: " + e);
-        }
-    }
-
     private void close() {
+        request++;
         page = Page.CLOSED;
         GamePanel.leftMouse = GamePanel.enter = false;
         Sfx.BACK.play();
     }
 
     public void release(int key) {
-        if (page == Page.ENTRY) {
-            if (key == Keys.BACKSPACE && !name.isEmpty()) name = name.substring(0, name.length()-1);
-            if (key == Keys.ENTER || key == Keys.NUMPAD_ENTER) submit();
-            if (key == Keys.ESCAPE && error) close();
-        } else if (page == Page.TABLE) {
+        if (page == Page.TABLE) {
             if (key == Keys.ENTER || key == Keys.NUMPAD_ENTER || key == Keys.ESCAPE) close();
-            if (key == Keys.LEFT) browse(mode.next().next());
-            if (key == Keys.RIGHT) browse(mode.next());
+            if (key == Keys.LEFT) changeMode(mode.next().next());
+            if (key == Keys.RIGHT) changeMode(mode.next());
         }
     }
 
@@ -123,53 +137,62 @@ public final class ScoreBoard {
     public void update() {
         if (!GamePanel.leftMouse) return;
         GamePanel.leftMouse = false;
-        if (page == Page.ENTRY) {
-            if (over(200, 393, 260, 46)) submit();
-            else if (error && over(200, 446, 260, 34)) close();
-        } else if (over(200, 527, 260, 42)) close();
-        else if (over(66, 120, 45, 34)) browse(mode.next().next());
-        else if (over(334, 120, 45, 34)) browse(mode.next());
+        if (over(200, 527, 260, 42)) close();
+        else if (over(66, 120, 45, 34)) changeMode(mode.next().next());
+        else if (over(334, 120, 45, 34)) changeMode(mode.next());
+        else if (GameSettings.rankings()!=null && (over(120,158,150,30) || over(280,158,150,30))) {
+            boolean next=over(280,158,150,30);
+            if (next!=online || (online && !loading) || error) {
+                online=next;
+                loadTable();
+            }
+        } else if (online) {
+            for (int n=1;n<=4;n++) {
+                if (!over(n*80,482,74,28)) continue;
+                players=n;
+                loadTable();
+                break;
+            }
+        }
     }
 
     public void draw(UiCanvas g) {
         String difficulty = tr(mode.name().toLowerCase(Locale.ROOT));
-        if (page == Page.ENTRY) {
-            drawPanel(g, 200, 300, 348, 384);
-            drawTitle(g, tr("game_over"), 200, 160, DANGER);
-            drawBadge(g, difficulty + "  ·  " + tr("wave") + " " + wave, 200, 189);
-            drawCenteredText(g, tr("score") + "  " + score, 200, 241, VALUE_FONT, GOLD);
-            drawCenteredText(g, tr("scores.name"), 200, 280, LABEL_FONT, MUTED);
-            drawPanel(g, 200, 310, 260, 42);
-            drawFitted(g, name + "_", 200, 317, BUTTON_FONT, CYAN, 242);
-            drawFitted(g, tr(error ? "scores.error" : "scores.hint"), 200, 352, LABEL_FONT,
-                    error ? DANGER : MUTED, 314);
-            drawButton(g, tr("scores.save"), 200, 393, 260, 46, over(200,393,260,46), true);
-            if (error) drawButton(g, tr("back"), 200, 446, 260, 34, over(200,446,260,34), false);
-            return;
-        }
         drawPanel(g, 200, 300, 360, 540);
         drawTitle(g, tr("scores.title"), 200, 81, CYAN);
         drawButton(g, "<", 66, 120, 45, 34, over(66,120,45,34), false);
         drawButton(g, ">", 334, 120, 45, 34, over(334,120,45,34), false);
         drawCenteredText(g, difficulty, 200, 126, BUTTON_FONT, GOLD);
-        drawCenteredText(g, "#", 54, 166, LABEL_FONT, MUTED);
-        drawCenteredText(g, tr("scores.pilot"), 136, 166, LABEL_FONT, MUTED);
-        drawCenteredText(g, tr("wave"), 236, 166, LABEL_FONT, MUTED);
-        drawCenteredText(g, tr("score"), 319, 166, LABEL_FONT, MUTED);
+        if (GameSettings.rankings()!=null) {
+            drawButton(g,tr("scores.local"),120,158,150,30,over(120,158,150,30),!online);
+            drawButton(g,tr("scores.online"),280,158,150,30,over(280,158,150,30),online);
+        }
+        drawCenteredText(g, "#", 54, 195, LABEL_FONT, MUTED);
+        drawCenteredText(g, tr(online && players>1 ? "scores.host" : "scores.pilot"), 136, 195, LABEL_FONT, MUTED);
+        drawCenteredText(g, tr("wave"), 236, 195, LABEL_FONT, MUTED);
+        drawCenteredText(g, tr("score"), 319, 195, LABEL_FONT, MUTED);
         for (int i = 0; i < rows.size(); i++) {
             Entry entry = rows.get(i);
-            int y = 196 + i * 29;
-            boolean current = i + 1 == rank;
+            int y = 221 + i * 26;
+            boolean current = online ? remote.get(i).mine() : i + 1 == rank;
             var color = current ? CYAN : i == 0 ? GOLD : TEXT;
-            if (current) drawPanel(g, 200, y-5, 328, 27);
+            if (current) drawPanel(g, 200, y-5, 328, 24);
             drawCenteredText(g, Integer.toString(i+1), 54, y, BODY_FONT, color);
             drawFitted(g, entry.name(), 136, y, BODY_FONT, color, 127);
             drawFitted(g, Integer.toString(entry.wave()), 236, y, BODY_FONT, color, 62);
             drawFitted(g, Integer.toString(entry.score()), 319, y, BODY_FONT, color, 86);
         }
-        if (rows.isEmpty()) drawFitted(g, tr(error ? "scores.read" : "scores.empty"), 200, 297,
+        if (rows.isEmpty()) drawFitted(g, tr(loading ? "scores.loading" : error ? "scores.read" : "scores.empty"), 200, 297,
                 BODY_FONT, error ? DANGER : MUTED, 310);
-        if (!error && rank > 0) drawFitted(g, rank > 10 ? tr("scores.out") : tr("scores.rank") + " " + rank,
+        if (online) {
+            for (int n=1;n<=4;n++) {
+                drawButton(g,n==1 ? tr("scores.solo") : n+tr("scores.players"),n*80,482,74,28,
+                        over(n*80,482,74,28),players==n);
+            }
+        }
+        if (!online && writeFailed) drawFitted(g, tr("scores.error"), 200, 487, LABEL_FONT, DANGER, 320);
+        if (!online && queued) drawFitted(g,tr("scores.queued"),200,470,SMALL_FONT,MUTED,320);
+        if (!online && !error && rank > 0) drawFitted(g, rank > 10 ? tr("scores.out") : tr("scores.rank") + " " + rank,
                 200, 487, LABEL_FONT, CYAN, 320);
         drawButton(g, tr("back"), 200, 527, 260, 42, over(200,527,260,42), true);
     }

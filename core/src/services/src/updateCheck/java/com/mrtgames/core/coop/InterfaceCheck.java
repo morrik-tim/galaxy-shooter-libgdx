@@ -395,9 +395,6 @@ public final class InterfaceCheck {
         states=STATES.GAMEOVER;
         scores.finish(GameMode.HARDCORE, 123456, 210);
         var inputProcessor = Gdx.input.getInputProcessor();
-        for (char c : "Пилот-Jet_99".toCharArray()) inputProcessor.keyTyped(c);
-        capture("pilot");
-        inputProcessor.keyUp(com.badlogic.gdx.Input.Keys.ENTER);
         capture("ranking");
         inputProcessor.keyUp(com.badlogic.gdx.Input.Keys.ESCAPE);
         if (scores.open()) throw new AssertionError("Scores navigation");

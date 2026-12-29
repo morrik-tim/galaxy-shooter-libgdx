@@ -12,8 +12,18 @@ public final class CoopApplication extends ApplicationAdapter {
     private CoopLobby lobby;
     private CoopLab match;
     private InputProcessor menuInput;
+    private CoopDirectory directory;
+    private OnlineScores onlineScores;
+    private CrashQueue crashes;
 
     @Override public void create() {
+        if (onlineScores==null) {
+            Diagnostics.automatic=Gdx.app.getPreferences(com.mrtgames.core.screens.settings.DisplaySettings.PROFILE)
+                    .getBoolean("automaticReports",false);
+            crashes=new CrashQueue();
+            onlineScores=new OnlineScores();
+            com.mrtgames.core.screens.settings.GameSettings.rankings(onlineScores);
+        }
         game = new GalaxyShooterGame();
         game.create();
     }
@@ -31,6 +41,7 @@ public final class CoopApplication extends ApplicationAdapter {
                 Gdx.input.setInputProcessor(menuInput);
                 game.resumeMenu();
             } else if (lobby.start) {
+                directory.show("idle");
                 Gdx.input.setInputProcessor(null);
                 lobby.room.inMatch = true;
                 match = new CoopLab(lobby.room, lobby.host, game);
@@ -49,18 +60,24 @@ public final class CoopApplication extends ApplicationAdapter {
                 System.out.println("Galaxy Shooter ready " + GameVersion.VERSION);
                 Gdx.app.exit();
             }
-            if (MainMenu.coopRequested) {
+            if (game.loading() || !Boolean.getBoolean("galaxy.experimental")) return;
+            if (directory==null) directory=new CoopDirectory();
+            boolean menu=GamePanel.states==GamePanel.STATES.MENUDEF && !GamePanel.scores.open()
+                    && !com.mrtgames.core.screens.settings.GameSettings.open && game.canInvite();
+            directory.show(menu?"menu":"idle");
+            if (MainMenu.coopRequested || (menu && directory.invite!=null)) {
+                boolean popup=!MainMenu.coopRequested;
                 MainMenu.coopRequested = false;
                 game.pause();
                 menuInput = Gdx.input.getInputProcessor();
-                lobby = new CoopLobby();
+                lobby = new CoopLobby(directory,popup);
                 Gdx.input.setInputProcessor(lobby);
             }
         }
     }
 
     private void returnToMenu() {
-        dispose();
+        disposeGame();
         match = null;
         lobby = null;
         menuInput = null;
@@ -78,6 +95,13 @@ public final class CoopApplication extends ApplicationAdapter {
     @Override public void pause() { if (match == null && game != null) game.pause(); }
     @Override public void resume() { if (game != null) game.resume(); }
     @Override public void dispose() {
+        disposeGame();
+        if (onlineScores!=null) onlineScores.close();
+        if (crashes!=null) crashes.close();
+    }
+
+    private void disposeGame() {
+        if (directory!=null) { directory.close(); directory=null; }
         if (lobby != null) lobby.close();
         if (match != null) match.dispose();
         if (game != null) game.dispose();

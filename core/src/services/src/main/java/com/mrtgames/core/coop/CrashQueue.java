@@ -1,0 +1,78 @@
+package com.mrtgames.core.coop;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.UUID;
+import java.util.concurrent.*;
+import java.util.regex.Pattern;
+
+/** В сеть уходит только структурированная сигнатура, никогда не файл диагностики. */
+public final class CrashQueue {
+    private static final Path DIR=GameDataDirectory.resolve("crash-queue");
+    private static final Pattern PACKET=Pattern.compile(
+            "[a-f0-9]{32}\\t(lab|stable)\\t[0-9]{1,4}(?:\\.[0-9]{1,4}){2}\\t[A-Za-z0-9_$]{1,80}"
+            +"\\tcom\\.mrtgames\\.[A-Za-z0-9_$.]{1,150}:[0-9]{1,7}");
+    private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(r -> {
+        var thread=new Thread(r,"crash-upload");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    CrashQueue() {
+        worker.scheduleWithFixedDelay(this::flush,8,60,TimeUnit.SECONDS);
+    }
+
+    public static void record(Throwable failure) {
+        if (!Diagnostics.automatic) return;
+        try {
+            Throwable root=failure;
+            for (int i=0;i<7 && root.getCause()!=null;i++) root=root.getCause();
+            String location=null;
+            for (var frame:root.getStackTrace()) {
+                if (!frame.getClassName().startsWith("com.mrtgames.")) continue;
+                location=frame.getClassName()+":"+Math.max(0,frame.getLineNumber());
+                break;
+            }
+            if (location==null) return;
+            String id=UUID.randomUUID().toString().replace("-","");
+            String packet=String.join("\t",id,Boolean.getBoolean("galaxy.experimental")?"lab":"stable",
+                    GameVersion.VERSION,root.getClass().getSimpleName(),location);
+            if (!PACKET.matcher(packet).matches()) return;
+            Files.createDirectories(DIR);
+            try (var files=Files.list(DIR)) {
+                if (files.limit(12).count()>=12) return;
+            }
+            Files.writeString(DIR.resolve(id+".pending"),packet,StandardOpenOption.CREATE_NEW);
+        } catch (IOException | RuntimeException | LinkageError ignored) {
+            // Очередь не должна мешать перезапуску.
+        }
+    }
+
+    private void flush() {
+        if (!Diagnostics.automatic) return;
+        try (var files=Files.newDirectoryStream(DIR,"*.pending")) {
+            for (var path:files) {
+                if (!Diagnostics.automatic || worker.isShutdown()) return;
+                if (!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS) || Files.size(path)>320) continue;
+                String packet=Files.readString(path);
+                if (!PACKET.matcher(packet).matches()) continue;
+                String id=packet.substring(0,32);
+                if (!path.getFileName().toString().equals(id+".pending")) continue;
+                try (var socket=OnlineRelay.connect("")) {
+                    if (!Diagnostics.automatic || worker.isShutdown()) return;
+                    var out=socket.getOutputStream();
+                    out.write(("GSC100000000"+packet+"\n").getBytes(StandardCharsets.US_ASCII));
+                    out.flush();
+                    var reply=socket.getInputStream().readNBytes(33);
+                    if ((id+"\n").equals(new String(reply,StandardCharsets.US_ASCII))) Files.deleteIfExists(path);
+                }
+                return;
+            }
+        } catch (Exception offline) {
+            // Повторяем с тем же идентификатором после восстановления связи.
+        }
+    }
+
+    void close() { worker.shutdownNow(); }
+}

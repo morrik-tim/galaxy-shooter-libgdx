@@ -5,6 +5,7 @@ import com.mrtgames.core.entities.enemy.HullBreakup;
 import com.mrtgames.core.entities.player.Player;
 import com.mrtgames.core.save.ProgressSave;
 import com.mrtgames.core.screens.menu.PartsMenu;
+import com.mrtgames.core.screens.settings.GameSettings;
 import com.mrtgames.core.simulation.GameSimulation;
 
 import java.io.*;
@@ -23,11 +24,13 @@ final class CoopBattle {
     private int snapshotId;
     static final int HEADER=280+Integer.BYTES+CoopFeedback.BYTES+4*com.mrtgames.core.rendering.PilotHud.BYTES;
     static final int SNAPSHOT_OFFSET=HEADER-108-CoopFeedback.BYTES-Integer.BYTES;
-    static final int VERSION=0x47C0;
+    static final int VERSION=0x47D0;
+    // В канале голосов 1..3 оставлены для выбора улучшения.
+    static final int PAUSE_WAIT=4, PAUSE_READY=5;
     static final int PLAY=0, PAUSE=1, LEVEL=2, OVER=3;
     private final int[] votes = new int[4];
     int phase, tick;
-    private int score, runId;
+    private int score, runId, peakPlayers;
     private final int[] returnWave = new int[4];
     private static final double[] START = {1, .7, 1.3, 1.6};
 
@@ -57,7 +60,7 @@ final class CoopBattle {
             java.util.Arrays.fill(offers[i],0);
             java.util.Arrays.fill(changes[i],0);
         }
-        score=tick=0;
+        score=tick=peakPlayers=0;
         round=(round+1)%601;
         phase=PLAY;
     }
@@ -72,7 +75,27 @@ final class CoopBattle {
     boolean linked() { return link!=null; }
 
     void pause() {
-        if (phase==PLAY || phase==PAUSE) phase=phase==PLAY?PAUSE:PLAY;
+        if (phase!=PLAY) return;
+        phase=PAUSE;
+        round=(round+1)%601;
+        java.util.Arrays.fill(votes,0);
+    }
+
+    private void updatePause() {
+        boolean everyoneReady=true;
+        for (int i=0;i<ships.length;i++) {
+            if (!alive(i)) {
+                votes[i]=0;
+                if (links[i]!=null) links[i].reset();
+                continue;
+            }
+            var input=i==0 ? link.controls : links[i].current(false);
+            votes[i]=input.x()==1280 && input.y()==round && input.keys()==PAUSE_READY ? 1 : 0;
+            everyoneReady &= votes[i]==1;
+        }
+        if (!everyoneReady) return;
+        java.util.Arrays.fill(votes,0);
+        phase=PLAY;
     }
 
     Player pilot(int slot) { return ships[slot]; }
@@ -216,11 +239,15 @@ final class CoopBattle {
         while (lead<4 && !alive(lead)) lead++;
         if (lead==4) { phase=OVER; return; }
         if (phase==PAUSE) {
-            for (var peer:links) if (peer!=null) peer.reset();
+            updatePause();
             return;
         }
         if (phase==LEVEL) { choose(); return; }
         tick++;
+        // Уход игрока не должен переводить набранные командой очки в меньшую категорию.
+        int participants=0;
+        for (var ship:ships) if (ship!=null) participants++;
+        peakPlayers=Math.max(peakPlayers,participants);
         player=ships[lead];
         states=STATES.PLAY;
         int previous=teamScore();
@@ -252,6 +279,11 @@ final class CoopBattle {
         if (!alive(0) && !alive(1) && !alive(2) && !alive(3)) {
             phase=OVER;
             clearSavedProgress();
+            if (peakPlayers>=2 && GameSettings.publishing()) {
+                var result=new com.mrtgames.core.save.ArcadeScores.Entry(
+                        room.names[0],Math.max(0,score),Math.max(1,wave));
+                GameSettings.rankings().enqueue(room.mode,peakPlayers,result);
+            }
         } else {
             for (int i=0;i<4;i++) {
                 if (ships[i]!=null && !alive(i) && returnWave[i]==0)

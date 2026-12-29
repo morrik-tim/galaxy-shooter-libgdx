@@ -1,3 +1,4 @@
+# Выпуск .deb приостановлен. Для возобновления верните файл в .github/workflows/.
 name: Galaxy Shooter Ubuntu
 on:
   push:

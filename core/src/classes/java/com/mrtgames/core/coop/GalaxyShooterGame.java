@@ -82,7 +82,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         whitePixel = new Texture(pixel);
         pixel.dispose();
         splash=new LaunchScreen();
-        com.mrtgames.core.ui.Lang.select(Gdx.app.getPreferences("GalaxyShooterSettings").getString("language", "en"));
+        com.mrtgames.core.ui.Lang.select(Gdx.app.getPreferences(
+                com.mrtgames.core.screens.settings.DisplaySettings.PROFILE).getString("language", "en"));
         splash.add(tr("galaxyshootergame.loading_profile"),()->{
             legacyEngine.initialize();
             GameSettings.load();
@@ -142,6 +143,8 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         screen.accept(ui);
         batch.end();
     }
+
+    public boolean canInvite() { return report == null; }
 
     public void resumeMenu() {
         leftWasDown = Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT);
@@ -207,7 +210,17 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         ScreenUtils.clear(.004f,.006f,.016f,1);
         renderSpaceBackdrop(delta);
         beginMenu();
-        splash.draw(ui);
+        float blend=GamePanel.states==GamePanel.STATES.MENUDEF ? splash.transition() : 0;
+        if (blend<1) {
+            ui.setOpacity(1-blend);
+            splash.draw(ui);
+        }
+        if (blend>0) {
+            ui.setOpacity(blend);
+            GamePanel.mainMenu.draw(ui);
+        }
+        ui.setOpacity(1);
+        batch.setColor(1,1,1,1);
         batch.end();
         if (splash.finished()) {
             ui.finishLaunch();
@@ -443,9 +456,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         }
 
         @Override public boolean keyTyped(char character) {
-            if (report != null || !scoresOpen()) return false;
-            GamePanel.scores.type(character);
-            return true;
+            return report == null && GameSettings.typeName(character);
         }
 
         /** Начинает движение/стрельбу при удержании клавиш и обрабатывает команды меню. */

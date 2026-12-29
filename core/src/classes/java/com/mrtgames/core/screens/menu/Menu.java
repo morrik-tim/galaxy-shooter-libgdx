@@ -6,12 +6,15 @@ import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.coop.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
+import com.mrtgames.core.ui.MenuButton;
+import com.mrtgames.core.screens.settings.GameSettings;
 
 
 /** Экран паузы со сводкой забега, возвратом в главное меню, перезапуском и выходом. */
 public class Menu {
     private static final int BUTTON_WIDTH = 282;
-    private static final int BUTTON_HEIGHT = 48;
+    private static final int BUTTON_HEIGHT = 40;
+    private static final MenuButton SETTINGS = new MenuButton(200, 276, BUTTON_WIDTH, BUTTON_HEIGHT);
     private boolean resumeHovered;
     private boolean restartHovered;
     private boolean mainMenuHovered;
@@ -19,12 +22,19 @@ public class Menu {
 
     /** Обрабатывает кнопки паузы и возврат в главное меню, сохраняя контрольную точку. */
     public void update() {
+        if (GameSettings.open) { GameSettings.updatePaused(); return; }
+        if (SETTINGS.clicked()) {
+            GameSettings.open = true;
+            GamePanel.enter = GamePanel.leftMouse = false;
+            Sfx.CLICK.play();
+            return;
+        }
         if (GamePanel.shipReport.openIfClicked(493)) return;
         int centerX = GamePanel.WIDTH / 2;
-        int resumeY = GamePanel.HEIGHT / 2 - 63;
-        int restartY = GamePanel.HEIGHT / 2 + 1;
-        int mainMenuY = GamePanel.HEIGHT / 2 + 65;
-        int exitY = GamePanel.HEIGHT / 2 + 129;
+        int resumeY = 226;
+        int restartY = 326;
+        int mainMenuY = 376;
+        int exitY = 426;
         resumeHovered = GamePanel.enter
                 || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, resumeY, BUTTON_WIDTH, BUTTON_HEIGHT);
         restartHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, restartY, BUTTON_WIDTH, BUTTON_HEIGHT);
@@ -46,6 +56,7 @@ public class Menu {
 
     /** Показывает счёт, волну и кнопки управления паузой. */
     public void draw(UiCanvas g) {
+        if (GameSettings.open) { GameSettings.drawPaused(g); return; }
         int centerX = GamePanel.WIDTH / 2;
         int centerY = GamePanel.HEIGHT / 2;
         UiTheme.drawPanel(g, centerX, centerY, 360, 460);
@@ -55,13 +66,14 @@ public class Menu {
                 centerX - 76, 172, 136, 58, UiTheme.CYAN);
         UiTheme.drawStatCard(g, tr("wave"), Integer.toString(GamePanel.getWaveNumber()),
                 centerX + 76, 172, 136, 58, UiTheme.BLUE);
-        UiTheme.drawButton(g, tr("resume"), centerX, GamePanel.HEIGHT / 2 - 63,
+        SETTINGS.draw(g,tr("settings"));
+        UiTheme.drawButton(g, tr("resume"), centerX, 226,
                 BUTTON_WIDTH, BUTTON_HEIGHT, resumeHovered, true);
-        UiTheme.drawButton(g, tr("restart_run"), centerX, GamePanel.HEIGHT / 2 + 1,
+        UiTheme.drawButton(g, tr("restart_run"), centerX, 326,
                 BUTTON_WIDTH, BUTTON_HEIGHT, restartHovered, false);
-        UiTheme.drawButton(g, tr("main_menu"), centerX, GamePanel.HEIGHT / 2 + 65,
+        UiTheme.drawButton(g, tr("main_menu"), centerX, 376,
                 BUTTON_WIDTH, BUTTON_HEIGHT, mainMenuHovered, false);
-        UiTheme.drawButton(g, tr("exit_to_desktop"), centerX, GamePanel.HEIGHT / 2 + 129,
+        UiTheme.drawButton(g, tr("exit_to_desktop"), centerX, 426,
                 BUTTON_WIDTH, BUTTON_HEIGHT, exitHovered, false);
         GamePanel.shipReport.drawOpenButton(g, 493);
     }

@@ -16,6 +16,7 @@ import com.mrtgames.core.entities.player.PilotArt;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.screens.settings.Controls;
+import com.mrtgames.core.screens.settings.GameSettings;
 import com.mrtgames.core.ui.Lang;
 import com.mrtgames.core.rendering.sprites.ShipAtlas;
 import com.mrtgames.core.ui.UiCanvas;
@@ -160,7 +161,63 @@ public final class CoopLab {
         GameFrame.configureMetrics(metrics,scale,scale);
     }
     boolean finished() { return exit || room.error!=null; }
-    void dispose() { game.aimCursor(false); Sfx.stopEngine(); metrics.dispose(); if (battle!=null) battle.close(); }
+    void dispose() {
+        closeSettings();
+        game.aimCursor(false);
+        Sfx.stopEngine();
+        metrics.dispose();
+        if (battle!=null) battle.close();
+    }
+
+    private final com.badlogic.gdx.InputAdapter settingsInput=new com.badlogic.gdx.InputAdapter() {
+        @Override public boolean keyDown(int code) {
+            if (Controls.open) Controls.capture(code);
+            return true;
+        }
+        @Override public boolean keyUp(int code) {
+            if (!Controls.open) GameSettings.onKeyReleased(code);
+            return true;
+        }
+        @Override public boolean touchDown(int x,int y,int pointer,int button) {
+            if (Controls.open) Controls.capture(-1-button);
+            return true;
+        }
+    };
+
+    private void closeSettings() {
+        if (Gdx.input.getInputProcessor()!=settingsInput) return;
+        Gdx.input.setInputProcessor(null);
+        GameSettings.closePaused();
+    }
+
+    private boolean pauseHit(int cy) {
+        return contains((int)cursor.x,(int)cursor.y,center,cy,360,44);
+    }
+
+    private void pauseInput() {
+        boolean click=Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
+        if (Gdx.input.getInputProcessor()==settingsInput) {
+            GamePanel.mouseX=Math.round(cursor.x)-center+200;
+            GamePanel.mouseY=Math.round(cursor.y)-56;
+            GamePanel.leftMouse=click;
+            if (GameSettings.open) GameSettings.updatePaused();
+            if (!GameSettings.open) closeSettings();
+            return;
+        }
+        if (!click) return;
+        if (hp[room.slot]>0 && pauseHit(349)) ready=1-ready;
+        else if (pauseHit(403)) {
+            ready=0;
+            GameSettings.open=true;
+            Gdx.input.setInputProcessor(settingsInput);
+        } else if (host && pauseHit(457)) {
+            battle.restart();
+            missilePulse=switchPulse=0;
+            waitForRelease=true;
+        } else if (pauseHit(host?511:457)) exit=true;
+        else return;
+        Sfx.CLICK.play();
+    }
 
     private boolean pressed(int code) { return Gdx.input.isKeyJustPressed(code); }
     private int key(Controls action,int mask) { return action.held(true)?mask:0; }
@@ -168,29 +225,33 @@ public final class CoopLab {
     void render() {
         view.unproject(cursor.set(Gdx.input.getX(),Gdx.input.getY()));
         cursor.y-=top-56;
-        if (pressed(Input.Keys.ESCAPE)) {
+        if (phase==PAUSE) pauseInput();
+        else if (pressed(Input.Keys.ESCAPE)) {
             if (!host || phase==OVER) { exit=true; return; }
             battle.pause();
         }
         pauseHover=host && phase==PLAY && contains((int)cursor.x,(int)cursor.y,width-24,656+bottom/2,32,32);
-        if (host && (pressed(Input.Keys.P) || pauseHover && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT))) battle.pause();
+        boolean pauseKey=pressed(Input.Keys.P) && !Controls.assigned(Input.Keys.P);
+        if (host && phase==PLAY && (pauseKey || pauseHover && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT))) battle.pause();
         if (phase==PLAY && pressed(Input.Keys.F)) switchPulse=.11f;
         else switchPulse-=Gdx.graphics.getDeltaTime();
         boolean left=Gdx.input.isButtonPressed(Input.Buttons.LEFT);
-        if (!left) waitForRelease=false;
-        if (phase!=PLAY) waitForRelease=true;
+        boolean fire=Controls.FIRE.held(true);
+        if (!left && !fire) waitForRelease=false;
+        if (phase!=PLAY || pauseHover && left) waitForRelease=true;
         int keys=key(Controls.UP,1)|key(Controls.LEFT,2)|key(Controls.DOWN,4)|key(Controls.RIGHT,8)
                 |(Controls.worldRelative()?32:0)|key(Controls.BOOST,64);
-        if (!pauseHover && !waitForRelease && Controls.FIRE.held(true)) keys|=16;
+        if (!pauseHover && !waitForRelease && fire) keys|=16;
         boolean missile=Controls.MISSILE.held(true);
-        if (phase==PLAY && missile && !missileDown) missilePulse=.11f;
+        if (phase==PLAY && missile && !missileDown && !pauseHover) missilePulse=.11f;
         else missilePulse-=Gdx.graphics.getDeltaTime();
         missileDown=missile;
         // В протоколе координаты выше 1273 зарезервированы под команды.
         int aimX=Math.max(0,Math.min(1273,Math.round(cursor.x*1273/width)));
         int aimY=Math.max(0,Math.min(600,(int)cursor.y-56));
         localAim(keys,cursor.x,aimY);
-        room.submit(phase==LEVEL ? new CoopRoom.Input(ready,1280,round)
+        room.submit(phase==PAUSE ? new CoopRoom.Input(ready==1?PAUSE_READY:PAUSE_WAIT,1280,round)
+                : phase==LEVEL ? new CoopRoom.Input(ready,1280,round)
                 : new CoopRoom.Input(keys,missilePulse>0?1278:switchPulse>0?1277:aimX,aimY),phase==PLAY);
         if (room.trace!=null) room.trace.log(System.nanoTime(),"input",room.slot,-1,CoopTrace.key(room.controls),0);
         float delta=Math.min(.1f,Gdx.graphics.getDeltaTime());
@@ -254,6 +315,8 @@ public final class CoopLab {
         snapshotAge=previousTick==tick?snapshotAge+delta:0;
         int next=frame.get();
         if (phase!=next) {
+            if (phase==PAUSE) closeSettings();
+            missilePulse=switchPulse=0;
             prediction.reset();
             snapshotAge=0;
             selection=ready=0;
@@ -551,15 +614,24 @@ public final class CoopLab {
                         g.drawLine(cx,cy,cx+side*arm,cy+dir*arm/2);
                 }
             }
-            drawPanel(g,center,358,Math.min(446,width-10),host?314:130);
-            drawTitle(g,tr("paused"),center,host?276:370,CYAN);
-            if (host && button(g,tr("resume"),333,true)) battle.pause();
-            if (host && button(g,tr("restart_run"),394,false)) {
-                battle.restart();
-                missilePulse=switchPulse=0;
-                waitForRelease=true;
+            if (GameSettings.open) {
+                g.translate(center-200,56);
+                GameSettings.drawPaused(g);
+                return;
             }
-            if (host && button(g,tr("main_menu"),455,false)) exit=true;
+            drawPanel(g,center,349,Math.min(446,width-10),418);
+            drawTitle(g,tr("paused"),center,185,CYAN);
+            int row=0;
+            for (int i=0;i<4;i++) if (hp[i]>=0) {
+                String state=tr(hp[i]==0?"coop.watch":votes[i]==1?"coop.ready":"pause.notReady");
+                drawFitted(g,room.names[i]+"   ·   "+state,center,218+27*row++,BUTTON_FONT,COLORS[i],Math.min(400,width-36));
+            }
+            if (hp[room.slot]>0)
+                button(g,tr(ready==1?"pause.cancelReady":"coop.ready"),349,ready==0);
+            else drawCenteredText(g,tr("coop.watch"),center,355,BUTTON_FONT,MUTED);
+            button(g,tr("settings"),403,false);
+            if (host) button(g,tr("restart_run"),457,false);
+            button(g,tr("main_menu"),host?511:457,false);
             return;
         }
         drawPanel(g,center,358,Math.min(540,width-10),568);

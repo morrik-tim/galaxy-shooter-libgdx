@@ -27,7 +27,12 @@ final class LaunchScreen {
 
     void add(String label,Runnable action) { tasks.add(new Task(label,action)); }
     float progress() { return progress; }
-    boolean finished() { return hold>=.25f; }
+    boolean finished() { return hold>=.40f; }
+
+    float transition() {
+        float t=Math.max(0,Math.min(1,(hold-.10f)/.30f));
+        return t*t*(3-2*t);
+    }
 
     void advance(float delta) {
         // При смене полноэкранного режима GLFW может синхронно вызвать render() из resize.

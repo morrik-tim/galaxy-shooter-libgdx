@@ -1,0 +1,75 @@
+name: Galaxy Shooter Ubuntu
+on:
+  push:
+    branches: [lab]
+    tags: ['ubuntu-v*']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Build Ubuntu package
+        run: |
+          bash core/src/services/package-linux.sh
+          bash core/src/services/package-ubuntu.sh
+      - name: Install, launch, reinstall and remove
+        run: |
+          set -euo pipefail
+          version=$(tr -d '[:space:]' < assets/com/mrtGames/res/version.txt)
+          cd core/src/services/build/distributions
+          deb="./galaxy-shooter-lab_${version}-1_amd64.deb"
+          sha256sum -c "$deb.sha256"
+          sudo apt-get install -y --no-install-recommends "$deb"
+          desktop=/usr/share/applications/galaxy-shooter-lab.desktop
+          test -s /usr/share/icons/hicolor/48x48/apps/galaxy-shooter-lab.png
+          executable=$(sed -n 's/^Exec=//p' "$desktop")
+          export XDG_DATA_HOME="$RUNNER_TEMP/Player Data"
+          export ALSOFT_DRIVERS=null LIBGL_ALWAYS_SOFTWARE=1 JAVA_TOOL_OPTIONS=-Dgalaxy.smoke=true
+          timeout 90s xvfb-run -a "$executable" | tee smoke.log
+          grep -F "Galaxy Shooter ready $version" smoke.log
+          marker="$XDG_DATA_HOME/galaxy-shooter-lab/profile-check"
+          touch "$marker"
+          sudo dpkg -i "$deb"
+          test -f "$marker"
+          sudo dpkg --purge galaxy-shooter-lab
+          test -f "$marker" && test ! -e "$desktop"
+          test ! -L "$executable"
+          test ! -e /opt/galaxy-shooter-lab
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ubuntu-amd64
+          path: core/src/services/build/distributions/*.deb*
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    if: startsWith(github.ref, 'refs/tags/ubuntu-v')
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ubuntu-amd64
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#ubuntu-v}
+          deb="galaxy-shooter-lab_${version}-1_amd64.deb"
+          sha256sum -c "$deb.sha256"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
+            --title "Galaxy Shooter $version — Ubuntu amd64" \
+            --notes "Ubuntu 24.04 x64 · Java 17 в комплекте. Установка из папки загрузок — \`sudo apt install ./$deb\`. Запуск из меню приложений или командой \`galaxy-shooter-lab\`. Для кооператива нужна та же версия Lab $version. Профиль совместим с переносной Linux Lab. Обновление вручную. Удаление — \`sudo apt remove galaxy-shooter-lab\`." \
+            "$deb" "$deb.sha256"

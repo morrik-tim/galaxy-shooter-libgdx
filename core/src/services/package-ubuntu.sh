@@ -8,6 +8,7 @@ pkg=galaxy-shooter-lab
 title="Galaxy Shooter Lab"
 archive="Galaxy-Shooter-$version-Linux-x64.tar.gz"
 stage=$(mktemp -d)
+chmod 755 "$stage"
 install -d "$stage"/{DEBIAN,usr/bin,usr/share/applications,opt/"$pkg"}
 tar -xzf "$out/$archive" --strip-components=1 -C "$stage/opt/$pkg"
 ln -s "/opt/$pkg/GalaxyShooter" "$stage/usr/bin/$pkg"

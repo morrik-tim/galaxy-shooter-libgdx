@@ -1,4 +1,4 @@
-package com.mrtgames.core.launcher;
+package com.mrtgames.core.update;
 
 import java.io.*;
 import java.net.http.HttpTimeoutException;
@@ -51,7 +51,7 @@ public final class UpdateCheck {
 
     private static void sessionLock() throws IOException {
         String id = UUID.randomUUID().toString();
-        try (var first = Launcher.openSession(id); var other = Launcher.openSession(id)) {
+        try (var first = ProfileLock.openSession(id); var other = ProfileLock.openSession(id)) {
             try (var lock = first.tryLock(0, 1, false)) {
                 if (lock == null) throw new AssertionError();
                 try {

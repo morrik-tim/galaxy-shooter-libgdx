@@ -1,4 +1,4 @@
-package com.mrtgames.core.launcher;
+package com.mrtgames.core.update;
 
 import java.io.IOException;
 import java.io.InputStream;

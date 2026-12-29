@@ -32,7 +32,7 @@ tasks.named('check') { dependsOn 'checkSaves' }
 tasks.register('profileSimulation', JavaExec) {
     group = 'verification'
     classpath = sourceSets.saveCheck.runtimeClasspath
-    mainClass = 'com.mrtgames.core.coop.SimulationProfile'
+    mainClass = 'com.mrtgames.core.verification.profiling.SimulationProfile'
     if (providers.gradleProperty('profileGrid').isPresent()) args 'grid'
     else if (providers.gradleProperty('profileAI').isPresent()) args 'ai'
     else if (providers.gradleProperty('profileAllocations').isPresent()) args 'allocations'
@@ -60,7 +60,7 @@ tasks.register('checkBuildBalance', JavaExec) {
     systemProperty 'galaxy.experimental', 'true'
     group = 'verification'
     classpath = sourceSets.saveCheck.runtimeClasspath
-    mainClass = 'com.mrtgames.core.coop.BuildBalance'
+    mainClass = 'com.mrtgames.core.verification.balance.BuildBalance'
     workingDir layout.buildDirectory.dir('build-balance').get().asFile
     doFirst { workingDir.mkdirs() }
 }
@@ -70,7 +70,7 @@ tasks.register('checkRuns', JavaExec) {
     systemProperty 'galaxy.lastWave', providers.gradleProperty('lastWave').getOrElse('400')
     systemProperty 'galaxy.samples', providers.gradleProperty('samples').getOrElse('4')
     classpath = sourceSets.saveCheck.runtimeClasspath
-    mainClass = 'com.mrtgames.core.coop.RunBalance'
+    mainClass = 'com.mrtgames.core.verification.balance.RunBalance'
     workingDir layout.buildDirectory.dir('run-balance').get().asFile
     doFirst { workingDir.mkdirs() }
 }

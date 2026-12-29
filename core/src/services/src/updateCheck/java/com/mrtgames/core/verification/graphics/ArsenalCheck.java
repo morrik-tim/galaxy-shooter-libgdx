@@ -1,4 +1,4 @@
-package com.mrtgames.core.launcher;
+package com.mrtgames.core.verification.graphics;
 
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.player.progression.Loadout.Slot;

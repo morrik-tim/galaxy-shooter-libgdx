@@ -1,5 +1,9 @@
-package com.mrtgames.core.coop;
+package com.mrtgames.core.diagnostics;
 
+import com.mrtgames.core.network.RelayConnection;
+import com.mrtgames.core.coop.GameDataDirectory;
+import com.mrtgames.core.coop.Diagnostics;
+import com.mrtgames.core.coop.GameVersion;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -19,7 +23,7 @@ public final class CrashQueue {
         return thread;
     });
 
-    CrashQueue() {
+    public CrashQueue() {
         worker.scheduleWithFixedDelay(this::flush,8,60,TimeUnit.SECONDS);
     }
 
@@ -59,7 +63,7 @@ public final class CrashQueue {
                 if (!PACKET.matcher(packet).matches()) continue;
                 String id=packet.substring(0,32);
                 if (!path.getFileName().toString().equals(id+".pending")) continue;
-                try (var socket=OnlineRelay.connect("")) {
+                try (var socket=RelayConnection.open()) {
                     if (!Diagnostics.automatic || worker.isShutdown()) return;
                     var out=socket.getOutputStream();
                     out.write(("GSC100000000"+packet+"\n").getBytes(StandardCharsets.US_ASCII));
@@ -74,5 +78,5 @@ public final class CrashQueue {
         }
     }
 
-    void close() { worker.shutdownNow(); }
+    public void close() { worker.shutdownNow(); }
 }

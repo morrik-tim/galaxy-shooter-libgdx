@@ -1,5 +1,7 @@
-package com.mrtgames.core.coop;
+package com.mrtgames.core.verification.profiling;
 
+import com.mrtgames.core.coop.GameDataDirectory;
+import com.mrtgames.core.coop.SimulationFixture;
 import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.entities.enemy.BossEncounter;
 import com.mrtgames.core.entities.enemy.Enemy;
@@ -119,13 +121,13 @@ public final class SimulationProfile {
     public static void main(String[] args) {
         if (!GameDataDirectory.resolve("progress.sav").getParent().endsWith("simulation-profile"))
             throw new IllegalStateException("Запускайте через :core:profileSimulation");
-        resizeArena(1920,1080);
-        var simulation = new GamePanel().initializeRun(new com.mrtgames.core.save.ProgressSave());
+        SimulationFixture.resize(1920,1080);
+        var simulation = SimulationFixture.start(new com.mrtgames.core.save.ProgressSave());
         player = new Player() { @Override public boolean isVulnerable() { return false; } };
         if (args.length == 1 && args[0].equals("grid")) {
             player.progress().upgrade(Perk.PIERCE);
             for (int width : new int[]{1920,400}) {
-                resizeArena(width,1080);
+                SimulationFixture.resize(width,1080);
                 com.mrtgames.core.simulation.combat.GridProfile.run();
                 // Ракеты создают взрывы и уничтожают соседей. Для сравнения нужен постоянный состав.
                 powerUps.clear();

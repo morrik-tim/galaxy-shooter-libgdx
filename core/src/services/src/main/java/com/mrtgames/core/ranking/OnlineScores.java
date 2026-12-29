@@ -1,5 +1,8 @@
-package com.mrtgames.core.coop;
+package com.mrtgames.core.ranking;
 
+import com.mrtgames.core.network.RelayConnection;
+import com.mrtgames.core.coop.GameDataDirectory;
+import com.mrtgames.core.coop.GameMode;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
@@ -13,7 +16,7 @@ import java.util.concurrent.*;
 import java.util.function.Consumer;
 
 /** После записи на диск повторяем отправку с тем же идентификатором до подтверждения. */
-final class OnlineScores implements Rankings {
+public final class OnlineScores implements Rankings {
     private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(r -> {
         var thread=new Thread(r,"score-upload");
         thread.setDaemon(true);
@@ -23,7 +26,7 @@ final class OnlineScores implements Rankings {
     private final String owner;
     private volatile boolean enabled;
 
-    OnlineScores() {
+    public OnlineScores() {
         var prefs=Gdx.app.getPreferences("GalaxyShooterSettings");
         owner=prefs.getString("rankingId",id());
         if (!prefs.contains("rankingId")) prefs.putString("rankingId",owner).flush();
@@ -37,7 +40,7 @@ final class OnlineScores implements Rankings {
     }
 
     private JsonValue exchange(String command) throws Exception {
-        try (var socket=OnlineRelay.connect("")) {
+        try (var socket=RelayConnection.open()) {
             var out=socket.getOutputStream();
             out.write(("GSS100000000"+command+"\n").getBytes(StandardCharsets.UTF_8));
             out.flush();
@@ -87,7 +90,7 @@ final class OnlineScores implements Rankings {
 
     @Override public void top(GameMode mode,int size,Consumer<List<Row>> callback) {
         String request="top\t"+scope(mode,size);
-        CoopRoom.start(()->{
+        var query=new Thread(()->{
             try {
                 var rows=new ArrayList<Row>();
                 for (JsonValue item:exchange(request).require("rows")) {
@@ -98,8 +101,10 @@ final class OnlineScores implements Rankings {
             } catch (Exception unavailable) {
                 Gdx.app.postRunnable(()->callback.accept(null));
             }
-        });
+        },"score-query");
+        query.setDaemon(true);
+        query.start();
     }
 
-    void close() { worker.shutdownNow(); }
+    public void close() { worker.shutdownNow(); }
 }

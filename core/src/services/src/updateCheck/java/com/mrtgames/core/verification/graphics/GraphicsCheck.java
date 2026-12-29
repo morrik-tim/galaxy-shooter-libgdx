@@ -1,4 +1,4 @@
-package com.mrtgames.core.launcher;
+package com.mrtgames.core.verification.graphics;
 
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Files;

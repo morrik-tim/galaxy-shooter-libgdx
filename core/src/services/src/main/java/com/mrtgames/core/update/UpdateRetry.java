@@ -1,4 +1,4 @@
-package com.mrtgames.core.launcher;
+package com.mrtgames.core.update;
 
 import javax.net.ssl.SSLHandshakeException;
 import java.io.EOFException;
@@ -19,6 +19,7 @@ final class UpdateRetry {
     }
 
     private static final class Temporary extends IOException {
+        private static final long serialVersionUID = 1L;
         Temporary(int status) { super("GitHub HTTP " + status); }
     }
 

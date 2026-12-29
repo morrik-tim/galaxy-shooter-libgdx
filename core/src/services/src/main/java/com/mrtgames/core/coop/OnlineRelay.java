@@ -5,12 +5,10 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
-import java.security.cert.CertificateFactory;
-import java.util.Objects;
+import com.mrtgames.core.network.RelayConnection;
 
 /** Хост передаёт один кадр на всех ведомых. Отправка и приём независимы от отрисовки. */
 final class OnlineRelay {
-    private static final String HOST = "217.196.103.47";
     private final CoopRoom room;
     private final Socket socket;
     private final DataInputStream in;
@@ -24,29 +22,7 @@ final class OnlineRelay {
     static SSLSocket connect(String invite) throws IOException, GeneralSecurityException {
         if (!invite.isEmpty() && !invite.matches("[A-HJ-NP-Z2-9]{8}"))
             throw new IOException("Invalid room code");
-        var trust = KeyStore.getInstance("PKCS12");
-        trust.load(null, null);
-        try (var pem = Objects.requireNonNull(OnlineRelay.class.getResourceAsStream("/galaxy-relay.pem"))) {
-            trust.setCertificateEntry("relay", CertificateFactory.getInstance("X.509").generateCertificate(pem));
-        }
-        var manager = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-        manager.init(trust);
-        var context = SSLContext.getInstance("TLS");
-        context.init(null, manager.getTrustManagers(), null);
-        var socket = (SSLSocket) context.getSocketFactory().createSocket();
-        try {
-            var params = socket.getSSLParameters();
-            params.setEndpointIdentificationAlgorithm("HTTPS");
-            socket.setSSLParameters(params);
-            socket.connect(new InetSocketAddress(HOST, 443), 6000);
-            socket.setSoTimeout(6000);
-            socket.setTcpNoDelay(true);
-            socket.startHandshake();
-            return socket;
-        } catch (IOException e) {
-            socket.close();
-            throw e;
-        }
+        return RelayConnection.open();
     }
 
     OnlineRelay(CoopRoom room,String invite,Socket socket) throws IOException {

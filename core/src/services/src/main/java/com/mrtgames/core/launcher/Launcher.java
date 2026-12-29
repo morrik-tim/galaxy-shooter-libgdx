@@ -9,13 +9,9 @@ import com.badlogic.gdx.files.FileHandle;
 import com.mrtgames.core.coop.GameDataDirectory;
 import com.mrtgames.core.coop.Diagnostics;
 import java.io.IOException;
-import java.nio.channels.FileChannel;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import com.mrtgames.core.update.GitHubUpdateChecker;
+import com.mrtgames.core.update.ProfileLock;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
-import java.util.Locale;
-import java.util.UUID;
 
 /** Создаёт окно LWJGL3 и запускает основной LibGDX-класс игры. */
 public final class Launcher {
@@ -28,21 +24,20 @@ public final class Launcher {
             System.setProperty("java.net.useSystemProxies", "true");
         GameDataDirectory.loadChannel();
         boolean windows = System.getProperty("os.name", "").startsWith("Windows");
-        boolean recovering = java.util.Arrays.asList(args).contains("--recover-once");
         boolean gameStarted = false;
         if (windows) com.mrtgames.core.screens.settings.VersionMenu.configure(new GitHubUpdateChecker());
         // Игра и помощник Windows по очереди владеют одним профилем. Другие установки независимы.
-        try (var channel = openSession(sessionId()); var lock = channel.tryLock(0, 1, false)) {
+        try (var channel = ProfileLock.open(); var lock = channel.tryLock(0, 1, false)) {
             if (lock == null) {
                 showLaunchError("Эта копия Galaxy Shooter уже запущена или обновляется.");
                 return;
             }
-            if (recovering || !windows || GitHubUpdateChecker.checkAndUpdate()) {
+            if (!windows || GitHubUpdateChecker.checkAndUpdate()) {
                 gameStarted = true;
                 runGame();
             }
         } catch (RuntimeException | LinkageError failure) {
-            if (gameStarted) com.mrtgames.core.coop.CrashQueue.record(failure);
+            if (gameStarted) com.mrtgames.core.diagnostics.CrashQueue.record(failure);
             String report = "";
             try {
                 report = "\nДиагностика сохранена в\n" + Diagnostics.crash(failure);
@@ -63,16 +58,6 @@ public final class Launcher {
         javax.swing.JOptionPane.showOptionDialog(null, message, "Galaxy Shooter",
                 javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.ERROR_MESSAGE,
                 null, new Object[]{"Закрыть"}, "Закрыть");
-    }
-
-    static String sessionId() {
-        String path = GameDataDirectory.resolve("progress.sav").toAbsolutePath().normalize().toString();
-        return UUID.nameUUIDFromBytes(path.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8)).toString();
-    }
-
-    static FileChannel openSession(String id) throws IOException {
-        var folder = Files.createDirectories(Path.of(System.getProperty("java.io.tmpdir"), "GalaxyShooter-updater"));
-        return FileChannel.open(folder.resolve(id + ".lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
     }
 
     private static void runGame() {

@@ -1,5 +1,8 @@
-package com.mrtgames.core.coop;
+package com.mrtgames.core.verification.balance;
 
+import com.mrtgames.core.coop.GameDataDirectory;
+import com.mrtgames.core.coop.SimulationFixture;
+import com.mrtgames.core.coop.GameMode;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Loadout.*;
@@ -26,7 +29,7 @@ public final class BuildBalance {
     public static void main(String[] args) {
         if (!GameDataDirectory.resolve("progress.sav").getParent().endsWith("build-balance"))
             throw new IllegalStateException("Нужна изолированная папка");
-        var sim=new GamePanel().initializeRun(new ProgressSave());
+        var sim=SimulationFixture.start(new ProgressSave());
         for (var mode : GameMode.values()) {
             while (getSelectedMode()!=mode) toggleSelectedMode();
             for (var set : SetName.values()) {

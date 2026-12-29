@@ -1,5 +1,7 @@
 package com.mrtgames.core.coop;
 
+import com.mrtgames.core.ranking.OnlineScores;
+import com.mrtgames.core.diagnostics.CrashQueue;
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.InputProcessor;

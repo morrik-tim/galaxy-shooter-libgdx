@@ -1,4 +1,4 @@
-package com.mrtgames.core.launcher;
+package com.mrtgames.core.update;
 
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
@@ -28,7 +28,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Проверяет публичный GitHub-релиз и при согласии устанавливает новую версию. */
-final class GitHubUpdateChecker implements VersionMenu.Source {
+public final class GitHubUpdateChecker implements VersionMenu.Source {
     private static final URI LATEST_RELEASE_URI = URI.create(
             "https://api.github.com/repos/morrik-tim/galaxy-shooter-libgdx/releases/latest");
     private static final String RELEASE_DOWNLOAD_BASE =
@@ -50,7 +50,7 @@ final class GitHubUpdateChecker implements VersionMenu.Source {
      * Возвращает true, если нужно продолжить обычный запуск игры.
      * Проверка выполняется только у установленной версии, не из IDE или Gradle.
      */
-    static boolean checkAndUpdate() {
+    public static boolean checkAndUpdate() {
         // Переносная тестовая сборка не должна запускать установщик стабильной версии.
         if (!new GitHubUpdateChecker().installed()) return true;
 
@@ -123,7 +123,7 @@ final class GitHubUpdateChecker implements VersionMenu.Source {
         long wrapperPid = game.parent().filter(parent -> parent.info().command()
                 .map(Path::of).filter(launcher::equals).isPresent()).map(ProcessHandle::pid).orElse(0L);
         new ProcessBuilder(helper.toString(), installer.toString(), root.toString(), version,
-                Long.toString(game.pid()), Long.toString(wrapperPid), expectedDigest, Launcher.sessionId())
+                Long.toString(game.pid()), Long.toString(wrapperPid), expectedDigest, ProfileLock.sessionId())
                 .directory(cache.toFile()).start();
     }
 

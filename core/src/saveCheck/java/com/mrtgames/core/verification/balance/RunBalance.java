@@ -1,5 +1,8 @@
-package com.mrtgames.core.coop;
+package com.mrtgames.core.verification.balance;
 
+import com.mrtgames.core.coop.GameDataDirectory;
+import com.mrtgames.core.coop.SimulationFixture;
+import com.mrtgames.core.coop.GameMode;
 import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.entities.player.progression.Loadout;
@@ -26,8 +29,8 @@ public final class RunBalance {
         if (!GameDataDirectory.resolve("progress.sav").getParent().endsWith("run-balance"))
             throw new IllegalStateException("Нужна отдельная папка теста");
         var profile = new ProgressSave();
-        var sim = new GamePanel().initializeRun(profile);
-        resizeArena(1920, 1080);
+        var sim = SimulationFixture.start(profile);
+        SimulationFixture.resize(1920, 1080);
         for (var mode : GameMode.values()) {
             while (getSelectedMode() != mode) toggleSelectedMode();
             for (int i = 0; i < SAMPLES; i++) for (int build = 0; build < 3; build++) {

@@ -64,7 +64,7 @@ final class CoopDirectory {
         while (!closed) {
             try {
                 if (page.equals("idle")) { Thread.sleep(250); continue; }
-                try (var socket=OnlineRelay.connect("")) {
+                try (var socket=com.mrtgames.core.network.RelayConnection.open()) {
                     var out=new DataOutputStream(socket.getOutputStream());
                     var in=new BufferedReader(new InputStreamReader(socket.getInputStream(),StandardCharsets.UTF_8));
                     out.writeBytes("GSDB");

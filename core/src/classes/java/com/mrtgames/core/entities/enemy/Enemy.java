@@ -40,6 +40,7 @@ public class Enemy {
     public BossEncounter boss() { return boss; }
     private final int maxHealth;
     private int burnTicks, burnClock, burnDamage, chillTicks, overloadTicks;
+    private RunStats burnSource;
     private static final int SECOND = CombatClock.TICKS_PER_SECOND;
     private int impulseTicks, corrosionTicks, corrosionClock, shockCooldown;
     private static final Color ACID = new Color(0xbafa38);
@@ -217,7 +218,11 @@ public class Enemy {
     public void ignite(int tickDamage) {
         if (!dead && !shielded()) {
             if (!burning()) burnClock = SECOND;
-            burnDamage = burning() ? Math.max(burnDamage,tickDamage) : tickDamage;
+            // Слабый или равный повторный поджог только продлевает действующий эффект.
+            if (!burning() || tickDamage > burnDamage) {
+                burnDamage = tickDamage;
+                burnSource = GamePanel.player.progress().stats();
+            }
             burnTicks = 4 * SECOND;
         }
     }
@@ -231,8 +236,9 @@ public class Enemy {
                 int loss = Math.min(health, burnDamage);
                 health -= loss;
                 dead = health <= 0;
-                GamePanel.player.progress().stats().add(RunStats.Key.FIRE, loss);
+                if (burnSource != null) burnSource.add(RunStats.Key.FIRE, loss);
             }
+            if (burnTicks == 0 || dead) burnSource = null;
         }
         if (shockCooldown > 0) shockCooldown--;
         if (corrosionTicks > 0) {

@@ -5,6 +5,7 @@ import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.entities.enemy.BossEncounter;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.entities.player.Player;
+import com.mrtgames.core.entities.player.progression.RunStats;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.entities.player.progression.MissileSpec;
@@ -261,7 +262,31 @@ public final class CollisionCheck {
         };
     }
 
+    private static void fireAttribution() {
+        var first = player;
+        var second = new Player();
+        var target = missileTarget(100, ShipSpec.Boss.NONE, false);
+        var fire = RunStats.Key.FIRE;
+        long before = first.progress().stats().get(fire);
+        target.ignite(9);
+        try {
+            player = second;
+            target.ignite(2);
+            for (int i=0;i<60;i++) target.update();
+            check(first.progress().stats().get(fire)==before+9 && second.progress().stats().get(fire)==0,
+                    "Слабый поджог не перехватывает урон первого пилота");
+            target.ignite(12);
+            player = first;
+            for (int i=0;i<60;i++) target.update();
+            check(first.progress().stats().get(fire)==before+9 && second.progress().stats().get(fire)==12,
+                    "Урон усиленного пожара получает второй пилот");
+        } finally {
+            player = first;
+        }
+    }
+
     private static void ammunition() {
+        fireAttribution();
         var core = BossEncounter.Part.CORE;
         for (var round : new Loadout.Part[]{Loadout.Part.IMPULSE, Loadout.Part.CORROSIVE}) {
             var gear = Loadout.STOCK.with(Loadout.Slot.NOSE, round);

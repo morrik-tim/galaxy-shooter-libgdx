@@ -47,9 +47,20 @@ public final class CrashQueue {
             try (var files=Files.list(DIR)) {
                 if (files.limit(12).count()>=12) return;
             }
-            Files.writeString(DIR.resolve(id+".pending"),packet,StandardOpenOption.CREATE_NEW);
+            Path path = DIR.resolve(id + ".pending");
+            Files.writeString(path, packet, StandardOpenOption.CREATE_NEW);
+            // Основной обработчик очереди к моменту сбоя уже может быть остановлен.
+            var upload = new Thread(() -> {
+                try {
+                    send(path, packet);
+                } catch (Exception offline) {
+                    // Без подтверждения файл останется до следующего запуска.
+                }
+            }, "crash-final-upload");
+            upload.setDaemon(true);
+            upload.start();
         } catch (IOException | RuntimeException | LinkageError ignored) {
-            // Очередь не должна мешать перезапуску.
+            // Очередь не должна мешать завершению игры.
         }
     }
 
@@ -63,18 +74,24 @@ public final class CrashQueue {
                 if (!PACKET.matcher(packet).matches()) continue;
                 String id=packet.substring(0,32);
                 if (!path.getFileName().toString().equals(id+".pending")) continue;
-                try (var socket=RelayConnection.open()) {
-                    if (!Diagnostics.automatic || worker.isShutdown()) return;
-                    var out=socket.getOutputStream();
-                    out.write(("GSC100000000"+packet+"\n").getBytes(StandardCharsets.US_ASCII));
-                    out.flush();
-                    var reply=socket.getInputStream().readNBytes(33);
-                    if ((id+"\n").equals(new String(reply,StandardCharsets.US_ASCII))) Files.deleteIfExists(path);
-                }
+                send(path, packet);
                 return;
             }
         } catch (Exception offline) {
             // Повторяем с тем же идентификатором после восстановления связи.
+        }
+    }
+
+    private static void send(Path path, String packet) throws Exception {
+        if (!Diagnostics.automatic || Thread.currentThread().isInterrupted()) return;
+        try (var socket = RelayConnection.open()) {
+            if (!Diagnostics.automatic || Thread.currentThread().isInterrupted()) return;
+            var out = socket.getOutputStream();
+            out.write(("GSC100000000" + packet + "\n").getBytes(StandardCharsets.US_ASCII));
+            out.flush();
+            var reply = socket.getInputStream().readNBytes(33);
+            if ((packet.substring(0, 32) + "\n").equals(new String(reply, StandardCharsets.US_ASCII)))
+                Files.deleteIfExists(path);
         }
     }
 

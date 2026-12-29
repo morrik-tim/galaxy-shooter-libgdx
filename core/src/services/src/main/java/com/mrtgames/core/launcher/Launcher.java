@@ -38,16 +38,13 @@ public final class Launcher {
             }
         } catch (RuntimeException | LinkageError failure) {
             if (gameStarted) com.mrtgames.core.diagnostics.CrashQueue.record(failure);
-            String report = "";
             try {
-                report = "\nДиагностика сохранена в\n" + Diagnostics.crash(failure);
+                Diagnostics.crash(failure);
             } catch (IOException | RuntimeException | LinkageError unavailable) {
                 failure.addSuppressed(unavailable);
             }
             failure.printStackTrace();
-            showLaunchError("Извините, игра столкнулась со сбоем.\n"
-                    + "Технический отчёт сохранён. Мы постараемся исправить проблему.\n"
-                    + "Можно закрыть это окно и запустить игру снова." + report);
+            CrashDialog.show();
             System.exit(1);
         } catch (IOException error) {
             showLaunchError("Не удалось заблокировать профиль: " + error.getMessage());

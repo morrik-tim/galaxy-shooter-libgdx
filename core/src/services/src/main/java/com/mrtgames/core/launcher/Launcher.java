@@ -49,37 +49,20 @@ public final class Launcher {
             } catch (IOException | RuntimeException | LinkageError unavailable) {
                 failure.addSuppressed(unavailable);
             }
-            // Блокировка профиля уже снята. Новый процесс начинает с меню без повтора матча.
-            if (gameStarted && !recovering && restartPackage()) {
-                System.exit(0);
-                return;
-            }
             failure.printStackTrace();
-            showLaunchError((recovering ? "Игра повторно остановилась. Автоперезапуск отключён до следующего запуска."
-                    : "Игра остановлена.") + report);
+            showLaunchError("Извините, игра столкнулась со сбоем.\n"
+                    + "Технический отчёт сохранён. Мы постараемся исправить проблему.\n"
+                    + "Можно закрыть это окно и запустить игру снова." + report);
             System.exit(1);
         } catch (IOException error) {
             showLaunchError("Не удалось заблокировать профиль: " + error.getMessage());
         }
     }
 
-    private static boolean restartPackage() {
-        String launcher = System.getProperty("jpackage.app-path");
-        if (launcher == null) launcher = System.getProperty("galaxy.linuxLauncher");
-        if (launcher == null || launcher.isBlank()) return false;
-        try {
-            Path executable = Path.of(launcher);
-            if (!executable.isAbsolute() || !Files.isRegularFile(executable)) return false;
-            new ProcessBuilder(executable.toString(), "--recover-once").start();
-            return true;
-        } catch (IOException | RuntimeException unavailable) {
-            return false;
-        }
-    }
-
     private static void showLaunchError(String message) {
-        javax.swing.JOptionPane.showMessageDialog(null, message, "Galaxy Shooter",
-                javax.swing.JOptionPane.WARNING_MESSAGE);
+        javax.swing.JOptionPane.showOptionDialog(null, message, "Galaxy Shooter",
+                javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.ERROR_MESSAGE,
+                null, new Object[]{"Закрыть"}, "Закрыть");
     }
 
     static String sessionId() {

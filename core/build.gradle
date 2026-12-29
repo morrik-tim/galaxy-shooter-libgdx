@@ -8,7 +8,8 @@ dependencies {
     api "com.badlogicgames.gdx:gdx:$gdxVersion"
 }
 
-sourceSets.main.resources.srcDirs += rootProject.file('assets')
+sourceSets.main.java.srcDirs = ['src/classes/java']
+sourceSets.main.resources.srcDirs = ['src/classes/resources', rootProject.file('assets')]
 // Окна установщика берут фон напрямую из assets. В игре космос рисуется процедурно.
 sourceSets.main.resources.exclude 'com/mrtGames/res/img/space-flythrough-background.gif'
 
@@ -31,7 +32,7 @@ tasks.named('check') { dependsOn 'checkSaves' }
 tasks.register('profileSimulation', JavaExec) {
     group = 'verification'
     classpath = sourceSets.saveCheck.runtimeClasspath
-    mainClass = 'com.mrtgames.core.main.SimulationProfile'
+    mainClass = 'com.mrtgames.core.coop.SimulationProfile'
     if (providers.gradleProperty('profileGrid').isPresent()) args 'grid'
     else if (providers.gradleProperty('profileAI').isPresent()) args 'ai'
     else if (providers.gradleProperty('profileAllocations').isPresent()) args 'allocations'
@@ -59,7 +60,7 @@ tasks.register('checkBuildBalance', JavaExec) {
     systemProperty 'galaxy.experimental', 'true'
     group = 'verification'
     classpath = sourceSets.saveCheck.runtimeClasspath
-    mainClass = 'com.mrtgames.core.main.BuildBalance'
+    mainClass = 'com.mrtgames.core.coop.BuildBalance'
     workingDir layout.buildDirectory.dir('build-balance').get().asFile
     doFirst { workingDir.mkdirs() }
 }
@@ -69,7 +70,7 @@ tasks.register('checkRuns', JavaExec) {
     systemProperty 'galaxy.lastWave', providers.gradleProperty('lastWave').getOrElse('400')
     systemProperty 'galaxy.samples', providers.gradleProperty('samples').getOrElse('4')
     classpath = sourceSets.saveCheck.runtimeClasspath
-    mainClass = 'com.mrtgames.core.main.RunBalance'
+    mainClass = 'com.mrtgames.core.coop.RunBalance'
     workingDir layout.buildDirectory.dir('run-balance').get().asFile
     doFirst { workingDir.mkdirs() }
 }

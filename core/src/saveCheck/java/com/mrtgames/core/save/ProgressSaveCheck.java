@@ -10,10 +10,10 @@ import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
-import com.mrtgames.core.main.ArenaCheck;
-import com.mrtgames.core.main.GameMode;
-import com.mrtgames.core.main.GamePanel;
-import com.mrtgames.core.main.PauseCheck;
+import com.mrtgames.core.coop.ArenaCheck;
+import com.mrtgames.core.coop.GameMode;
+import com.mrtgames.core.coop.GamePanel;
+import com.mrtgames.core.coop.PauseCheck;
 import com.mrtgames.core.save.ProgressSave.Checkpoint;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Loadout.Part;
@@ -247,7 +247,7 @@ public final class ProgressSaveCheck {
             }
             checkHullLinksAndBreach(file);
             PauseCheck.run(new ProgressSave(file));
-            com.mrtgames.core.main.BossRunCheck.run(() -> new ProgressSave(file));
+            com.mrtgames.core.coop.BossRunCheck.run(() -> new ProgressSave(file));
             System.out.println("ProgressSave checks passed");
         } finally {
             Files.deleteIfExists(legacy);

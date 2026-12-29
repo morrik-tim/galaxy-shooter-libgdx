@@ -44,9 +44,9 @@ jobs:
         shell: pwsh
         run: |
           $channel = if ($env:GITHUB_REF_NAME -clike 'lab-v*' -or $env:GITHUB_REF_NAME -eq 'lab') { 'experimental' } else { 'stable' }
-          .\lwjgl3\package-windows.ps1 -Channel $channel -JdkHome $env:JAVA_HOME -WixHome ''
+          .\core\src\services\package-windows.ps1 -Channel $channel -JdkHome $env:JAVA_HOME -WixHome ''
           $base = "Galaxy-Shooter-${{ steps.version.outputs.number }}"
-          Set-Location lwjgl3/build/distributions
+          Set-Location core/src/services/build/distributions
           $exe = "$base-Setup.exe"
           $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $exe`n" | Set-Content "$base-SHA256.txt" -Encoding ascii -NoNewline
@@ -55,8 +55,8 @@ jobs:
         with:
           name: windows-x64
           path: |
-            lwjgl3/build/distributions/Galaxy-Shooter-${{ steps.version.outputs.number }}-Setup.exe
-            lwjgl3/build/distributions/Galaxy-Shooter-${{ steps.version.outputs.number }}-SHA256.txt
+            core/src/services/build/distributions/Galaxy-Shooter-${{ steps.version.outputs.number }}-Setup.exe
+            core/src/services/build/distributions/Galaxy-Shooter-${{ steps.version.outputs.number }}-SHA256.txt
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

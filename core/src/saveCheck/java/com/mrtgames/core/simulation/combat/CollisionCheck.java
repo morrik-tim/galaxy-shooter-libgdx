@@ -9,7 +9,7 @@ import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.entities.player.progression.MissileSpec;
 import com.mrtgames.core.entities.player.progression.RunStats;
-import com.mrtgames.core.main.GameMode;
+import com.mrtgames.core.coop.GameMode;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.spawning.rivals.RivalFleet;
@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.Random;
 import java.util.Set;
 
-import static com.mrtgames.core.main.GamePanel.*;
+import static com.mrtgames.core.coop.GamePanel.*;
 import static com.mrtgames.core.entities.enemy.BossEncounter.Part.MISS;
 
 /** Эталон — полный перебор в порядке списка, включая края поля и границы бортовых модулей. */

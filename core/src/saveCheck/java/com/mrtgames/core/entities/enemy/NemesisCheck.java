@@ -2,7 +2,7 @@ package com.mrtgames.core.entities.enemy;
 
 import com.mrtgames.core.entities.player.Player;
 import com.mrtgames.core.entities.player.progression.Loadout.Part;
-import com.mrtgames.core.main.GamePanel;
+import com.mrtgames.core.coop.GamePanel;
 import com.mrtgames.core.spawning.CreateNewEnemies;
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.spawning.rivals.Rival;
@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Set;
 
 import static com.mrtgames.core.entities.enemy.BossEncounter.Part.CORE;
-import static com.mrtgames.core.main.GamePanel.enemies;
+import static com.mrtgames.core.coop.GamePanel.enemies;
 
 /** Проверяем живые попадания, отложенный выстрел и единственный резерв отряда. */
 public final class NemesisCheck {

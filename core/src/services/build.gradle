@@ -1,0 +1,131 @@
+plugins { id 'application' }
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+
+dependencies {
+    implementation project(':core')
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
+    runtimeOnly "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+}
+
+application {
+    mainClass = 'com.mrtgames.core.launcher.Launcher'
+}
+
+tasks.named('run') {
+    workingDir = rootProject.projectDir
+}
+
+// Для проверки кооператива из IDE без переключения установленного канала.
+tasks.register('runLab', JavaExec) {
+    group = 'application'
+    description = 'Запустить Galaxy Shooter Lab с сетевым лобби'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = application.mainClass
+    workingDir = rootProject.projectDir
+    systemProperty 'galaxy.experimental', 'true'
+    systemProperty 'galaxy.releaseChannel', 'experimental'
+}
+
+// Локальные проверки загрузчика без обращения к GitHub и запуска установщика.
+sourceSets {
+    desktopCheck {
+        java.srcDir "src/updateCheck/java"
+        compileClasspath += sourceSets.main.runtimeClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
+}
+tasks.register('checkUpdates', JavaExec) {
+    classpath = sourceSets.desktopCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.launcher.UpdateCheck'
+}
+tasks.named('check') { dependsOn 'checkUpdates' }
+
+// На Windows компилируем тот же код восстановления, который запускается после MSI.
+if (System.getProperty('os.name').startsWith('Windows')) {
+    def framework = new File(System.getenv('WINDIR'), 'Microsoft.NET/Framework64/v4.0.30319')
+    def probe = layout.buildDirectory.file('updateCheck/ProfileCheck.exe').get().asFile
+    tasks.register('compileProfileCheck', Exec) {
+        def sources = files('windows/UpdateInstaller.cs', 'windows/MsiPayload.cs',
+                'windows/GameWindow.cs', 'src/updateCheck/windows/ProfileCheck.cs')
+        inputs.files sources
+        outputs.file probe
+        doFirst { probe.parentFile.mkdirs() }
+        executable new File(framework, 'csc.exe')
+        args '/nologo', '/codepage:65001', '/main:ProfileCheck', "/out:${probe}", '/reference:System.Xaml.dll'
+        for (def assembly : ['PresentationFramework', 'PresentationCore', 'WindowsBase']) {
+            args "/reference:${framework}/WPF/${assembly}.dll"
+        }
+        args sources.files
+    }
+    tasks.register('checkWindowsRecovery', Exec) {
+        dependsOn 'compileProfileCheck'
+        executable probe
+    }
+    tasks.named('check') { dependsOn 'checkWindowsRecovery' }
+}
+
+// Требует графического сеанса. Используем классы core напрямую, чтобы профиль остался в тестовой папке.
+tasks.register('checkGraphics', JavaExec) {
+    dependsOn ':core:classes'
+    classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.launcher.GraphicsCheck'
+    workingDir layout.buildDirectory.dir('graphics-check').get().asFile
+    doFirst { workingDir.mkdirs() }
+}
+
+// Отдельный профиль и скрытое окно, запуск только вручную.
+tasks.register('profileGraphics', JavaExec) {
+    group = 'verification'
+    dependsOn ':core:classes'
+    classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.coop.GraphicsProfile'
+    if (providers.gradleProperty('memoryCycles').isPresent()) {
+        systemProperty 'galaxy.memoryCycles', providers.gradleProperty('memoryCycles').get()
+        systemProperty 'galaxy.memoryCombat', providers.gradleProperty('memoryCombat').isPresent()
+        jvmArgs '-Xms128m', '-Xmx256m', '-XX:NativeMemoryTracking=summary'
+    }
+    if (providers.gradleProperty('limitedJvm').isPresent()) {
+        jvmArgs '-Xms64m', '-Xmx128m', '-XX:ActiveProcessorCount=2'
+    }
+    systemProperty 'galaxy.soakSeconds', providers.gradleProperty('soakSeconds').getOrElse('0')
+    systemProperty 'galaxy.qualitySweep', providers.gradleProperty('qualitySweep').isPresent()
+    workingDir layout.buildDirectory.dir('graphics-profile').get().asFile
+    doFirst { workingDir.mkdirs() }
+}
+
+// Изолированное сравнение слоя искр в скрытом окне OpenGL.
+tasks.register('profileParticles', JavaExec) {
+    group = 'verification'
+    dependsOn ':core:classes'
+    classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.rendering.sprites.ParticleProfile'
+    workingDir layout.buildDirectory.dir('particle-profile').get().asFile
+    doFirst { workingDir.mkdirs() }
+}
+
+// Проверка сетевой комнаты через ретранслятор.
+tasks.register('coopLab', JavaExec) {
+    group = 'verification'
+    dependsOn ':core:classes'
+    classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.coop.CoopProbe'
+    workingDir layout.buildDirectory.dir('coop-lab').get().asFile
+    doFirst { workingDir.mkdirs() }
+}
+
+// Снимки для сравнения с кооперативом. Для каждого размера создаётся свой контекст OpenGL.
+def soloFrames = [[1920,1080], [1024,768], [480,900]].collect { size ->
+    def resolution = size.join('x')
+    tasks.register("soloReference${resolution}", JavaExec) {
+        dependsOn ':core:classes'
+        classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
+        mainClass = 'com.mrtgames.core.coop.SoloReference'
+        args size
+        workingDir layout.buildDirectory.dir("solo-reference/${resolution}").get().asFile
+        doFirst { workingDir.mkdirs() }
+    }
+}
+tasks.register('soloReference') { dependsOn soloFrames }

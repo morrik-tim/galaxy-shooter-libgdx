@@ -11,6 +11,8 @@ import socket
 import ssl
 import struct
 import time
+import urllib.error
+import urllib.request
 
 rooms = {}
 online = {}
@@ -18,6 +20,7 @@ pin_failures = {}
 connections = collections.Counter()
 attempts = {}
 report_limits = {}
+issue_inflight = set()
 alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
@@ -247,31 +250,118 @@ def scores(request):
         return {"rows":[dict(name=n, score=s, wave=w, mine=bool(m)) for n,s,w,m in rows]}
 
 
+def _github_token():
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if token:
+        return token
+    directory = os.environ.get("CREDENTIALS_DIRECTORY", "")
+    if directory:
+        try:
+            with open(os.path.join(directory, "github_token"), encoding="ascii") as stream:
+                return stream.read().strip()
+        except OSError:
+            pass
+    return ""
+
+
+def publish_crash_issue(report):
+    token = _github_token()
+    repository = os.environ.get("GITHUB_REPOSITORY", "morrik-tim/galaxy-shooter-libgdx")
+    if not token or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        return ""
+    title = "[auto-crash] {} {} · {}".format(report["version"], report["kind"], report["os"])
+    body = "\n".join((
+        "Автоматический отчёт Galaxy Shooter. Полные сохранения и пользовательские файлы не отправлялись.",
+        "",
+        "- Канал: `{channel}`",
+        "- Версия: `{version}`",
+        "- ОС: `{os}` / `{arch}`",
+        "- Java: `{java}`",
+        "- Исключение: `{kind}`",
+        "- Место: `{site}`",
+        "- Событий: `{hits}`",
+        "- Последний отчёт (UTC): `{last_seen}`",
+    )).format(**report)
+    data = json.dumps({"title": title, "body": body}).encode("utf-8")
+    request = urllib.request.Request(
+        "https://api.github.com/repos/{}/issues".format(repository), data=data,
+        headers={"Accept":"application/vnd.github+json", "Authorization":"Bearer "+token,
+                 "User-Agent":"Galaxy-Shooter-Relay", "X-GitHub-Api-Version":"2022-11-28"})
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            result=json.loads(response.read().decode("utf-8"))
+            return result.get("html_url", "")
+    except (OSError, ValueError, urllib.error.HTTPError):
+        return ""
+
+
+def mark_issue(report, url):
+    if not url:
+        return
+    path = os.path.join(os.environ["STATE_DIRECTORY"], "crashes.db")
+    with closing(sqlite3.connect(path, timeout=2)) as db, db:
+        db.execute("UPDATE reports SET issue_url=? WHERE channel=? AND version=? AND kind=? AND site=?",
+                   (url, report["channel"], report["version"], report["kind"], report["site"]))
+
+
 def record_crash(packet):
     # Не принимаем от клиента произвольный текст, вложения, пути или данные профиля.
-    event, channel, version, kind, site = packet.split("\t")
+    fields=packet.split("\t")
+    if len(fields)==5:
+        event, channel, version, kind, site = fields
+        os_name=arch=java="unknown"
+    elif len(fields)==8:
+        event, channel, version, kind, site, os_name, arch, java = fields
+    else:
+        raise ValueError()
     if not (re.fullmatch("[a-f0-9]{32}", event) and channel in ("stable", "lab")
             and re.fullmatch(r"[0-9]{1,4}(?:\.[0-9]{1,4}){2}", version)
             and re.fullmatch(r"[A-Za-z0-9_$]{1,80}", kind)
-            and re.fullmatch(r"com\.mrtgames\.[A-Za-z0-9_$.]{1,150}:[0-9]{1,7}", site)):
+            and re.fullmatch(r"com\.mrtgames\.[A-Za-z0-9_$.]{1,150}:[0-9]{1,7}", site)
+            and re.fullmatch(r"[A-Za-z0-9_.-]{1,48}", os_name)
+            and re.fullmatch(r"[A-Za-z0-9_.-]{1,24}", arch)
+            and re.fullmatch(r"[A-Za-z0-9_.-]{1,24}", java)):
         raise ValueError()
     path = os.path.join(os.environ["STATE_DIRECTORY"], "crashes.db")
     with closing(sqlite3.connect(path, timeout=2)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         db.execute("""CREATE TABLE IF NOT EXISTS reports (
             id INTEGER PRIMARY KEY, channel TEXT, version TEXT, kind TEXT, site TEXT,
-            hits INTEGER, last_seen INTEGER, UNIQUE(channel,version,kind,site))""")
+            hits INTEGER, last_seen INTEGER, issue_url TEXT DEFAULT '',
+            UNIQUE(channel,version,kind,site))""")
+        columns={row[1] for row in db.execute("PRAGMA table_info(reports)")}
+        if "issue_url" not in columns:
+            db.execute("ALTER TABLE reports ADD COLUMN issue_url TEXT DEFAULT ''")
         db.execute("CREATE TABLE IF NOT EXISTS received (event TEXT UNIQUE)")
         if not db.execute("INSERT OR IGNORE INTO received VALUES (?)", (event,)).rowcount:
-            return event
+            return event, None
         db.execute("DELETE FROM received WHERE rowid <= last_insert_rowid()-16384")
-        db.execute("""INSERT INTO reports(channel,version,kind,site,hits,last_seen)
-            VALUES (?,?,?,?,1,?) ON CONFLICT(channel,version,kind,site)
+        db.execute("""INSERT INTO reports(channel,version,kind,site,hits,last_seen,issue_url)
+            VALUES (?,?,?,?,1,?,'') ON CONFLICT(channel,version,kind,site)
             DO UPDATE SET hits=hits+1,last_seen=excluded.last_seen""",
                    (channel, version, kind, site, int(time.time())))
+        row=db.execute("""SELECT hits,last_seen,issue_url FROM reports
+                        WHERE channel=? AND version=? AND kind=? AND site=?""",
+                       (channel,version,kind,site)).fetchone()
         db.execute("""DELETE FROM reports WHERE id IN
             (SELECT id FROM reports ORDER BY last_seen DESC,id DESC LIMIT -1 OFFSET 1024)""")
-    return event
+    report={"channel":channel,"version":version,"kind":kind,"site":site,
+            "os":os_name,"arch":arch,"java":java,"hits":row[0],
+            "last_seen":time.strftime("%Y-%m-%d %H:%M:%S",time.gmtime(row[1]))}
+    return event, (report if not row[2] else None)
+
+
+async def publish_crash(report):
+    key=(report["channel"],report["version"],report["kind"],report["site"])
+    if key in issue_inflight:
+        return
+    issue_inflight.add(key)
+    try:
+        url=await asyncio.to_thread(publish_crash_issue,report)
+        if url:
+            await asyncio.to_thread(mark_issue,report,url)
+    finally:
+        issue_inflight.discard(key)
 
 
 async def session(reader, writer):
@@ -300,12 +390,14 @@ async def session(reader, writer):
                 return
             report_limits[ip] = now + 10
             line = await asyncio.wait_for(reader.readline(), 5)
-            if not line.endswith(b"\n") or len(line) > 321:
+            if not line.endswith(b"\n") or len(line) > 512:
                 return
             try:
-                event = await asyncio.to_thread(record_crash, line[:-1].decode("ascii"))
+                event, report = await asyncio.to_thread(record_crash, line[:-1].decode("ascii"))
             except sqlite3.Error:
                 return
+            if report:
+                asyncio.create_task(publish_crash(report))
             writer.write(event.encode("ascii")+b"\n")
             await asyncio.wait_for(writer.drain(), 5)
             return

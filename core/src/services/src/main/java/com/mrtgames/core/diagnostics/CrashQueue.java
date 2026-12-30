@@ -16,7 +16,8 @@ public final class CrashQueue {
     private static final Path DIR=GameDataDirectory.resolve("crash-queue");
     private static final Pattern PACKET=Pattern.compile(
             "[a-f0-9]{32}\\t(lab|stable)\\t[0-9]{1,4}(?:\\.[0-9]{1,4}){2}\\t[A-Za-z0-9_$]{1,80}"
-            +"\\tcom\\.mrtgames\\.[A-Za-z0-9_$.]{1,150}:[0-9]{1,7}");
+            +"\\tcom\\.mrtgames\\.[A-Za-z0-9_$.]{1,150}:[0-9]{1,7}"
+            +"\\t[A-Za-z0-9_.-]{1,48}\\t[A-Za-z0-9_.-]{1,24}\\t[A-Za-z0-9_.-]{1,24}");
     private final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor(r -> {
         var thread=new Thread(r,"crash-upload");
         thread.setDaemon(true);
@@ -41,7 +42,10 @@ public final class CrashQueue {
             if (location==null) return;
             String id=UUID.randomUUID().toString().replace("-","");
             String packet=String.join("\t",id,Boolean.getBoolean("galaxy.experimental")?"lab":"stable",
-                    GameVersion.VERSION,root.getClass().getSimpleName(),location);
+                    GameVersion.VERSION,root.getClass().getSimpleName(),location,
+                    safe(System.getProperty("os.name","unknown")),
+                    safe(System.getProperty("os.arch","unknown")),
+                    safe(System.getProperty("java.version","unknown")));
             if (!PACKET.matcher(packet).matches()) return;
             Files.createDirectories(DIR);
             try (var files=Files.list(DIR)) {
@@ -64,12 +68,17 @@ public final class CrashQueue {
         }
     }
 
+    private static String safe(String value) {
+        String normalized=value.replaceAll("[^A-Za-z0-9_.-]", "_");
+        return normalized.isEmpty() ? "unknown" : normalized.substring(0,Math.min(48,normalized.length()));
+    }
+
     private void flush() {
         if (!Diagnostics.automatic) return;
         try (var files=Files.newDirectoryStream(DIR,"*.pending")) {
             for (var path:files) {
                 if (!Diagnostics.automatic || worker.isShutdown()) return;
-                if (!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS) || Files.size(path)>320) continue;
+                if (!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS) || Files.size(path)>512) continue;
                 String packet=Files.readString(path);
                 if (!PACKET.matcher(packet).matches()) continue;
                 String id=packet.substring(0,32);

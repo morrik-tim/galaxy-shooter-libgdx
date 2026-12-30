@@ -26,6 +26,18 @@ tasks.register('checkSaves', JavaExec) {
 }
 tasks.named('check') { dependsOn 'checkSaves' }
 
+tasks.register('checkQuality', JavaExec) {
+    group = 'verification'
+    description = 'Сравнить ход боя при разных настройках графики'
+    classpath = sourceSets.saveCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.verification.profiling.CombatQualityCheck'
+    workingDir layout.buildDirectory.dir('quality-check').get().asFile
+    systemProperty 'galaxy.experimental', 'true'
+    systemProperty 'galaxy.dataDirectory', workingDir.absolutePath
+    doFirst { workingDir.mkdirs() }
+}
+tasks.named('check') { dependsOn 'checkQuality' }
+
 tasks.register('profileSimulation', JavaExec) {
     group = 'verification'
     classpath = sourceSets.saveCheck.runtimeClasspath

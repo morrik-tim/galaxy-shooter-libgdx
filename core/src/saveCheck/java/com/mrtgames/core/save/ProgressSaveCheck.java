@@ -247,6 +247,7 @@ public final class ProgressSaveCheck {
             checkHullLinksAndBreach(file);
             PauseCheck.run(new ProgressSave(file));
             com.mrtgames.core.coop.BossRunCheck.run(() -> new ProgressSave(file));
+            com.mrtgames.core.coop.PayloadCheck.run(() -> new ProgressSave(file));
             System.out.println("ProgressSave checks passed");
         } finally {
             Files.deleteIfExists(legacy);
@@ -637,9 +638,15 @@ public final class ProgressSaveCheck {
     }
 
     private static void checkRelativeThrust() {
+        for (var mode : GameMode.values()) checkRelativeThrust(mode);
+    }
+
+    private static void checkRelativeThrust(GameMode mode) {
         for (int[] facing : new int[][]{{0,-1},{1,0},{0,1},{-1,0}}) {
             for (int key = 0; key < 4; key++) {
                 var pilot = new Player();
+                pilot.resetForNewRun(mode);
+                pilot.setWorldRelative(false);
                 int x = pilot.getX(), y = pilot.getY();
                 GamePanel.mouseX = x + 120 * facing[0];
                 GamePanel.mouseY = y + 3 + 120 * facing[1];
@@ -656,7 +663,7 @@ public final class ProgressSaveCheck {
                     case 1 -> forward < 0;
                     case 2 -> right > 0;
                     default -> right < 0;
-                }, "Тяга относительно корабля");
+                }, "Тяга относительно корабля " + mode);
             }
         }
     }

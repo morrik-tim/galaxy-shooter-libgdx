@@ -34,6 +34,7 @@ Java 17, Gradle Wrapper, LibGDX и настольный LWJGL3. Логическ
 | Сохранения и профиль | `.\gradlew.bat :core:checkSaves` |
 | Снаряды, эффекты и синергии | `.\gradlew.bat :core:checkCollisions` |
 | Модули и оборудование | `.\gradlew.bat :core:checkShips` |
+| Сравнение симуляции на HIGH, MEDIUM, LOW и AUTO без OpenGL | `.\gradlew.bat :core:checkQuality` |
 | Обновления | `.\gradlew.bat :lwjgl3:checkUpdates` |
 | Графика при доступном OpenGL | `.\gradlew.bat :lwjgl3:checkGraphics` |
 | Общая регрессия | `.\gradlew.bat :core:check :lwjgl3:check --continue` |

@@ -9,6 +9,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Cursor;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
@@ -331,6 +332,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     @Override
     public void dispose() {
         if (report != null) closeReport();
+        if (crosshairCursor != null) crosshairCursor.dispose();
         legacyEngine.dispose();
         if (ui != null) ui.dispose();
         if (backdropTexture != null) backdropTexture.dispose();
@@ -397,11 +399,37 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     }
 
     private boolean crosshairActive;
+    private Cursor crosshairCursor;
+
+    /** Создаёт одинаковый прицел для Windows и Linux вместо платформенного системного курсора. */
+    private Cursor createCrosshairCursor() {
+        Pixmap pixmap = new Pixmap(24, 24, Pixmap.Format.RGBA8888);
+        pixmap.setColor(0, 0, 0, 0);
+        pixmap.fill();
+        int c = 12;
+        pixmap.setColor(1f, .55f, .12f, 1f);
+        pixmap.drawLine(2, c, 10, c);
+        pixmap.drawLine(14, c, 22, c);
+        pixmap.drawLine(c, 2, c, 10);
+        pixmap.drawLine(c, 14, c, 22);
+        pixmap.setColor(1f, 1f, 1f, 1f);
+        pixmap.drawLine(3, c, 9, c);
+        pixmap.drawLine(15, c, 21, c);
+        pixmap.drawLine(c, 3, c, 9);
+        pixmap.drawLine(c, 15, c, 21);
+        Cursor cursor = Gdx.graphics.newCursor(pixmap, c, c);
+        pixmap.dispose();
+        return cursor;
+    }
 
     public void aimCursor(boolean playing) {
         if (playing != crosshairActive) {
-            Gdx.graphics.setSystemCursor(playing ? com.badlogic.gdx.graphics.Cursor.SystemCursor.Crosshair
-                    : com.badlogic.gdx.graphics.Cursor.SystemCursor.Arrow);
+            if (playing) {
+                if (crosshairCursor == null) crosshairCursor = createCrosshairCursor();
+                Gdx.graphics.setCursor(crosshairCursor);
+            } else {
+                Gdx.graphics.setSystemCursor(Cursor.SystemCursor.Arrow);
+            }
             crosshairActive = playing;
         }
     }

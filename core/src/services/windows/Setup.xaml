@@ -43,6 +43,12 @@
      <TextBox Name="Folder" Background="#060F1C" Foreground="#F1F7FF" CaretBrush="White" BorderBrush="#39566B" Padding="10,8" VerticalContentAlignment="Center"/>
     </DockPanel>
    </StackPanel>
+   <StackPanel Name="Consent" Margin="0,14,0,0">
+    <TextBlock Text="Условия и диагностика" FontWeight="SemiBold" Margin="0,0,0,6"/>
+    <TextBlock Text="Игра предоставляется как есть. Автоматические отчёты нужны только для исправления ошибок игры и не являются отслеживанием действий игрока. В них не входят сохранения, никнеймы, пароли, токены, IP-адреса, скриншоты и пользовательские файлы. Вопросы: marattim83@gmail.com, тема [Galaxy Shooter]." Foreground="#B6C8D9" TextWrapping="Wrap" Margin="0,0,0,6"/>
+    <CheckBox Name="Terms" Content="Я принимаю условия использования игры (обязательно)" Foreground="#EDF6FF" IsChecked="False" Margin="0,3,0,3"/>
+    <CheckBox Name="Reports" Content="Согласен на автоматические диагностические отчёты (можно изменить в настройках)" Foreground="#EDF6FF" IsChecked="False" Margin="0,3,0,3"/>
+   </StackPanel>
    <StackPanel Name="ReleaseNotes" Visibility="Collapsed" Margin="0,0,0,12">
     <TextBlock Text="Что нового" FontWeight="SemiBold" Margin="0,0,0,6"/>
     <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

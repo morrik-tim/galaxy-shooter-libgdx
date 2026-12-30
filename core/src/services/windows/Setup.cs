@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,6 +20,8 @@ internal sealed class Setup {
     private readonly Window window;
     private readonly TextBox folder;
     private readonly Button primary;
+    private readonly CheckBox terms;
+    private readonly CheckBox reports;
     private bool installing, complete;
     private string destination;
 
@@ -44,8 +47,14 @@ internal sealed class Setup {
         window = new GameWindow().window;
         primary = Find<Button>("Primary");
         folder = Find<TextBox>("Folder");
+        terms = Find<CheckBox>("Terms");
+        reports = Find<CheckBox>("Reports");
         folder.Text = existing ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Galaxy Shooter");
         folder.IsReadOnly = existing != null;
+        Find<FrameworkElement>("Consent").Visibility = existing == null ? Visibility.Visible : Visibility.Collapsed;
+        terms.Checked += delegate { primary.IsEnabled = true; };
+        terms.Unchecked += delegate { primary.IsEnabled = false; };
+        primary.IsEnabled = existing != null;
         var browse = Find<Button>("Browse");
         browse.Visibility = existing == null ? Visibility.Visible : Visibility.Collapsed;
         browse.Click += delegate {
@@ -115,6 +124,8 @@ internal sealed class Setup {
                 primary.Visibility = Visibility.Collapsed;
             } else {
                 if (!File.Exists(Path.Combine(destination, "Galaxy Shooter.exe"))) throw new IOException("Не удалось найти игру после установки. Журнал: " + log);
+                File.WriteAllText(Path.Combine(destination, "diagnostic-consent.txt"),
+                    reports.IsChecked == true ? "enabled" : "disabled", Encoding.ASCII);
                 complete = true;
                 Find<TextBlock>("Heading").Text = "Всё готово";
                 Find<TextBlock>("Description").Text = "Galaxy Shooter " + Version + " установлена. Можно начинать игру.";

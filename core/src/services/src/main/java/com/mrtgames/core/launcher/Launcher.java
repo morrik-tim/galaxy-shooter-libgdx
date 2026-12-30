@@ -3,7 +3,6 @@ package com.mrtgames.core.launcher;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.mrtgames.core.coop.CoopApplication;
-import com.mrtgames.core.screens.settings.DisplaySettings;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Preferences;
 import com.badlogic.gdx.files.FileHandle;
 import com.mrtgames.core.coop.GameDataDirectory;
@@ -12,6 +11,9 @@ import java.io.IOException;
 import com.mrtgames.core.update.GitHubUpdateChecker;
 import com.mrtgames.core.update.ProfileLock;
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
+import com.mrtgames.core.screens.settings.DisplaySettings;
 
 /** Создаёт окно LWJGL3 и запускает основной LibGDX-класс игры. */
 public final class Launcher {
@@ -23,6 +25,7 @@ public final class Launcher {
         if (System.getProperty("java.net.useSystemProxies") == null)
             System.setProperty("java.net.useSystemProxies", "true");
         GameDataDirectory.loadChannel();
+        applyInstallerConsent();
         boolean windows = System.getProperty("os.name", "").startsWith("Windows");
         boolean gameStarted = false;
         if (windows) com.mrtgames.core.screens.settings.VersionMenu.configure(new GitHubUpdateChecker());
@@ -53,6 +56,23 @@ public final class Launcher {
 
     private static void showLaunchError(String message) {
         LaunchDialog.show("ИГРА УЖЕ ЗАПУЩЕНА", message);
+    }
+
+    /** Переносит выбор необязательной диагностики из мастера установки в профиль игры. */
+    private static void applyInstallerConsent() {
+        Path marker = GameDataDirectory.resolve("diagnostic-consent.txt");
+        try {
+            if (!Files.isRegularFile(marker)) return;
+            boolean reports = Files.readString(marker, StandardCharsets.US_ASCII).trim().equals("enabled");
+            Path file = Path.of(System.getProperty("user.home"), ".prefs", DisplaySettings.PROFILE);
+            var prefs = new Lwjgl3Preferences(new FileHandle(file.toFile()));
+            prefs.putBoolean("legalConsentV1", true)
+                    .putBoolean("diagnosticConsentV1", true)
+                    .putBoolean("automaticReports", reports).flush();
+            Files.deleteIfExists(marker);
+        } catch (IOException | RuntimeException ignored) {
+            // Если профиль нельзя записать, обычное окно согласия остаётся запасным путем.
+        }
     }
 
     private static void runGame() {

@@ -351,7 +351,12 @@ async def session(reader, writer):
             room = target
             room.pilot(slot-1, IDLE)
         # Ограничиваем данные, уже переданные в TCP, пока клиент не читает.
-        writer.get_extra_info("socket").setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
+        tcp_socket = writer.get_extra_info("socket")
+        # Не задерживаем короткие управляющие пакеты (прицел, выстрел,
+        # готовность) из-за алгоритма Nagle. Большие снимки это не ускоряет,
+        # но уменьшает хвост задержки для команд.
+        tcp_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        tcp_socket.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
         writer.transport.set_write_buffer_limits(high=32768, low=8192)
         writer.write(bytes([slot]) + code)
         tasks = [asyncio.create_task(transmit(room, slot, writer)),

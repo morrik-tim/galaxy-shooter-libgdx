@@ -85,7 +85,10 @@ public final class CoopLab {
         long key=((long)kind<<32)|(id&0xffffffffL);
         var t=tracks.computeIfAbsent(key,k->new Track());
         boolean respawn=kind<4 && feedback.type(kind)==Recovery.RESPAWN;
-        boolean reset=host || phase!=PLAY || t.seen==0 || reconnect || tick<t.tick
+        // Собственный корабль хоста уже находится в актуальной симуляции.
+        // Удалённые корабли нужно интерполировать и на хосте, иначе они
+        // скачут между сетевыми снимками при любом джиттере.
+        boolean reset=(host && kind==room.slot) || phase!=PLAY || t.seen==0 || reconnect || tick<t.tick
                 || tick-t.tick>21 || (respawn && !t.respawning);
         t.respawning=respawn;
         if (reset) {

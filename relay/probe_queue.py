@@ -5,6 +5,24 @@ import time
 import relay
 
 
+def shared_packet():
+    room = relay.Room()
+    room.owner = b"12345678"
+    room.pin = b"0123"
+    lobby = bytearray(124)
+    struct.pack_into("!4sIII", lobby, 0, b"GSLB", 0, 1, 2)
+    lobby[28:52] = "Ведущий".ljust(12).encode("utf-16-be")
+    room.publish(bytes(lobby))
+    packet = room.packet
+    assert packet == struct.pack("!I", len(lobby)) + lobby
+    listing = relay.listing(room)
+    assert listing["name"] == "Ведущий" and listing["mode"] == 2 and listing["locked"]
+    room.publish(bytes(lobby))
+    assert room.packet is packet
+    room.publish(bytes(28))
+    assert room.packet is not packet and packet[4:] == lobby and relay.listing(room) is None
+
+
 async def burst(slot):
     room = relay.Room()
     reader = asyncio.StreamReader()
@@ -76,6 +94,70 @@ async def slow_guest(port):
         await asyncio.gather(*(w.wait_closed() for w in writers), return_exceptions=True)
 
 
+async def silence(port):
+    # Гость не посылает FIN и не снимает кнопку огня. Хост продолжает играть.
+    host, sender = await asyncio.open_connection("127.0.0.1", port)
+    sender.write(b"GS01"+bytes(8))
+    code = (await host.readexactly(9))[1:]
+    writers = [sender]
+
+    async def join():
+        reader, writer = await asyncio.open_connection("127.0.0.1", port)
+        writers.append(writer)
+        writer.write(b"GS01"+code)
+        assert await reader.readexactly(9) == b"\x01"+code
+        return reader, writer
+
+    async def until(cmd):
+        while (await host.readexactly(15))[:5] != cmd:
+            pass
+
+    async def heartbeat():
+        while True:
+            sender.write(bytes(4))
+            await sender.drain()
+            await asyncio.sleep(.2)
+
+    task = asyncio.create_task(heartbeat())
+    try:
+        guest, controls = await join()
+        fire = struct.pack("!BHH", 16, 10, 10)
+        controls.write(fire)
+        await until(fire)
+        start = time.monotonic()
+        await asyncio.wait_for(until(relay.IDLE), 1.2)
+        idle = time.monotonic()-start
+        await asyncio.wait_for(until(relay.ABSENT), 6)
+        # Сервер сам завершил соединение. До EOF могли прийти пустые снимки.
+        packets = await asyncio.wait_for(guest.read(), 1)
+        assert guest.at_eof() and len(packets)%4 == 0 and not any(packets)
+        client, replacement = await join()
+        await until(relay.IDLE)
+        move = struct.pack("!BHH", 2, 20, 20)
+        replacement.write(move)
+        await until(move)
+        print(f"silent guest idle={idle:.3f}s rejoined={time.monotonic()-start:.3f}s")
+        # Теперь молчит ведущий. Гость по-прежнему отправляет управление.
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        start = time.monotonic()
+        while not client.at_eof():
+            replacement.write(move)
+            await replacement.drain()
+            try:
+                await asyncio.wait_for(client.read(4), .2)
+            except asyncio.TimeoutError:
+                pass
+        assert code not in relay.rooms
+        print(f"silent host closed={time.monotonic()-start:.3f}s")
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        for writer in writers:
+            writer.close()
+        await asyncio.gather(*(w.wait_closed() for w in writers), return_exceptions=True)
+
+
 async def main():
     import sys
     if "--serve" in sys.argv:
@@ -83,9 +165,11 @@ async def main():
             print(server.sockets[0].getsockname()[1], flush=True)
             await server.serve_forever()
     else:
+        shared_packet()
         await asyncio.gather(burst(0), burst(1))
         async with await asyncio.start_server(relay.session, "127.0.0.1", 0) as server:
             await asyncio.wait_for(slow_guest(server.sockets[0].getsockname()[1]), 5)
+            await asyncio.wait_for(silence(server.sockets[0].getsockname()[1]), 15)
 
 
 if __name__ == "__main__":

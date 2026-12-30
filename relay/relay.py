@@ -35,7 +35,7 @@ class Room:
         self.open = True
         self.pilots = [None] * 3
         self.seen = [0.] * 3
-        self.frame = b""
+        self.packet = bytes(4)
         self.changed = [asyncio.Event() for _ in range(4)]
         self.commands = collections.deque()
 
@@ -69,9 +69,15 @@ class Room:
             self.commands.append(self.inputs())
         self.changed[0].set()
 
+    @property
+    def frame(self):
+        return memoryview(self.packet)[4:]
+
     def publish(self, frame):
         if frame != self.frame:
-            self.frame = frame
+            # Заголовок и снимок одинаковы для всех гостей. Медленный сокет
+            # сохраняет ссылку на свои байты, следующие отправки берут свежие.
+            self.packet = struct.pack("!I", len(frame)) + frame
             for event in self.changed[1:]:
                 event.set()
 
@@ -95,8 +101,7 @@ async def transmit(room, slot, writer):
             return
         if slot:
             # Берём самый свежий снимок только после ожидания предыдущей записи.
-            frame = room.frame
-            writer.write(struct.pack("!I", len(frame)) + frame)
+            writer.write(room.packet)
             deadline = time.monotonic()+FRAME_PERIOD
         else:
             while room.commands:
@@ -140,7 +145,7 @@ def listing(room):
     _, friendly, mode = struct.unpack_from("!III", room.frame, 4)
     if mode > 2:
         return None
-    name = room.frame[28:52].decode("utf-16-be", "replace").strip()
+    name = room.frame[28:52].tobytes().decode("utf-16-be", "replace").strip()
     return dict(id=room.public_id, name=name, mode=mode, ff=bool(friendly),
                 locked=bool(room.pin), count=4-room.pilots.count(None))
 

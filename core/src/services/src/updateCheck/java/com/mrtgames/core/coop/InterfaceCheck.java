@@ -13,6 +13,7 @@ import com.mrtgames.core.entities.Bullet;
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.screens.settings.Controls;
 import com.mrtgames.core.screens.settings.GameSettings;
+import com.mrtgames.core.screens.settings.VersionMenu;
 
 import static com.mrtgames.core.coop.GamePanel.*;
 
@@ -184,6 +185,11 @@ public final class InterfaceCheck {
         if (!scores.open()) throw new AssertionError("Scores button");
         capture("scores");
         scores.release(com.badlogic.gdx.Input.Keys.ESCAPE);
+        // Стенд запускается без Launcher. Меню версий требует источника даже для проверки кнопки «Назад».
+        VersionMenu.configure(new VersionMenu.Source() {
+            public boolean installed() { return true; }
+            public java.util.List<VersionMenu.Build> releases(boolean experimental) { return java.util.List.of(); }
+        });
         GameSettings.open=true;
         var prefs=Gdx.app.getPreferences("GalaxyShooterSettings");
         prefs.putString("graphicsQuality","UNKNOWN");
@@ -216,6 +222,7 @@ public final class InterfaceCheck {
         capture("versions");
         GameSettings.onKeyReleased(com.badlogic.gdx.Input.Keys.ESCAPE);
         if (!GameSettings.open) throw new AssertionError("Versions back navigation");
+        VersionMenu.configure(null);
         for (String expected : new String[]{"AUTO","LOW","MEDIUM","HIGH"}) {
             mouseX=200;
             mouseY=366;

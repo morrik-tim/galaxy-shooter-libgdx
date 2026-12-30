@@ -17,6 +17,10 @@ import java.util.IdentityHashMap;
 /** Динамический атлас боя. Ключ — готовое неизменяемое изображение с учётом повреждений. */
 public final class ShipAtlas implements Disposable {
     private static final int SIZE = 2048;
+    // До 4 цветовых страниц и их карт материалов. С запасом для 24 врагов и 4 пилотов
+    // даже при размере каждого корпуса 512×512 (на чистую страницу помещаются девять).
+    private static final int MAX_COLOR_PAGES = 4;
+    private static final int STREAM_CELL = 514;
     private static final int GL_BGRA = 0x80E1;
     private final Texture texture = new Texture(SIZE, SIZE, Pixmap.Format.RGBA8888);
     private final java.nio.IntBuffer upload = BufferUtils.newIntBuffer(514 * 514);
@@ -71,6 +75,7 @@ public final class ShipAtlas implements Disposable {
 
     private static final class Ship {
         TextureRegion region, lit;
+        BufferedImage streamed;
         int state;
         double[] sector;
         float x, y, width, height, angle, alpha, red, green, blue;
@@ -104,12 +109,13 @@ public final class ShipAtlas implements Disposable {
         lighting.begin(detail);
         litFrame=false;
         hullCount=0;
+        for (int i=0; i<count; i++) ships.get(i).streamed=null;
         count = 0;
         // Не перезаписываем области, пока на них ссылаются команды текущего кадра.
         repacking = full;
         if (full) {
             resets++;
-            lighting.reset();
+            lighting.reset(texture);
             regions.clear();
             page=texture;
             for (Texture t : extra) t.dispose();
@@ -120,7 +126,7 @@ public final class ShipAtlas implements Disposable {
         }
     }
 
-    /** Если места нет, вызывающий код дорисует корпус в слое Java2D. */
+    /** При заполнении всех страниц боевой атлас выводит новые спрайты через резервную ячейку. */
     public boolean submit(BufferedImage image, double x, double y, double radius, double angle, float alpha) {
         return sprite(image, x, y, radius*2, radius*2, angle, java.awt.Color.WHITE, alpha);
     }
@@ -131,7 +137,7 @@ public final class ShipAtlas implements Disposable {
         if (!submit(image,x,y,radius,angle,alpha)) return false;
         Ship ship=ships.get(count-1);
         hullCount++;
-        ship.lit=lighting.prepare(ship.region,image,upload);
+        if (ship.streamed==null) ship.lit=lighting.prepare(ship.region,image,upload);
         ship.state=damage+(overheated ? 128 : 0);
         litFrame |= ship.lit!=null;
         return true;
@@ -161,14 +167,16 @@ public final class ShipAtlas implements Disposable {
             region = insert(image);
             if (region == null) {
                 fallbacks++;
-                return false;
+                if (!allowSpill || 1+extra.size()!=MAX_COLOR_PAGES || !supported(image)) return false;
+            } else {
+                insertions++;
+                regions.put(image, region);
             }
-            insertions++;
-            regions.put(image, region);
         }
         if (count == ships.size()) ships.add(new Ship());
         Ship ship = ships.get(count++);
         ship.region = region;
+        ship.streamed = region==null ? image : null;
         ship.lit=null;
         ship.sector = null;
         ship.x = (float)x;
@@ -215,24 +223,41 @@ public final class ShipAtlas implements Disposable {
         }
     }
 
+    private static boolean supported(BufferedImage image) {
+        return image.getHeight()<=512 && image.getWidth()<=512
+                && image.getType()==BufferedImage.TYPE_INT_ARGB_PRE && image.getRaster().getParent()==null;
+    }
+
     private TextureRegion insert(BufferedImage image) {
         int n = image.getWidth(), h = image.getHeight();
-        if (h > 512 || n > 512 || image.getType() != BufferedImage.TYPE_INT_ARGB_PRE
-                || image.getRaster().getParent() != null) return null;
+        if (!supported(image)) return null;
         int cell = n + 2;
         if (left + cell > SIZE) {
             top += rowHeight;
             left = rowHeight = 0;
         }
         if (top + h + 2 > SIZE) {
-            // Если после очистки активная сцена всё ещё требует двух страниц, не пересоздаём их каждый кадр.
-            full = !allowSpill || extra.size() > 0 || !repacking;
-            if (!allowSpill) return null;
+            // После перепаковки все занятые страницы нужны текущей сцене. Сохраняем их между кадрами.
+            if (!allowSpill || 1 + extra.size() >= MAX_COLOR_PAGES) {
+                full = true;
+                return null;
+            }
+            if (!repacking) full = true;
             page = new Texture(SIZE,SIZE,Pixmap.Format.RGBA8888);
             page.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
             extra.add(page);
             top=left=rowHeight=0;
+            // Первая ячейка последней страницы никогда не принадлежит кэшированному спрайту.
+            if (1+extra.size()==MAX_COLOR_PAGES) left=rowHeight=STREAM_CELL;
         }
+        var region = uploadImage(image,page,left,top);
+        left += cell;
+        rowHeight = Math.max(rowHeight, h + 2);
+        return region;
+    }
+
+    private TextureRegion uploadImage(BufferedImage image, Texture page, int left, int top) {
+        int n=image.getWidth(), h=image.getHeight(), cell=n+2;
         // Прозрачная рамка в один пиксель изолирует соседей при линейной фильтрации.
         int[] pixels = ((DataBufferInt)image.getRaster().getDataBuffer()).getData();
         upload.clear();
@@ -245,8 +270,6 @@ public final class ShipAtlas implements Disposable {
                 GL_BGRA, GL20.GL_UNSIGNED_BYTE, upload);
         var region = new TextureRegion(page, left + 1, top + 1, n, h);
         region.flip(false, true);
-        left += cell;
-        rowHeight = Math.max(rowHeight, h + 2);
         return region;
     }
 
@@ -270,6 +293,11 @@ public final class ShipAtlas implements Disposable {
         Texture page=null;
         for (int i = 0; i < count; i++) {
             Ship ship = ships.get(i);
+            if (ship.streamed!=null) {
+                // Завершить предыдущую команду до перезаписи той же области. Сохраняем порядок слоёв.
+                batch.flush();
+                ship.region=uploadImage(ship.streamed,this.page,0,0);
+            }
             float a = ship.alpha, w = ship.width/2, h = ship.height/2;
             if (active && page!=ship.region.getTexture()) {
                 page=ship.region.getTexture();

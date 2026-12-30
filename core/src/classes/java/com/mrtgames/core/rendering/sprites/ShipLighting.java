@@ -38,10 +38,11 @@ final class ShipLighting {
         if (quality==Detail.LOW && !pages.isEmpty()) releaseMaps();
     }
 
-    void reset() {
+    void reset(Texture primary) {
         ready.clear();
-        // Первую страницу можно заполнить заново без перевыделения памяти.
-        if (pages.size()>1) releaseMaps();
+        // Первая страница могла содержать только эффекты без карт материалов.
+        // Даже единственную карту надо освободить, если её цветовую страницу удаляют.
+        if (pages.size()>1 || (!pages.isEmpty() && !pages.containsKey(primary))) releaseMaps();
     }
 
     private void releaseMaps() {

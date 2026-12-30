@@ -92,11 +92,14 @@ async def transmit(room, slot, writer):
             await asyncio.wait_for(event.wait(), 1 if slot else .15)
         except asyncio.TimeoutError:
             pass
+        # Снимаем флаг сразу после пробуждения. Если новый кадр придёт во
+        # время ограничения скорости ниже, он оставит событие установленным
+        # и не будет потерян до следующей итерации.
+        event.clear()
         if slot:
             delay = deadline-time.monotonic()
             if delay > 0:
                 await asyncio.sleep(delay)
-        event.clear()
         if not room.open:
             return
         if slot:

@@ -52,9 +52,7 @@ public final class Launcher {
     }
 
     private static void showLaunchError(String message) {
-        javax.swing.JOptionPane.showOptionDialog(null, message, "Galaxy Shooter",
-                javax.swing.JOptionPane.DEFAULT_OPTION, javax.swing.JOptionPane.ERROR_MESSAGE,
-                null, new Object[]{"Закрыть"}, "Закрыть");
+        LaunchDialog.show("ИГРА УЖЕ ЗАПУЩЕНА", message);
     }
 
     private static void runGame() {

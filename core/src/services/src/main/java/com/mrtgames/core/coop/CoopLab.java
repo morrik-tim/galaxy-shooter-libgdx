@@ -109,7 +109,7 @@ public final class CoopLab {
     private ByteBuffer frame;
     private float elapsed, missilePulse, frameDelta;
     private int phase, wave, score, tick, selection, ready;
-    private boolean exit, waitForRelease;
+    private boolean exit, waitForRelease, confirmExit;
     private final java.util.Random frost=new java.util.Random();
 
     CoopLab(CoopRoom room,boolean host,GalaxyShooterGame game) {
@@ -223,7 +223,10 @@ public final class CoopLab {
             battle.restart();
             missilePulse=switchPulse=0;
             waitForRelease=true;
-        } else if (pauseHit(host?511:457)) exit=true;
+        } else if (pauseHit(host?511:457)) {
+            if (host) exit=true;
+            else confirmExit=true;
+        }
         else return;
         Sfx.CLICK.play();
     }
@@ -243,9 +246,21 @@ public final class CoopLab {
 
     void render() {
         screenToHud(cursor.set(Gdx.input.getX(),Gdx.input.getY()));
-        if (phase==PAUSE) pauseInput();
-        else if (pressed(Input.Keys.ESCAPE)) {
-            if (!host || phase==OVER) { exit=true; return; }
+        if (confirmExit) {
+            if (pressed(Input.Keys.ESCAPE)) confirmExit=false;
+            else if (pressed(Input.Keys.ENTER)
+                    || (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)
+                    && contains(Math.round(cursor.x),Math.round(cursor.y),center,350,360,44))) {
+                exit=true;
+                return;
+            } else if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)
+                    && contains(Math.round(cursor.x),Math.round(cursor.y),center,405,360,44)) {
+                confirmExit=false;
+            }
+        }
+        if (!confirmExit && phase==PAUSE) pauseInput();
+        else if (!confirmExit && pressed(Input.Keys.ESCAPE)) {
+            if (!host || phase==OVER) { confirmExit=true; return; }
             battle.pause();
         }
         pauseHover=overPause(cursor);
@@ -268,7 +283,8 @@ public final class CoopLab {
         int aimX=Math.max(0,Math.min(1273,Math.round(cursor.x*1273/width)));
         int aimY=Math.max(0,Math.min(600,(int)cursor.y-56));
         localAim(keys,cursor.x,aimY);
-        room.submit(phase==PAUSE ? new CoopRoom.Input(ready==1?PAUSE_READY:PAUSE_WAIT,1280,round)
+        room.submit(confirmExit ? new CoopRoom.Input(0,aimX,aimY)
+                : phase==PAUSE ? new CoopRoom.Input(ready==1?PAUSE_READY:PAUSE_WAIT,1280,round)
                 : phase==LEVEL ? new CoopRoom.Input(ready,1280,round)
                 : new CoopRoom.Input(keys,missilePulse>0?1278:switchPulse>0?1277:aimX,aimY),phase==PLAY);
         if (room.trace!=null) room.trace.log(System.nanoTime(),"input",room.slot,-1,CoopTrace.key(room.controls),0);
@@ -613,6 +629,15 @@ public final class CoopLab {
             if (hudScale!=1) g.endHudScale();
         }
         if (watched!=room.slot) drawFitted(g,tr("coop.watch")+" · "+room.names[watched],center,top+22,BUTTON_FONT,COLORS[watched],width-30);
+        if (confirmExit) {
+            g.translate(0,top-56);
+            drawPanel(g,center,370,Math.min(470,width-10),270);
+            drawTitle(g,tr("coop.leaveQuestion"),center,270,CYAN);
+            drawFitted(g,tr("coop.leaveDescription"),center,310,BUTTON_FONT,TEXT,Math.min(420,width-36));
+            button(g,tr("coop.leaveConfirm"),350,false);
+            button(g,tr("coop.leaveCancel"),405,true);
+            return;
+        }
         if (phase==PLAY) return;
         g.translate(0,top-56);
         if (phase==PAUSE) {

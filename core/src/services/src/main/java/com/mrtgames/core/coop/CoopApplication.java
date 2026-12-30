@@ -62,7 +62,9 @@ public final class CoopApplication extends ApplicationAdapter {
                 System.out.println("Galaxy Shooter ready " + GameVersion.VERSION);
                 Gdx.app.exit();
             }
-            if (game.loading() || !Boolean.getBoolean("galaxy.experimental")) return;
+            // Кооператив доступен из обычного меню Lab-сборки. Флаг experimental
+            // больше не должен скрывать кнопку и блокировать обработку лобби.
+            if (game.loading()) return;
             if (directory==null) directory=new CoopDirectory();
             boolean menu=GamePanel.states==GamePanel.STATES.MENUDEF && !GamePanel.scores.open()
                     && !com.mrtgames.core.screens.settings.GameSettings.open && game.canInvite();

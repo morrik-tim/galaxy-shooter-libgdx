@@ -28,7 +28,8 @@ public class MainMenu {
     private static final int NEW_GAME_BUTTON_Y = 408;
     private static final int SAVED_EXIT_BUTTON_Y = 464;
     public static boolean coopRequested;
-    private static boolean coopEnabled() { return Boolean.getBoolean("galaxy.experimental"); }
+    /** Кооператив входит в текущую Lab-сборку и доступен без JVM-флага. */
+    private static boolean coopEnabled() { return true; }
     private static boolean coopHovered() {
         return UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, GamePanel.WIDTH / 2, 510, BUTTON_WIDTH, 32);
     }

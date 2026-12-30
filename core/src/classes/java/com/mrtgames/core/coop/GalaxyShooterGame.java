@@ -403,20 +403,21 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
 
     /** Создаёт одинаковый прицел для Windows и Linux вместо платформенного системного курсора. */
     private Cursor createCrosshairCursor() {
-        Pixmap pixmap = new Pixmap(24, 24, Pixmap.Format.RGBA8888);
+        // LWJGL3 требует размер курсора, являющийся степенью двойки.
+        Pixmap pixmap = new Pixmap(32, 32, Pixmap.Format.RGBA8888);
         pixmap.setColor(0, 0, 0, 0);
         pixmap.fill();
-        int c = 12;
+        int c = 16;
         pixmap.setColor(1f, .55f, .12f, 1f);
-        pixmap.drawLine(2, c, 10, c);
-        pixmap.drawLine(14, c, 22, c);
-        pixmap.drawLine(c, 2, c, 10);
-        pixmap.drawLine(c, 14, c, 22);
+        pixmap.drawLine(3, c, 14, c);
+        pixmap.drawLine(18, c, 29, c);
+        pixmap.drawLine(c, 3, c, 14);
+        pixmap.drawLine(c, 18, c, 29);
         pixmap.setColor(1f, 1f, 1f, 1f);
-        pixmap.drawLine(3, c, 9, c);
-        pixmap.drawLine(15, c, 21, c);
-        pixmap.drawLine(c, 3, c, 9);
-        pixmap.drawLine(c, 15, c, 21);
+        pixmap.drawLine(4, c, 13, c);
+        pixmap.drawLine(19, c, 28, c);
+        pixmap.drawLine(c, 4, c, 13);
+        pixmap.drawLine(c, 19, c, 28);
         Cursor cursor = Gdx.graphics.newCursor(pixmap, c, c);
         pixmap.dispose();
         return cursor;
@@ -425,8 +426,14 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     public void aimCursor(boolean playing) {
         if (playing != crosshairActive) {
             if (playing) {
-                if (crosshairCursor == null) crosshairCursor = createCrosshairCursor();
-                Gdx.graphics.setCursor(crosshairCursor);
+                try {
+                    if (crosshairCursor == null) crosshairCursor = createCrosshairCursor();
+                    Gdx.graphics.setCursor(crosshairCursor);
+                } catch (RuntimeException | LinkageError unsupported) {
+                    // Драйверы без custom cursor всё равно должны позволить играть.
+                    Gdx.app.error("Input", "Custom cursor unavailable; using system crosshair", unsupported);
+                    Gdx.graphics.setSystemCursor(Cursor.SystemCursor.Crosshair);
+                }
             } else {
                 Gdx.graphics.setSystemCursor(Cursor.SystemCursor.Arrow);
             }

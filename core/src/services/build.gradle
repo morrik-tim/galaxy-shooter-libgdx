@@ -127,6 +127,7 @@ def soloFrames = [[1920,1080], [1024,768], [480,900]].collect { size ->
         systemProperty 'coop.hostProfile', providers.gradleProperty('coopHostProfile').isPresent()
         systemProperty 'coop.trace', providers.gradleProperty('coopTrace').isPresent()
         systemProperty 'coop.reference', providers.gradleProperty('coopReference').isPresent()
+        systemProperty 'coop.resize', providers.gradleProperty('coopResize').isPresent()
         def english = providers.gradleProperty('referenceEnglish').isPresent()
         systemProperty 'reference.english', english
         args size
@@ -142,6 +143,8 @@ tasks.register('coopSquad', JavaExec) {
     dependsOn ':core:classes'
     classpath = project(':core').sourceSets.main.output + sourceSets.desktopCheck.runtimeClasspath
     mainClass = 'com.mrtgames.core.coop.SquadProbe'
+    systemProperty 'coop.mixed', providers.gradleProperty('coopMixed').isPresent()
+    systemProperty 'reference.english', providers.gradleProperty('referenceEnglish').isPresent()
     args rootProject.file('relay/probe_queue.py').absolutePath
     workingDir layout.buildDirectory.dir('coop-squad').get().asFile
     doFirst { workingDir.mkdirs() }

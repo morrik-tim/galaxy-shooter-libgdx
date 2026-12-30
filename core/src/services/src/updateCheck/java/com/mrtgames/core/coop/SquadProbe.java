@@ -23,17 +23,25 @@ public final class SquadProbe {
         var children=new ArrayList<Process>();
         try {
             int port=Integer.parseInt(relay.inputReader().readLine());
+            String[] sizes={"1280x720","1024x768","480x900","801x801"};
             for (int id=0;id<4;id++) {
-                Path dir=Files.createDirectories(root.resolve("p"+id+"/solo-reference/1280x720"));
+                String size=sizes[Boolean.getBoolean("coop.mixed")?id:0];
+                String[] dimensions=size.split("x");
+                Path dir=Files.createDirectories(root.resolve("p"+id+"/solo-reference/"+size));
                 var child=new ProcessBuilder(ProcessHandle.current().info().command().orElseThrow(),"-Xmx384m",
                         "-Dcoop.squad=true","-Dcoop.trace=true","-Dcoop.port="+port,"-Dcoop.id="+id,
+                        "-Dreference.english="+Boolean.getBoolean("reference.english"),
                         "-Dcoop.root="+root,"-cp",System.getProperty("java.class.path"),
-                        SoloReference.class.getName(),"1280","720").directory(dir.toFile())
+                        SoloReference.class.getName(),dimensions[0],dimensions[1]).directory(dir.toFile())
                         .redirectErrorStream(true).redirectOutput(root.resolve("p"+id+".log").toFile()).start();
                 children.add(child);
             }
             for (var child:children) if (!child.waitFor(100,TimeUnit.SECONDS) || child.exitValue()!=0)
                 throw new AssertionError("See "+root);
+            for (var mode:GameMode.values()) for (int i=1;i<4;i++) {
+                if (Files.mismatch(root.resolve(mode+"-0.frame"),root.resolve(mode+"-"+i+".frame"))!=-1)
+                    throw new AssertionError("Разные состояния "+mode+" P"+(i+1));
+            }
         } finally {
             for (var child:children) if (child.isAlive()) child.destroyForcibly();
             relay.destroy();
@@ -117,6 +125,7 @@ public final class SquadProbe {
             peak=Math.max(peak,Runtime.getRuntime().totalMemory()-Runtime.getRuntime().freeMemory());
             if (!captured && tick>=210) {
                 if (tick!=210) throw new AssertionError("Capture missed "+tick);
+                CoopResizeCheck.checkAim(match,w,h,fieldWidth(),slot==0);
                 CoopReference.capture(mode+"-"+slot,match,data,w,h);
                 Files.write(ROOT.resolve(mode+"-"+slot+".frame"),data);
                 Files.writeString(ROOT.resolve(mode+"-"+slot+".ready"),"ok");

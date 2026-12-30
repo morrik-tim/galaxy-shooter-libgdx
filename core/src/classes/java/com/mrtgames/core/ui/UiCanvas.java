@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.HdpiUtils;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.badlogic.gdx.utils.BufferUtils;
 import com.badlogic.gdx.utils.Disposable;
@@ -27,6 +28,7 @@ public final class UiCanvas implements Disposable {
     private final HashMap<Font,HashMap<Character,Glyph>> fonts = new HashMap<>();
     private final HashMap<Integer,Row> rows = new HashMap<>();
     private final SpriteBatch batch;
+    private final Matrix4 originalTransform=new Matrix4(), scaledTransform=new Matrix4();
     private Viewport field;
     private final Texture texture;
     private final IntBuffer pixels;
@@ -72,6 +74,13 @@ public final class UiCanvas implements Disposable {
     }
 
     public void setFieldViewport(Viewport field) { this.field = field; }
+
+    public void beginHudScale(float scale) {
+        originalTransform.set(batch.getTransformMatrix());
+        batch.setTransformMatrix(scaledTransform.set(originalTransform).scale(scale,scale,1));
+    }
+
+    public void endHudScale() { batch.setTransformMatrix(originalTransform); }
 
     /** Подписи боссов и соперников у границы не попадают на полосы HUD. */
     public void beginLabels(int top, int bottom) {

@@ -23,6 +23,7 @@ public final class SoloReference extends ApplicationAdapter {
     private final GalaxyShooterGame game = new GalaxyShooterGame();
     private final GalaxyShooterGame.FrameStats stats = new GalaxyShooterGame.FrameStats();
     private final int width, height;
+    private CoopResizeCheck resizeCheck;
 
     private SoloReference(int w, int h) { width = w; height = h; }
 
@@ -47,14 +48,26 @@ public final class SoloReference extends ApplicationAdapter {
         game.create();
     }
 
-    @Override public void resize(int w, int h) { game.resize(w,h); }
+    @Override public void resize(int w, int h) {
+        if (resizeCheck!=null) resizeCheck.resize(w,h);
+        else game.resize(w,h);
+    }
 
     @Override public void render() {
         if (game.loading()) { game.render(); return; }
+        if (Boolean.getBoolean("coop.resize")) {
+            if (resizeCheck==null) {
+                Lang.select(Boolean.getBoolean("reference.english") ? "en" : "ru");
+                resizeCheck=new CoopResizeCheck(game,width,height);
+            }
+            if (resizeCheck.advance()) Gdx.app.exit();
+            return;
+        }
         if (Gdx.graphics.getBackBufferWidth()!=width || Gdx.graphics.getBackBufferHeight()!=height ||
                 !GameSettings.detail().name().equals("HIGH") || !profileReady())
             throw new AssertionError("Проверьте размер окна, качество и тестовый профиль");
         if (Boolean.getBoolean("coop.squad")) {
+            Lang.select(Boolean.getBoolean("reference.english") ? "en" : "ru");
             SquadProbe.play(game,width,height);
             Gdx.app.exit();
             return;
@@ -134,5 +147,8 @@ public final class SoloReference extends ApplicationAdapter {
         } finally { pixels.dispose(); }
     }
 
-    @Override public void dispose() { game.dispose(); }
+    @Override public void dispose() {
+        if (resizeCheck!=null) resizeCheck.close();
+        game.dispose();
+    }
 }

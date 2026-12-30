@@ -49,6 +49,8 @@ public final class CoopLab {
     private boolean missileDown;
     private FitViewport view;
     private int top,bottom,width,center,slowAge,slowLength;
+    private int hudWidth,hudTop,hudBottom;
+    private float hudScale;
     private RivalFleet fleet=RivalFleet.EMPTY;
     private String fleetCode="";
     private double[] shotViews=new double[128];
@@ -151,11 +153,18 @@ public final class CoopLab {
 
     void resize(int w,int h) {
         if (w<=0 || h<=0) return;
-        int rows=rows(w/(double)h);
+        double aspect=w/(double)h;
+        int rows=rows(aspect);
         if (width<1120) rows=Math.max(2,rows);
         if (width<680) rows=4;
-        top=72*rows;
-        bottom=width<930?96:bottomHeight(rows,w/(double)h);
+        hudTop=72*rows;
+        hudBottom=width<930?96:bottomHeight(rows,aspect);
+        // Если арена хоста шире окна, используем свободную высоту для приборов.
+        // Ширина боя, положение объектов и соотношение сторон поля не меняются.
+        hudWidth=Math.min(width,Math.max(480,(int)Math.round(aspect*(600+hudTop+hudBottom))));
+        hudScale=width/(float)hudWidth;
+        top=Math.round(hudTop*hudScale);
+        bottom=Math.round(hudBottom*hudScale);
         view=game.resizeMatch(w,h,top,bottom);
         double scale=view.getScreenHeight()*(double)Gdx.graphics.getBackBufferHeight()/h/view.getWorldHeight();
         GameFrame.configureMetrics(metrics,scale,scale);
@@ -222,15 +231,24 @@ public final class CoopLab {
     private boolean pressed(int code) { return Gdx.input.isKeyJustPressed(code); }
     private int key(Controls action,int mask) { return action.held(true)?mask:0; }
 
+    void screenToHud(Vector2 point) {
+        view.unproject(point);
+        point.y-=top-56;
+    }
+
+    boolean overPause(Vector2 point) {
+        return host && phase==PLAY && contains(Math.round(point.x/hudScale),
+                Math.round((point.y-656-bottom/2f)/hudScale),hudWidth-24,0,32,32);
+    }
+
     void render() {
-        view.unproject(cursor.set(Gdx.input.getX(),Gdx.input.getY()));
-        cursor.y-=top-56;
+        screenToHud(cursor.set(Gdx.input.getX(),Gdx.input.getY()));
         if (phase==PAUSE) pauseInput();
         else if (pressed(Input.Keys.ESCAPE)) {
             if (!host || phase==OVER) { exit=true; return; }
             battle.pause();
         }
-        pauseHover=host && phase==PLAY && contains((int)cursor.x,(int)cursor.y,width-24,656+bottom/2,32,32);
+        pauseHover=overPause(cursor);
         boolean pauseKey=pressed(Input.Keys.P) && !Controls.assigned(Input.Keys.P);
         if (host && phase==PLAY && (pauseKey || pauseHover && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT))) battle.pause();
         if (phase==PLAY && pressed(Input.Keys.F)) switchPulse=.11f;
@@ -584,11 +602,16 @@ public final class CoopLab {
         g.endLabels();
         if (phase==PLAY) GameRenderer.drawWave(g,wave,waveTime,delay,event,room.mode.hasLimitedAmmo(),fleet);
         GameFrame.endArena(g,impact,top);
-        renderer.renderSquad(g,width,top,pilots,room.names,COLORS,wave,room.mode.hasLimitedAmmo());
         int watched=room.slot;
         if (hp[watched]<=0) for (int i=0;i<4;i++) if (hp[i]>0) { watched=i; break; }
-        pilots[watched].drawPersonal(g,width,top+600+bottom/2,bottom==60,host,pauseHover,
-                tick%180<120,stormWarning,storm,slowAge,slowLength,room.mode.hasLimitedAmmo()?null:fleet.leader());
+        if (hudScale!=1) g.beginHudScale(hudScale);
+        try {
+            renderer.renderSquad(g,hudWidth,hudTop,pilots,room.names,COLORS,wave,room.mode.hasLimitedAmmo());
+            pilots[watched].drawPersonal(g,hudWidth,Math.round((top+600+bottom/2f)/hudScale),hudBottom==60,host,pauseHover,
+                    tick%180<120,stormWarning,storm,slowAge,slowLength,room.mode.hasLimitedAmmo()?null:fleet.leader());
+        } finally {
+            if (hudScale!=1) g.endHudScale();
+        }
         if (watched!=room.slot) drawFitted(g,tr("coop.watch")+" · "+room.names[watched],center,top+22,BUTTON_FONT,COLORS[watched],width-30);
         if (phase==PLAY) return;
         g.translate(0,top-56);

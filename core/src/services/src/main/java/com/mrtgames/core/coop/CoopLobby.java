@@ -142,6 +142,15 @@ final class CoopLobby extends InputAdapter {
         int size=rows==null?0:rows.size;
         offset=Math.min(offset,Math.max(0,(size-1)/4*4));
         drawFitted(g,tr(people?"coop.people":"coop.rooms")+" · "+size,200,126,BUTTON_FONT,CYAN,310);
+        if (people && room != null) {
+            int occupied = 1;
+            for (int slot = 1; slot < 4; slot++) {
+                var peer = room.peers.get(slot);
+                if (peer != null && peer.seen != 0) occupied++;
+            }
+            drawFitted(g,tr("coop.roomCount").replace("{0}",String.valueOf(occupied)),200,148,
+                    SMALL_FONT,GOLD,300);
+        }
         if (size==0) drawFitted(g,tr(!directory.connected?"coop.offline":rows==null?"coop.connecting":"coop.empty"),200,247,BODY_FONT,MUTED,312);
         for (int i=offset;i<Math.min(size,offset+4);i++) {
             var row=rows.get(i);
@@ -150,8 +159,12 @@ final class CoopLobby extends InputAdapter {
             if (people) label+=" · "+row.getString("id").substring(0,4);
             else label+="  "+row.getInt("count")+"/4"+(row.getBoolean("locked")?"  PIN":"");
             drawFitted(g,label,141,y+(people?5:-3),BUTTON_FONT,CYAN,204);
+            String state=people ? row.getString("state","idle") : "";
             if (!people) drawFitted(g,details(row),141,y+14,SMALL_FONT,MUTED,204);
-            if (button(g,tr(people?"coop.invite":"coop.join"),300,y,108,false)) {
+            else drawFitted(g,tr("coop.invite."+state),141,y+20,SMALL_FONT,
+                    "accepted".equals(state) ? CYAN : MUTED,204);
+            boolean actionable=!people || "idle".equals(state) || "declined".equals(state) || "expired".equals(state);
+            if (actionable && button(g,tr(people?"coop.invite":"coop.join"),300,y,108,false)) {
                 target=row.getString("id");
                 if (people) directory.send("invite",target,"");
                 else if (row.getBoolean("locked")) screen("pin");
@@ -162,6 +175,7 @@ final class CoopLobby extends InputAdapter {
         if (offset>0 && button(g,"<",105,367,90,false)) offset-=4;
         if (offset+4<size && button(g,">",295,367,90,false)) offset+=4;
         if (!people && button(g,tr("coop.direct"),200,418,296,false)) screen("key");
+        if (people && room != null && button(g,tr("coop.launch"),200,418,296,true)) start=true;
     }
 
     private String details(JsonValue row) {

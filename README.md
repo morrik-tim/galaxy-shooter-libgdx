@@ -151,4 +151,4 @@
 
 ---
 
-Разработка — **Marat** · Музыка — **Zarina Nugmanova** · [Шрифт Rajdhani](assets/com/mrtGames/res/fonts/OFL.txt)
+Разработка — **Marat** · [Шрифт Rajdhani](assets/com/mrtGames/res/fonts/OFL.txt)

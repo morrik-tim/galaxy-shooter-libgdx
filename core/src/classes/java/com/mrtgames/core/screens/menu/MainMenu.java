@@ -137,7 +137,7 @@ public class MainMenu {
         }
         UiTheme.drawCenteredText(g, tr("developed_by_marat"), centerX, GamePanel.HEIGHT - 43,
                 UiTheme.SMALL_FONT, new Color(205, 220, 237));
-        UiTheme.drawCenteredText(g, tr("music_zarina_nugmanova"), centerX, GamePanel.HEIGHT - 22,
+        UiTheme.drawCenteredText(g, tr("music_credit"), centerX, GamePanel.HEIGHT - 22,
                 UiTheme.SMALL_FONT, UiTheme.MUTED);
     }
 }

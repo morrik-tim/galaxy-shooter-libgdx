@@ -32,7 +32,7 @@ public final class Launcher {
                 showLaunchError("Эта копия Galaxy Shooter уже запущена или обновляется.");
                 return;
             }
-            if (!windows || GitHubUpdateChecker.checkAndUpdate()) {
+            if (ConsentDialog.ensureAccepted() && (!windows || GitHubUpdateChecker.checkAndUpdate())) {
                 gameStarted = true;
                 runGame();
             }

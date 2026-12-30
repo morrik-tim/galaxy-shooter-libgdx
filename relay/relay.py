@@ -35,6 +35,9 @@ class Room:
         self.pin = b""
         self.public_id = secrets.token_hex(8)
         self.next_invite = 0.
+        # Приглашения хранятся до завершения комнаты, чтобы ведущий видел
+        # результат каждого приглашения, а не терял его после ответа гостя.
+        self.invites = {}
         self.open = True
         self.pilots = [None] * 3
         self.seen = [0.] * 3
@@ -174,10 +177,19 @@ async def directory(reader, writer, owner, ip):
             if page in ("rooms", "hiddenRooms"):
                 reply["rows"] = [v[2] for v in available.values()]
             if page == "people":
-                reply["rows"] = [dict(id=k, name=p["name"]) for k,p in online.items()
-                                 if p["ready"] and k != uid]
+                # Для ведущего добавляем состояние приглашения. Это состояние
+                # не влияет на доступность игрока и остаётся видимым до конца
+                # комнаты: idle, pending, accepted или declined.
+                host_room = next((r for _, r, _ in available.values() if r.owner == owner), None)
+                reply["rows"] = [dict(id=k, name=p["name"],
+                                      state=(host_room.invites.get(k, {}).get("state", "idle")
+                                             if host_room else "idle"))
+                                 for k,p in online.items() if p["ready"] and k != uid]
             pending = user["invite"]
             if pending and (pending[1] <= now or pending[0] not in available or not user["ready"]):
+                expired_room = available.get(pending[0])
+                if expired_room:
+                    expired_room[1].invites[uid] = {"state": "expired", "name": user["name"]}
                 user["invite"] = pending = None
             if action == "invite":
                 peer = online.get(target)
@@ -186,13 +198,24 @@ async def directory(reader, writer, owner, ip):
                     reply["status"] = "busy"
                 else:
                     peer["invite"] = (room.public_id, now+30, secrets.token_hex(8))
+                    room.invites[target] = {"state": "pending", "name": peer["name"]}
                     peer["cooldown"] = now+10
                     room.next_invite = now+1
                     reply["status"] = "sent"
             elif action in ("accept", "decline"):
                 if pending and pending[2] == target:
-                    if action == "accept":
-                        reply["code"] = available[pending[0]][0].decode()
+                    invited_room = available.get(pending[0])
+                    if invited_room:
+                        state = "accepted" if action == "accept" else "declined"
+                        invited_room[1].invites[uid] = {"state": state, "name": user["name"]}
+                    if action == "accept" and invited_room:
+                        if invited_room[2]["count"] >= 4:
+                            reply["status"] = "full"
+                            invited_room[1].invites[uid] = {"state": "expired", "name": user["name"]}
+                        else:
+                            reply["code"] = invited_room[0].decode()
+                    elif action == "accept":
+                        reply["status"] = "gone"
                     user["invite"] = None
                 elif action == "accept":
                     reply["status"] = "gone"

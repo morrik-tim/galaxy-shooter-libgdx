@@ -92,22 +92,65 @@ final class CoopTransportCheck {
         var view=new FlightPrediction();
         for (int keys:new int[]{1,33}) {
             view.reset();
-            for (int i=0;i<9;i++)
-                view.update(data.rewind(),10,x,y,180,keys,x,y+60,1f/60);
+            for (int i=0;i<=9;i++)
+                view.update(data.rewind(),10,x,y,180,keys,x,y+60,1f/60,2);
             if ((keys==1?view.y()<=y:view.y()>=y) || Math.abs(view.angle())!=180)
                 throw new AssertionError("Direction "+keys);
             double stop=view.y();
-            for (int i=0;i<30;i++) view.update(data.rewind(),10,x,y,180,keys,x,y+60,1f/60);
+            for (int i=0;i<30;i++) view.update(data.rewind(),10,x,y,180,keys,x,y+60,1f/60,2);
             if (Math.abs(view.y()-stop)>.001) throw new AssertionError("Prediction horizon");
-            view.update(data.rewind(),40,x-50,y-50,0,0,x,y,0);
+            view.update(data.rewind(),40,x-50,y-50,0,keys,x,y,.1,2);
             if (view.x()!=x-50 || view.y()!=y-50) throw new AssertionError("Reconnect");
-            view.update(data.rewind(),42,x-40,y-50,0,0,x,y,1f/60);
+            view.update(data.rewind(),42,x-40,y-50,0,0,x,y,1f/60,2);
             if (view.x()<=x-50 || view.x()>=x-40) throw new AssertionError("Correction");
             view.reset();
-            view.update(data.rewind(),1,x,y,0,0,x,y,0);
+            view.update(data.rewind(),1,x,y,0,0,x,y,0,2);
             if (view.x()!=x || view.y()!=y) throw new AssertionError("Reset");
+        }
+        timing();
+        // Равномерный полёт со скоростью 120 пикселей/с без торможения и тяги.
+        data.putFloat(0,120).putFloat(4,0).putFloat(16,1);
+        for (int fps:new int[]{30,60,120,144}) {
+            view.reset();
+            view.update(data.rewind(),1,x,y,0,0,x,y,0,2);
+            for (int i=1;i<=fps;i++) {
+                view.update(data.rewind(),1,x,y,0,0,x,y,1.0/fps,2);
+                double expected=x+120*Math.min(.15,i/(double)fps);
+                if (Math.abs(view.x()-expected)>.001) throw new AssertionError("Плавность "+fps+" Гц, кадр "+i);
+            }
+            // Хост публикует 30 снимков/с, частота монитора гостя независима.
+            view.reset();
+            double previous=x;
+            for (int i=0;i<=fps;i++) {
+                int tick=2*(i*30/fps);
+                view.update(data.rewind(),tick,x+2*tick,y,0,0,x,y,1.0/fps,2);
+                double dx=view.x()-previous;
+                if (i>fps/2 && Math.abs(dx-120.0/fps)>.25)
+                    throw new AssertionError("Рывок на новом снимке "+fps+" Гц, шаг "+dx);
+                previous=view.x();
+            }
+            if (Math.abs(view.x()-x-124)>.9) throw new AssertionError("Лишний кадр упреждения "+fps);
         }
         if (x!=pilot.renderX() || y!=pilot.renderY()) throw new AssertionError("Host moved");
         System.out.println("Flight prediction: ship/world, horizon, reconnect, correction and reset passed");
+    }
+
+    private static void timing() {
+        var clock=new SnapshotTiming();
+        clock.advance(0,0,true);
+        for (int i=1;i<=60;i++) {
+            for (int j=0;j<3;j++) clock.advance(i*2-2,1.0/120,false);
+            clock.advance(i*2,1.0/120,false);
+        }
+        if (clock.leadTicks()!=2 || Math.abs(clock.blendSeconds()-1f/30)>.001)
+            throw new AssertionError("Повтор кадра искажает интервал");
+        for (int i=1;i<=60;i++) clock.advance(120+i*6,.1,false);
+        if (clock.leadTicks()!=6 || clock.blendSeconds()!=.08f) throw new AssertionError("Предел упреждения");
+        for (int i=1;i<=60;i++) clock.advance(480+i*2,1.0/30,false);
+        if (clock.leadTicks()!=2) throw new AssertionError("Возврат к штатной частоте");
+        clock.advance(600,.3,false);
+        if (!clock.advance(602,.06,false) || !clock.advance(603,.4,false)
+                || !clock.advance(1,0,false) || clock.leadTicks()!=2)
+            throw new AssertionError("Восстановление связи или рестарт");
     }
 }

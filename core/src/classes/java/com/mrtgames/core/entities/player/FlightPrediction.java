@@ -9,7 +9,7 @@ public final class FlightPrediction {
     public static final int BYTES=24;
     private static final double STEP=1.0/60;
     private final ShipFlight flight=new ShipFlight();
-    private double age, remainder, correctionX, correctionY;
+    private double age, remainder, correctionX, correctionY, partialX, partialY;
     private boolean valid;
     private int lastTick;
 
@@ -17,13 +17,13 @@ public final class FlightPrediction {
         pilot.flight.writeMotion(pilot,out);
     }
 
-    public void reset() { valid=false; remainder=0; correctionX=correctionY=0; }
-    public double x() { return flight.x+correctionX; }
-    public double y() { return flight.y+correctionY; }
+    public void reset() { valid=false; remainder=partialX=partialY=correctionX=correctionY=0; }
+    public double x() { return flight.x+partialX+correctionX; }
+    public double y() { return flight.y+partialY+correctionY; }
     public double angle() { return flight.headingDegrees; }
 
     public void update(ByteBuffer data,int tick,double px,double py,double heading,
-                       int keys,double aimX,double aimY,double dt) {
+                       int keys,double aimX,double aimY,double dt,int leadTicks) {
         double vx=data.getFloat(), vy=data.getFloat(), thrust=data.getFloat(), cap=data.getFloat();
         double drag=data.getFloat();
         int margin=data.getShort()&65535;
@@ -32,35 +32,46 @@ public final class FlightPrediction {
         int horizontal=((keys>>3)&1)-((keys>>1)&1);
         int vertical=((keys>>2)&1)-(keys&1);
         flight.worldRelative=(keys&32)!=0;
-        if (!valid || lastTick!=tick) {
+        boolean fresh=!valid || lastTick!=tick;
+        if (fresh) {
             double oldX=x(), oldY=y();
             boolean snap=!valid || tick<lastTick || age>.35 || tick-lastTick>21;
             flight.x=px;
             flight.y=py;
             flight.headingDegrees=heading;
             flight.velocity(vx,vy);
-            // Короткое упреждение до следующей пары сетевых обновлений.
-            if (!snap) for (int i=0;i<4;i++)
+            remainder=0;
+            if (!snap) for (int i=0;i<leadTicks;i++)
                 step(horizontal,vertical,lateral,thrust,cap,drag,driveFault,margin,aimX,aimY);
-            correctionX=snap?0:oldX-flight.x;
-            correctionY=snap?0:oldY-flight.y;
+            // Снимок уже относится к текущему кадру. Продвигаем только прежнее изображение,
+            // иначе к упреждению добавляется ещё один кадр, зависящий от частоты монитора.
+            double elapsed=Math.min(dt,.1)/STEP;
+            correctionX=snap?0:oldX+flight.stepX()*elapsed-flight.x;
+            correctionY=snap?0:oldY+flight.stepY()*elapsed-flight.y;
             age=0;
             lastTick=tick;
             valid=true;
         }
         // При обрыве связи не даём кораблю улететь далеко от подтверждённой позиции.
-        remainder+=Math.min(dt,Math.max(0,.15-age));
-        age+=dt;
+        double advance=Math.min(dt,Math.max(0,.15-age));
+        if (!fresh) {
+            remainder+=advance;
+            age+=dt;
+        }
         while (remainder>=STEP) {
             step(horizontal,vertical,lateral,thrust,cap,drag,driveFault,margin,aimX,aimY);
             remainder-=STEP;
         }
-        double decay=Math.exp(-dt*14);
+        // Между тактами 60 Гц продолжаем изображать движение без дополнительного шага физики.
+        partialX=flight.stepX()*remainder/STEP;
+        partialY=flight.stepY()*remainder/STEP;
+        double decay=Math.exp(-advance*14);
         correctionX*=decay;
         correctionY*=decay;
-        correctionX=Math.max(margin-flight.x,Math.min(com.mrtgames.core.coop.GamePanel.fieldWidth()-margin-flight.x,correctionX));
-        correctionY=Math.max(margin-flight.y,Math.min(com.mrtgames.core.coop.GamePanel.HEIGHT-margin-flight.y,correctionY));
-        flight.headingDegrees=flight.bearing(aimX-correctionX,aimY-correctionY);
+        double baseX=flight.x+partialX, baseY=flight.y+partialY;
+        correctionX=Math.max(margin-baseX,Math.min(com.mrtgames.core.coop.GamePanel.fieldWidth()-margin-baseX,correctionX));
+        correctionY=Math.max(margin-baseY,Math.min(com.mrtgames.core.coop.GamePanel.HEIGHT-margin-baseY,correctionY));
+        flight.headingDegrees=flight.bearing(aimX-correctionX-partialX,aimY-correctionY-partialY);
     }
 
     private void step(int h,int v,double lateral,double thrust,double cap,double drag,

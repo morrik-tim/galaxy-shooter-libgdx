@@ -41,7 +41,7 @@ public final class CoopLab {
     private boolean localInput;
     private int localKeys;
     private double localAimX,localAimY;
-    private float snapshotAge;
+    private final SnapshotTiming timing=new SnapshotTiming();
     private boolean reconnect;
     private WaveEvent event=WaveEvent.NONE;
     private final byte[] sounds=new byte[CUES.length];
@@ -92,7 +92,7 @@ public final class CoopLab {
         } else if (t.tick!=tick) {
             t.fromX=t.x; t.fromY=t.y; t.fromAngle=t.angle;
             t.age=0;
-            t.interval=Math.min(.08f,(tick-t.tick)/60f);
+            t.interval=timing.blendSeconds();
         }
         t.age+=frameDelta;
         double mix=t.interval<=0?1:Math.min(1,t.age/t.interval);
@@ -254,8 +254,8 @@ public final class CoopLab {
                 : phase==LEVEL ? new CoopRoom.Input(ready,1280,round)
                 : new CoopRoom.Input(keys,missilePulse>0?1278:switchPulse>0?1277:aimX,aimY),phase==PLAY);
         if (room.trace!=null) room.trace.log(System.nanoTime(),"input",room.slot,-1,CoopTrace.key(room.controls),0);
-        float delta=Math.min(.1f,Gdx.graphics.getDeltaTime());
-        if (host) advanceHost(delta);
+        float delta=Gdx.graphics.getDeltaTime();
+        if (host) advanceHost(Math.min(.1f,delta));
         present(room.frame,delta);
     }
 
@@ -309,16 +309,15 @@ public final class CoopLab {
         score=frame.getInt();
         for (int i=0;i<4;i++) hp[i]=frame.getInt();
         room.readNames(frame);
-        int previousTick=tick;
         tick=frame.getInt();
-        reconnect=previousTick!=tick && snapshotAge>.35f;
-        snapshotAge=previousTick==tick?snapshotAge+delta:0;
         int next=frame.get();
+        int run=frame.getShort(SNAPSHOT_OFFSET-2)&65535;
+        reconnect=!host && timing.advance(tick,delta,phase!=next || next!=PLAY || runId!=run);
+        delta=Math.min(.1f,delta);
         if (phase!=next) {
             if (phase==PAUSE) closeSettings();
             missilePulse=switchPulse=0;
             prediction.reset();
-            snapshotAge=0;
             selection=ready=0;
             waitForRelease=true;
             (next==LEVEL?Sfx.UPGRADE:next==OVER?Sfx.DEFEAT:next==PAUSE?Sfx.PAUSE:Sfx.RESUME).play();
@@ -344,7 +343,7 @@ public final class CoopLab {
         }
         if (phase!=PLAY) Sfx.stopEngine();
         // При смене забега старые счётчики не должны запускать звуки заново.
-        if ((frame.getShort(CoopBattle.SNAPSHOT_OFFSET-2)&65535)!=runId) haveSounds=false;
+        if (run!=runId) haveSounds=false;
         for (int i=0;i<CUES.length;i++) {
             byte seq=frame.get();
             if (!host && haveSounds && sounds[i]!=seq) CUES[i].play();
@@ -355,13 +354,12 @@ public final class CoopLab {
         storm=(effects&1)!=0;
         slow=(effects&2)!=0;
         stormWarning=(effects&4)!=0;
-        int run=frame.getShort()&65535;
+        frame.getShort(); // Номер забега уже прочитан до расчёта интерполяции.
         if (!host) room.confirm(run,confirm);
         if (runId!=run) {
             runId=run;
             tracks.clear();
             prediction.reset();
-            snapshotAge=0;
             selection=ready=0;
             waitForRelease=true;
             missilePulse=switchPulse=0;
@@ -402,7 +400,7 @@ public final class CoopLab {
             frame.getShort();
             var t=track(kind,kind,px,py,a/64.0);
             if (kind==room.slot && localInput && phase==PLAY && !host) {
-                prediction.update(frame,tick,px,py,a/64.0,localKeys,localAimX,localAimY,frameDelta);
+                prediction.update(frame,tick,px,py,a/64.0,localKeys,localAimX,localAimY,frameDelta,timing.leadTicks());
                 t.x=prediction.x();
                 t.y=prediction.y();
                 t.angle=prediction.angle();

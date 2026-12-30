@@ -96,7 +96,7 @@ jobs:
   release:
     needs: [build, linux]
     concurrency: galaxy-shooter-publication
-    if: "!cancelled() && needs.build.result == 'success' && github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || (startsWith(github.ref, 'refs/tags/lab-v') && needs.linux.result == 'success'))"
+    if: "always() && needs.build.result == 'success' && github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || (startsWith(github.ref, 'refs/tags/lab-v') && needs.linux.result == 'success'))"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

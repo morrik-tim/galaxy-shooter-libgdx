@@ -5,11 +5,11 @@ import com.mrtgames.core.entities.PowerUp;
 import com.mrtgames.core.entities.enemy.BossEncounter;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.entities.player.Player;
+import com.mrtgames.core.entities.player.progression.RunStats;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.entities.player.progression.MissileSpec;
-import com.mrtgames.core.entities.player.progression.RunStats;
-import com.mrtgames.core.main.GameMode;
+import com.mrtgames.core.coop.GameMode;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.spawning.rivals.RivalFleet;
@@ -18,12 +18,12 @@ import java.util.ArrayList;
 import java.util.Random;
 import java.util.Set;
 
-import static com.mrtgames.core.main.GamePanel.*;
+import static com.mrtgames.core.coop.GamePanel.*;
 import static com.mrtgames.core.entities.enemy.BossEncounter.Part.MISS;
 
 /** Эталон — полный перебор в порядке списка, включая края поля и границы бортовых модулей. */
 public final class CollisionCheck {
-    private static void check(boolean ok, String reason) {
+    static void check(boolean ok, String reason) {
         if (!ok) throw new AssertionError(reason);
     }
 
@@ -250,7 +250,7 @@ public final class CollisionCheck {
         check(token.isDestroyed() && bullets.size()==shots-3 && pickupEffects.size()==1,"Три пули уничтожают бонус");
     }
 
-    private static Enemy missileTarget(int x, ShipSpec.Boss boss, boolean shield) {
+    static Enemy missileTarget(int x, ShipSpec.Boss boss, boolean shield) {
         return new Enemy(new ShipSpec(ShipSpec.Role.TANK,3,shield ? ShipSpec.Rarity.ENHANCED : ShipSpec.Rarity.COMMON,
                 shield ? Set.of(ShipSpec.Mod.SHIELD) : Set.of(),boss,0,9),100) {
             @Override public double getX() { return x; }
@@ -261,7 +261,59 @@ public final class CollisionCheck {
         };
     }
 
+    private static void fireAttribution() {
+        var first = player;
+        var second = new Player();
+        var target = missileTarget(100, ShipSpec.Boss.NONE, false);
+        var fire = RunStats.Key.FIRE;
+        long before = first.progress().stats().get(fire);
+        target.ignite(9);
+        try {
+            player = second;
+            target.ignite(2);
+            for (int i=0;i<60;i++) target.update();
+            check(first.progress().stats().get(fire)==before+9 && second.progress().stats().get(fire)==0,
+                    "Слабый поджог не перехватывает урон первого пилота");
+            target.ignite(12);
+            player = first;
+            for (int i=0;i<60;i++) target.update();
+            check(first.progress().stats().get(fire)==before+9 && second.progress().stats().get(fire)==12,
+                    "Урон усиленного пожара получает второй пилот");
+        } finally {
+            player = first;
+        }
+    }
+
     private static void ammunition() {
+        fireAttribution();
+        var nose = Loadout.Slot.NOSE;
+        var arsenal = new ShipProgress();
+        for (var round : new Loadout.Part[]{Loadout.Part.STOCK, Loadout.Part.AP, Loadout.Part.INCENDIARY,
+                Loadout.Part.ENERGY, Loadout.Part.CRYO, Loadout.Part.EXPLOSIVE, Loadout.Part.IMPULSE, Loadout.Part.CORROSIVE}) {
+            arsenal.equip(round == Loadout.Part.STOCK ? Loadout.STOCK : Loadout.STOCK.with(nose, round));
+            check(new Bullet(0,100,100,arsenal,false,nose).round == round, "Тип снаряда носового орудия " + round);
+        }
+        var burning = missileTarget(100, ShipSpec.Boss.NONE, false);
+        burning.hitByShot(100, BossEncounter.Part.CORE, Loadout.Part.INCENDIARY);
+        int initial = burning.remainingHealth();
+        for (int tick=1;tick<=300;tick++) {
+            burning.update();
+            check(burning.remainingHealth()==initial-25*Math.min(4,tick/60) && burning.burning()==(tick<240),
+                    "Четыре тика пожара без лишнего урона");
+        }
+        for (var kind : new ShipSpec.Boss[]{ShipSpec.Boss.NONE, ShipSpec.Boss.MINI}) {
+            var cold = missileTarget(100,kind,false);
+            var shielded = missileTarget(100,kind,true);
+            cold.hitByShot(100,BossEncounter.Part.CORE,Loadout.Part.CRYO);
+            shielded.hitByShot(100,BossEncounter.Part.CORE,Loadout.Part.ENERGY);
+            int duration = kind == ShipSpec.Boss.NONE ? 180 : 90;
+            for (int tick=1;tick<=duration;tick++) {
+                cold.update();
+                shielded.update();
+                check(cold.chilled()==(tick<duration) && shielded.overloaded()==(tick<duration),
+                        "Длительность холода и перегрузки " + kind);
+            }
+        }
         var core = BossEncounter.Part.CORE;
         for (var round : new Loadout.Part[]{Loadout.Part.IMPULSE, Loadout.Part.CORROSIVE}) {
             var gear = Loadout.STOCK.with(Loadout.Slot.NOSE, round);
@@ -484,6 +536,7 @@ public final class CollisionCheck {
         tracking();
         enemyFire();
         missiles();
+        SynergyCheck.run();
         System.out.println("Collision checks passed");
     }
 }

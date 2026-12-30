@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+root=$(dirname -- "$(readlink -f -- "$0")")
+profile="${XDG_DATA_HOME:-$HOME/.local/share}/galaxy-shooter-lab"
+mkdir -p "$profile"
+cd "$profile"
+exec "$root/runtime/bin/java" -Dgalaxy.experimental=true -Dgalaxy.releaseChannel=experimental \
+  "-Dgalaxy.dataDirectory=$profile" \
+  -cp "$root/lib/*" com.mrtgames.core.launcher.Launcher "$@"

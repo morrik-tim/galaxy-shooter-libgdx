@@ -11,15 +11,15 @@
 .\gradlew.bat lwjgl3:run
 ```
 
-В IntelliJ IDEA откройте корневую папку как Gradle-проект и синхронизируйте его. Затем запустите `com.mrtgames.lwjgl3.Lwjgl3Launcher` или задачу Gradle `lwjgl3 -> application -> run`.
+В IntelliJ IDEA откройте корневую папку как Gradle-проект и синхронизируйте его. Затем запустите `com.mrtgames.core.launcher.Launcher` или задачу Gradle `lwjgl3 -> application -> run`.
 
 Чтобы собрать установщик Windows x64, используйте JDK 17 и запустите скрипт упаковки.
 
 ```powershell
-.\lwjgl3\package-windows.ps1
+.\core\src\services\package-windows.ps1
 ```
 
-Скрипт собирает `Galaxy-Shooter-2.2.0-Setup.exe` в `lwjgl3/build/distributions`. Если WiX Toolset 3 не установлен, скрипт скачает его официальные переносимые файлы в папку сборки; устанавливать WiX в Windows не требуется.
+Скрипт собирает `Galaxy-Shooter-2.2.0-Setup.exe` в `core/src/services/build/distributions`. Если WiX Toolset 3 не установлен, скрипт скачает его официальные переносимые файлы в папку сборки; устанавливать WiX в Windows не требуется.
 
 ## Сборка и выпуск через GitHub Actions
 
@@ -37,7 +37,7 @@ git push origin "refs/tags/v$version"
 
 ### Предварительные выпуски Lab
 
-Локальная сборка — `.\lwjgl3\package-windows.ps1 -Channel experimental`. Для публикации из проверенного коммита ветки `lab` используйте отдельный тег.
+Локальная сборка — `.\core\src\services\package-windows.ps1 -Channel experimental`. Для публикации из проверенного коммита ветки `lab` используйте отдельный тег.
 
 ```powershell
 $version = (Get-Content assets/com/mrtGames/res/version.txt -Raw).Trim()
@@ -62,8 +62,8 @@ GitHub Actions публикует установщик и SHA-256 как Pre-rel
 
 ## Устройство проекта
 
-- [core](../core/src/main/java/com/mrtgames/core) содержит симуляцию, генерацию волн, отрисовку, интерфейс и сохранения.
-- [lwjgl3](../lwjgl3) содержит настольный запускатель, клиент GitHub Releases и упаковку для Windows.
+- [core](../core/src/classes/java/com/mrtgames/core) содержит симуляцию, генерацию волн, отрисовку, интерфейс и сохранения.
+- [lwjgl3](../core/src/services) содержит настольный запускатель, клиент GitHub Releases и упаковку для Windows.
 - [assets](../assets/com/mrtGames/res) содержит графику, звуки, шрифты и номер версии.
 - [Проверки](../core/src/saveCheck/java/com/mrtgames/core/save/ProgressSaveCheck.java) охватывают миграцию профиля, боевые механики и эволюцию.
 
@@ -75,14 +75,14 @@ GitHub Actions публикует установщик и SHA-256 как Pre-rel
 
 | Пакет | Назначение |
 |---|---|
-| [entities.player](../core/src/main/java/com/mrtgames/core/entities/player) | Состояние корабля, движение и отрисовка |
-| [entities.player.progression](../core/src/main/java/com/mrtgames/core/entities/player/progression) | Прокачка, эволюция, особые бонусы и неисправности |
-| [entities.enemy](../core/src/main/java/com/mrtgames/core/entities/enemy) | Противники, модели, части корпуса и фазы боссов |
-| [simulation.combat](../core/src/main/java/com/mrtgames/core/simulation/combat) | Столкновения, уничтожение врагов и награды |
-| [spawning.rivals](../core/src/main/java/com/mrtgames/core/spawning/rivals) | Позывные, история встреч и состав соперников |
-| [screens.menu](../core/src/main/java/com/mrtgames/core/screens/menu) | Главное меню, пауза, перезапуск, поражение и выбор эволюции |
-| [screens.report](../core/src/main/java/com/mrtgames/core/screens/report) | Отчёт о корабле, досье соперников и справочник |
-| [screens.settings](../core/src/main/java/com/mrtgames/core/screens/settings) | Графика, звук и привязки управления |
+| [entities.player](../core/src/classes/java/com/mrtgames/core/entities/player) | Состояние корабля, движение и отрисовка |
+| [entities.player.progression](../core/src/classes/java/com/mrtgames/core/entities/player/progression) | Прокачка, эволюция, особые бонусы и неисправности |
+| [entities.enemy](../core/src/classes/java/com/mrtgames/core/entities/enemy) | Противники, модели, части корпуса и фазы боссов |
+| [simulation.combat](../core/src/classes/java/com/mrtgames/core/simulation/combat) | Столкновения, уничтожение врагов и награды |
+| [spawning.rivals](../core/src/classes/java/com/mrtgames/core/spawning/rivals) | Позывные, история встреч и состав соперников |
+| [screens.menu](../core/src/classes/java/com/mrtgames/core/screens/menu) | Главное меню, пауза, перезапуск, поражение и выбор эволюции |
+| [screens.report](../core/src/classes/java/com/mrtgames/core/screens/report) | Отчёт о корабле, досье соперников и справочник |
+| [screens.settings](../core/src/classes/java/com/mrtgames/core/screens/settings) | Графика, звук и привязки управления |
 
 Общие объекты поля `Bullet` и `PowerUp` лежат в `entities`. Порядок игрового шага задаёт `simulation.GameSimulation`, подбор бонусов обрабатывает `simulation.PickupSystem`.
 
@@ -93,3 +93,4 @@ GitHub Actions публикует установщик и SHA-256 как Pre-rel
 Ключ `BUTLER_API_KEY` хранится в GitHub Actions Secrets и передаётся только шагу отправки. Публиковать теги должны только доверенные участники. Версия Butler и хеш архива закреплены в workflow. Обычная отправка в ветку, pull request и ручная тестовая сборка игру не публикуют.
 
 Для переноса уже выпущенной версии отправьте отдельный тег `itch-sync-vX.Y.Z` с проверенного коммита, содержащего этот workflow. Тег синхронизации не создаёт новый GitHub Release и не запускает сборку. Задание откажется публиковать устаревшую версию. При временной ошибке повторите только неудачное задание из GitHub Actions.
+

@@ -1,0 +1,68 @@
+package com.mrtgames.core.coop;
+
+/** Сложность забега, схема управления и ограничения на боезапас и броню. */
+public enum GameMode {
+    EASY("EASY", 4, 0.8, -1, 2, 0, 3),
+    NORMAL("NORMAL", 3, 1.0, -1, 1, 0, 2),
+    HARDCORE("HARDCORE", 2, 1.08, 500, 1, 40, 3);
+
+    private final String displayName;
+    private final int startingLives;
+    private final double enemySpeedMultiplier;
+    private final int startingAmmo;
+    private final int startingArmor;
+    private final int ammoPickupAmount;
+    private final int maxArmor;
+
+    GameMode(String displayName, int startingLives, double enemySpeedMultiplier, int startingAmmo, int startingArmor,
+            int ammoPickupAmount, int maxArmor) {
+        this.displayName = displayName;
+        this.startingLives = startingLives;
+        this.enemySpeedMultiplier = enemySpeedMultiplier;
+        this.startingAmmo = startingAmmo;
+        this.startingArmor = startingArmor;
+        this.ammoPickupAmount = ammoPickupAmount;
+        this.maxArmor = maxArmor;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public int getStartingLives() {
+        return startingLives;
+    }
+
+    public double getEnemySpeedMultiplier() {
+        return enemySpeedMultiplier;
+    }
+
+    public int getStartingAmmo() {
+        return startingAmmo;
+    }
+
+    public int getStartingArmor() {
+        return startingArmor;
+    }
+
+    public int getAmmoPickupAmount() {
+        return ammoPickupAmount;
+    }
+
+    public int getMaxArmor() {
+        return maxArmor;
+    }
+
+    public boolean hasLimitedAmmo() {
+        return this == HARDCORE;
+    }
+
+    /** Переключает сложность по кругу: обычный режим, хардкор, лёгкий режим. */
+    public GameMode next() {
+        return switch (this) {
+            case NORMAL -> HARDCORE;
+            case HARDCORE -> EASY;
+            case EASY -> NORMAL;
+        };
+    }
+}

@@ -5,7 +5,7 @@ import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.Evolution.Hull;
 import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
-import com.mrtgames.core.main.GameMode;
+import com.mrtgames.core.coop.GameMode;
 import java.util.List;
 
 /** Проверяет границу MK IV и сохранение последней специализации в Lab. */

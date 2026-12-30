@@ -13,7 +13,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
 
-import static com.mrtgames.core.main.GamePanel.enemies;
+import static com.mrtgames.core.coop.GamePanel.enemies;
 
 /** Изолируем логику флота и выстрелов от генерации, столкновений с пулями игрока и отрисовки. */
 public final class FleetProfile {

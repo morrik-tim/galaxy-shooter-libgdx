@@ -12,7 +12,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import static com.mrtgames.core.main.GamePanel.*;
+import static com.mrtgames.core.coop.GamePanel.*;
 
 /** Сравниваем только поиск контактов в неизменном снимке. Урон и награды всегда последовательны. */
 public final class GridProfile {

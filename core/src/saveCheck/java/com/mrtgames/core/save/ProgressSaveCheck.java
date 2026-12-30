@@ -10,10 +10,10 @@ import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.entities.player.progression.Perk;
 import com.mrtgames.core.entities.player.progression.ShipFault;
 import com.mrtgames.core.entities.player.progression.ShipProgress;
-import com.mrtgames.core.main.ArenaCheck;
-import com.mrtgames.core.main.GameMode;
-import com.mrtgames.core.main.GamePanel;
-import com.mrtgames.core.main.PauseCheck;
+import com.mrtgames.core.coop.ArenaCheck;
+import com.mrtgames.core.coop.GameMode;
+import com.mrtgames.core.coop.GamePanel;
+import com.mrtgames.core.coop.PauseCheck;
 import com.mrtgames.core.save.ProgressSave.Checkpoint;
 import com.mrtgames.core.entities.player.progression.Loadout;
 import com.mrtgames.core.entities.player.progression.Loadout.Part;
@@ -51,16 +51,15 @@ public final class ProgressSaveCheck {
     private static void checkArcadeScores(Path file) throws IOException {
         var board = new com.mrtgames.core.screens.menu.ScoreBoard(new ProgressSave(file).scores());
         board.finish(GameMode.HARDCORE, 250, 12);
-        "Ёж-77!".chars().forEach(c -> board.type((char)c));
-        board.release(com.badlogic.gdx.Input.Keys.BACKSPACE);
+        check(board.open(), "После поражения сразу видна таблица");
         board.release(com.badlogic.gdx.Input.Keys.ENTER);
         board.release(com.badlogic.gdx.Input.Keys.ENTER);
         var scores = new ProgressSave(file).scores();
         check(board.bestScore(GameMode.HARDCORE).equals("250") && board.bestScore(GameMode.NORMAL).equals("—"),
                 "Рекорд завершённой игры не попадает в пустую таблицу другой сложности");
-        var first = new ArcadeScores.Entry("Ёж-7", 250, 12);
+        var first = new ArcadeScores.Entry(com.mrtgames.core.screens.settings.GameSettings.pilotName(), 250, 12);
         check(!board.open() && scores.top(GameMode.HARDCORE).equals(java.util.List.of(first)),
-                "Ввод имени и однократное сохранение");
+                "Ник профиля и однократное сохранение");
         board.finish(GameMode.EASY, 0, 1);
         board.release(com.badlogic.gdx.Input.Keys.ENTER);
         check(scores.top(GameMode.EASY).size() == 1 && scores.top(GameMode.NORMAL).isEmpty(),
@@ -247,7 +246,8 @@ public final class ProgressSaveCheck {
             }
             checkHullLinksAndBreach(file);
             PauseCheck.run(new ProgressSave(file));
-            com.mrtgames.core.main.BossRunCheck.run(() -> new ProgressSave(file));
+            com.mrtgames.core.coop.BossRunCheck.run(() -> new ProgressSave(file));
+            com.mrtgames.core.coop.PayloadCheck.run(() -> new ProgressSave(file));
             System.out.println("ProgressSave checks passed");
         } finally {
             Files.deleteIfExists(legacy);
@@ -638,9 +638,15 @@ public final class ProgressSaveCheck {
     }
 
     private static void checkRelativeThrust() {
+        for (var mode : GameMode.values()) checkRelativeThrust(mode);
+    }
+
+    private static void checkRelativeThrust(GameMode mode) {
         for (int[] facing : new int[][]{{0,-1},{1,0},{0,1},{-1,0}}) {
             for (int key = 0; key < 4; key++) {
                 var pilot = new Player();
+                pilot.resetForNewRun(mode);
+                pilot.setWorldRelative(false);
                 int x = pilot.getX(), y = pilot.getY();
                 GamePanel.mouseX = x + 120 * facing[0];
                 GamePanel.mouseY = y + 3 + 120 * facing[1];
@@ -657,7 +663,7 @@ public final class ProgressSaveCheck {
                     case 1 -> forward < 0;
                     case 2 -> right > 0;
                     default -> right < 0;
-                }, "Тяга относительно корабля");
+                }, "Тяга относительно корабля " + mode);
             }
         }
     }

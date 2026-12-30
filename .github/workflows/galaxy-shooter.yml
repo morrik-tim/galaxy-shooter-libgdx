@@ -44,9 +44,9 @@ jobs:
         shell: pwsh
         run: |
           $channel = if ($env:GITHUB_REF_NAME -clike 'lab-v*' -or $env:GITHUB_REF_NAME -eq 'lab') { 'experimental' } else { 'stable' }
-          .\lwjgl3\package-windows.ps1 -Channel $channel -JdkHome $env:JAVA_HOME -WixHome ''
+          .\core\src\services\package-windows.ps1 -Channel $channel -JdkHome $env:JAVA_HOME -WixHome ''
           $base = "Galaxy-Shooter-${{ steps.version.outputs.number }}"
-          Set-Location lwjgl3/build/distributions
+          Set-Location core/src/services/build/distributions
           $exe = "$base-Setup.exe"
           $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $exe`n" | Set-Content "$base-SHA256.txt" -Encoding ascii -NoNewline
@@ -55,16 +55,48 @@ jobs:
         with:
           name: windows-x64
           path: |
-            lwjgl3/build/distributions/Galaxy-Shooter-${{ steps.version.outputs.number }}-Setup.exe
-            lwjgl3/build/distributions/Galaxy-Shooter-${{ steps.version.outputs.number }}-SHA256.txt
+            core/src/services/build/distributions/Galaxy-Shooter-${{ steps.version.outputs.number }}-Setup.exe
+            core/src/services/build/distributions/Galaxy-Shooter-${{ steps.version.outputs.number }}-SHA256.txt
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
 
+  linux:
+    if: github.ref == 'refs/heads/lab' || startsWith(github.ref, 'refs/tags/lab-v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - run: bash core/src/services/package-linux.sh
+      - name: Launch packaged game under Xvfb
+        run: |
+          set -euo pipefail
+          version=$(tr -d '[:space:]' < assets/com/mrtGames/res/version.txt)
+          cd core/src/services/build/distributions
+          tar -xzf "Galaxy-Shooter-$version-Linux-x64.tar.gz"
+          export ALSOFT_DRIVERS=null LIBGL_ALWAYS_SOFTWARE=1 JAVA_TOOL_OPTIONS=-Dgalaxy.smoke=true
+          timeout 90s xvfb-run -a "./Galaxy-Shooter-$version-Linux-x64/GalaxyShooter" | tee smoke.log
+          grep -F "Galaxy Shooter ready $version" smoke.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: linux-x64
+          path: |
+            core/src/services/build/distributions/*-Linux-x64.tar.gz
+            core/src/services/build/distributions/*-Linux-x64.sha256
+          if-no-files-found: error
+          compression-level: 0
+
   release:
-    needs: build
+    needs: [build, linux]
     concurrency: galaxy-shooter-publication
-    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/lab-v'))
+    if: "always() && needs.build.result == 'success' && github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || (startsWith(github.ref, 'refs/tags/lab-v') && needs.linux.result == 'success'))"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -73,7 +105,11 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-x64
-      - name: Verify and publish both files together
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: startsWith(github.ref, 'refs/tags/lab-v')
+        with:
+          name: linux-x64
+      - name: Verify and publish release files together
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -92,7 +128,8 @@ jobs:
           awk -v version="$VERSION" '/^## / { if (found) exit; found = ($2 == version); next } found {print}' changelog.md > notes.md
           grep -q '[^[:space:]]' notes.md || { echo "::error::Missing notes for $VERSION"; exit 1; }
           if [[ "$GITHUB_REF_NAME" == "lab-v$VERSION" ]]; then
-            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease --notes-file notes.md --title "Galaxy Shooter Lab $VERSION" "$base-Setup.exe" "$base-SHA256.txt"
+            sha256sum --check "$base-Linux-x64.sha256"
+            gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease --notes-file notes.md --title "Galaxy Shooter Lab $VERSION" "$base-Setup.exe" "$base-SHA256.txt" "$base-Linux-x64.tar.gz" "$base-Linux-x64.sha256"
             gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease --latest=false
             exit 0
           fi

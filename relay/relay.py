@@ -318,13 +318,17 @@ def publish_crash_issue(report):
         return ""
 
 
-def mark_issue(report, url):
-    if not url:
-        return
+def delete_crash(report):
+    """Удаляет диагностические данные после успешной передачи в GitHub."""
     path = os.path.join(os.environ["STATE_DIRECTORY"], "crashes.db")
     with closing(sqlite3.connect(path, timeout=2)) as db, db:
-        db.execute("UPDATE reports SET issue_url=? WHERE channel=? AND version=? AND kind=? AND site=?",
-                   (url, report["channel"], report["version"], report["kind"], report["site"]))
+        db.execute("DELETE FROM reports WHERE channel=? AND version=? AND kind=? AND site=?",
+                   (report["channel"], report["version"], report["kind"], report["site"]))
+        # received содержит только короткие одноразовые идентификаторы.
+        # Когда очередь пуста, очищаем и их, чтобы на VPS не оставалось
+        # диагностических следов обработанных событий.
+        if db.execute("SELECT 1 FROM reports LIMIT 1").fetchone() is None:
+            db.execute("DELETE FROM received")
 
 
 def record_crash(packet):
@@ -368,7 +372,7 @@ def record_crash(packet):
                        (channel,version,kind,site)).fetchone()
         db.execute("""DELETE FROM reports WHERE id IN
             (SELECT id FROM reports ORDER BY last_seen DESC,id DESC LIMIT -1 OFFSET 1024)""")
-    report={"channel":channel,"version":version,"kind":kind,"site":site,
+    report={"event":event,"channel":channel,"version":version,"kind":kind,"site":site,
             "os":os_name,"arch":arch,"java":java,"hits":row[0],
             "last_seen":time.strftime("%Y-%m-%d %H:%M:%S",time.gmtime(row[1]))}
     return event, (report if not row[2] else None)
@@ -382,7 +386,7 @@ async def publish_crash(report):
     try:
         url=await asyncio.to_thread(publish_crash_issue,report)
         if url:
-            await asyncio.to_thread(mark_issue,report,url)
+            await asyncio.to_thread(delete_crash,report)
     finally:
         issue_inflight.discard(key)
 

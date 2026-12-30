@@ -43,8 +43,8 @@ final class ConsentDialog {
             panel.add(label(russian ? "Перед началом игры ознакомьтесь с условиями" : "Please review these terms before playing",
                     Color.WHITE, Font.BOLD, 19), row);
             String text = russian
-                    ? "Игра сохраняет настройки и прогресс локально. После принятия отдельного согласия автоматические диагностические отчёты включены по умолчанию и нужны только для исправления ошибок игры. На сервер отправляются версия, тип сбоя, ОС, Java и место ошибки — без ника, сохранений, паролей, токенов, IP-адреса, скриншотов и содержимого пользовательских файлов. Отключить отчёты можно в настройках."
-                    : "The game stores settings and progress locally. After the separate consent below, automatic diagnostic reports are enabled by default and used only to fix game errors. The report sends the version, error type, OS, Java version and code location — never a nickname, saves, passwords, tokens, IP address, screenshots or user files. Reports can be disabled in Settings.";
+                    ? "Игра сохраняет настройки и прогресс локально. После принятия отдельного согласия автоматические диагностические отчёты включены по умолчанию и нужны только для исправления ошибок игры. На сервер отправляются версия, тип сбоя, ОС, Java и место ошибки — без ника, сохранений, паролей, токенов, IP-адреса, скриншотов и содержимого пользовательских файлов. Relay удаляет техническую запись после успешной передачи в GitHub. Отключить отчёты можно в настройках."
+                    : "The game stores settings and progress locally. After the separate consent below, automatic diagnostic reports are enabled by default and used only to fix game errors. The report sends the version, error type, OS, Java version and code location — never a nickname, saves, passwords, tokens, IP address, screenshots or user files. The relay deletes the technical record after successful delivery to GitHub. Reports can be disabled in Settings.";
             var area = new JTextArea(text, 5, 48);
             area.setWrapStyleWord(true);
             area.setLineWrap(true);

@@ -474,8 +474,7 @@ public final class CoopLab {
                     while (t.wreck.age()<Math.min(53,a)) t.wreck.update();
                     t.wreck.submit(atlas,metrics);
                 } else if (a>=-128) {
-                    var ring=new com.mrtgames.core.effects.Explosion(px,py,r+2*(a+1),c);
-                    for (int i=0;i<-1-a;i++) ring.update();
+                    var ring=com.mrtgames.core.effects.Explosion.fromSnapshot(px,py,r,c,-1-a);
                     ring.submit(atlas,metrics);
                 }
             } else if (kind==12 || kind==13) {

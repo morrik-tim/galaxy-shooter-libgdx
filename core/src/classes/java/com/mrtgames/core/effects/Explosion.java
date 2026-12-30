@@ -23,7 +23,13 @@ public class Explosion {
         this.maxRadius = max;
     }
 
-    /** Увеличивает радиус эффекта; true означает, что анимация завершилась. */
+    /** Восстанавливаем кольцо из снимка сразу на нужном такте, без повторного проигрывания. */
+    public static Explosion fromSnapshot(double x,double y,int radius,int limit,int age) {
+        var ring=new Explosion(x,y,radius-2*age,limit);
+        ring.r=radius;
+        return ring;
+    }
+
     public double centerX() { return x; }
     public double centerY() { return y; }
     public int sourceId() { return 0; }
@@ -31,6 +37,7 @@ public class Explosion {
     public int limit() { return maxRadius; }
     public int radius() { return r; }
 
+    /** Увеличивает радиус эффекта. Возвращает true при завершении анимации. */
     public boolean update() {
         this.r += 2;
         return this.r >= this.maxRadius;

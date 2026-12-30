@@ -52,6 +52,27 @@ final class CoopReference {
                 bullets.add(new Bullet(270,fieldWidth()/2,240,player.progress(),false));
                 // Как в SoloReference, снимаем разведчиков и пулю до первого шага движения.
                 pair("placed",host.hostBattle().snapshot(),host,client,w,h);
+                var ring=new com.mrtgames.core.effects.Explosion(140,190,8,48);
+                explosions.add(ring);
+                for (int age=0;age<=20;age++) {
+                    if (age>0 && ring.update()) explosions.remove(ring);
+                    if (age!=0 && age!=6 && age!=20) continue;
+                    byte[] data=host.hostBattle().snapshot();
+                    pair("ring-"+age,data,host,client,w,h);
+                    for (int slot=2;slot<4;slot++) {
+                        try (var replay=new CoopRoom()) {
+                            replay.slot=slot;
+                            replay.mode=room.mode;
+                            replay.frame=data;
+                            var view=new CoopLab(replay,false,game);
+                            view.create();
+                            try {
+                                view.resize(w,h);
+                                capture("ring-"+age+"-p"+(slot+1),view,data,w,h);
+                            } finally { view.dispose(); }
+                        }
+                    }
+                }
                 room.peers.set(2,null);
                 host.advanceHost(1f/60);
                 pair("arena",room.frame,host,client,w,h);

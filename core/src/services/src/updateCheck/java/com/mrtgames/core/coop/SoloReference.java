@@ -76,6 +76,14 @@ public final class SoloReference extends ApplicationAdapter {
         }
         bullets.add(new Bullet(270,x,240,player.progress(),false));
         capture("arena");
+        if (Boolean.getBoolean("coop.reference")) {
+            var ring=new Explosion(140,190,8,48);
+            explosions.add(ring);
+            for (int age=0;age<=20;age++) {
+                if (age>0 && ring.update()) explosions.remove(ring);
+                if (age==0 || age==6 || age==20) capture("ring-"+age);
+            }
+        }
         if (player.getArmor()!=1) throw new AssertionError("Normal должен начинаться с пластиной");
         player.takeDamage();
         var blast = new Explosion(x-90,300,8,48);

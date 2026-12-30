@@ -2,6 +2,7 @@ package com.mrtgames.core.coop;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import com.mrtgames.core.spawning.rivals.RivalFleet;
 
 public final class CoopProbe {
     private static void disconnect(CoopRoom client) throws IOException { client.close(); }
@@ -175,8 +176,72 @@ public final class CoopProbe {
         System.out.println("Solo host, 1-3 joins, wave revival, boss schedule and stale input passed");
     }
 
+    // Потеря P3 задана сценарием. Все противники должны погибнуть от обычных выстрелов.
+    private static void bossRevival(GameMode mode) throws IOException {
+        try (var room=new CoopRoom()) {
+            room.mode=mode;
+            var battle=new CoopBattle(mode);
+            try {
+                for (int i=1;i<4;i++) {
+                    var peer=new CoopRoom.Peer();
+                    peer.accept(CoopRoom.IDLE);
+                    room.peers.set(i,peer);
+                }
+                var sim=GamePanel.activeSimulation();
+                sim.resumeAtWave(10,RivalFleet.EMPTY,12345);
+                battle.step(room);
+                var fallen=battle.pilot(2);
+                com.mrtgames.core.entities.enemy.Enemy boss=null;
+                for (int frame=0;frame<5400 && battle.phase!=CoopBattle.OVER;frame++) {
+                    if (boss==null) for (var enemy:GamePanel.enemies) {
+                        if (enemy.boss()==null) continue;
+                        boss=enemy;
+                        for (int n=0;n<20 && !fallen.isDead();n++) fallen.loseLife();
+                        if (!fallen.isDead()) throw new AssertionError("P3 still alive");
+                        break;
+                    }
+                    int round=battle.phase==CoopBattle.LEVEL
+                            ? ByteBuffer.wrap(battle.snapshot()).getInt(CoopBattle.HEADER-108) : -1;
+                    for (int i=0;i<4;i++) {
+                        var pilot=battle.pilot(i);
+                        var input=CoopRoom.IDLE;
+                        if (round>=0) input=new CoopRoom.Input(1,1280,round);
+                        else if (!pilot.isDead()) {
+                            double nearest=Double.MAX_VALUE;
+                            for (var enemy:GamePanel.enemies) {
+                                double dist=Math.hypot(enemy.getX()-pilot.getX(),enemy.getY()-pilot.getY());
+                                if (dist>=nearest) continue;
+                                nearest=dist;
+                                input=new CoopRoom.Input(16,Math.max(0,Math.min(1273,(int)enemy.getX())),
+                                        Math.max(0,Math.min(600,(int)enemy.getY())));
+                            }
+                        }
+                        if (i==0) room.submit(input,round<0);
+                        else room.peers.get(i).accept(input);
+                    }
+                    battle.step(room);
+                    if (boss==null || fallen.isDead()) continue;
+                    int bosses=0;
+                    for (int i=0;i<4;i++) {
+                        int count=battle.pilot(i).progress().bosses();
+                        if (count>1 || (i==2 && count!=0) || (!battle.pilot(i).isDead() && i!=2 && count!=1))
+                            throw new AssertionError("Boss reward P"+(i+1));
+                        bosses+=count;
+                    }
+                    if (!boss.isDead() || sim.getWaveNumber()!=11 || fallen.isVulnerable() || bosses==0)
+                        throw new AssertionError(mode+" revival wave="+sim.getWaveNumber()+" bosses="+bosses);
+                    System.out.println(mode+" wave 10 boss killed, P3 revived on wave 11, tick "+battle.tick);
+                    return;
+                }
+                throw new AssertionError(mode+" boss fight failed, phase="+battle.phase+" tick="+battle.tick+
+                        " enemies="+GamePanel.enemies.size());
+            } finally { battle.close(); }
+        }
+    }
+
     private static void check() throws Exception {
         lifecycle();
+        for (var mode:GameMode.values()) bossRevival(mode);
         try (var host = connect(""); var a = connect(host.code);
              var b = connect(host.code); var c = connect(host.code)) {
             var battle = new CoopBattle(host.mode);

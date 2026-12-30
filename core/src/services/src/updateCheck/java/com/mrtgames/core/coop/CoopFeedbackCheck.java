@@ -122,7 +122,7 @@ final class CoopFeedbackCheck {
         for (int i=0;i<90;i++) battle.step(room);
         if (decode(battle,battle.snapshot(),1).age(1)!=late.age(1))
             throw new AssertionError("На паузе защита истекла");
-        battle.pause();
+        CoopTransportCheck.resume(room,battle);
         battle.pilot(0).takeDamage();
         verify(battle,3);
         var both=battle.snapshot();

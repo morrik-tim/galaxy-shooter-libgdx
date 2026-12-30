@@ -64,7 +64,7 @@ async def slow_guest(port):
         print(f"fast={len(timely)} slow={len(delayed)} resume={time.perf_counter()-resume:.3f}s")
 
         # Один пакет TCP с импульсом, отпусканием и голосом текущего раунда.
-        actions = [(0,638,10), (0,15,10), (2,1280,9)]
+        actions = [(16,15,10), (0,16,10), (0,638,10), (0,15,10), (2,1280,9)]
         controls.write(b"".join(struct.pack("!BHH", *item) for item in actions))
         while actions:
             packet = await asyncio.wait_for(host.readexactly(15), .5)

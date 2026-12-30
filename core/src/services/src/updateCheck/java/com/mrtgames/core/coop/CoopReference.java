@@ -109,7 +109,7 @@ final class CoopReference {
         }
     }
 
-    private static void pauseAndPickup(CoopRoom room,CoopLab host,CoopLab client,int w,int h) {
+    private static void pauseAndPickup(CoopRoom room,CoopLab host,CoopLab client,int w,int h) throws IOException {
         var battle=host.hostBattle();
         var guest=battle.pilot(1);
         int tick=battle.tick, before=guest.missiles, own=battle.pilot(0).missiles;
@@ -122,7 +122,7 @@ final class CoopReference {
         capture("pause-client",client,room.frame,w,h);
         if (battle.tick!=tick || guest.missiles!=before || item.isCollected() || Sfx.PICKUP.sequence()!=sound)
             throw new AssertionError("Подбор во время паузы");
-        battle.pause();
+        CoopTransportCheck.resume(room,battle);
         host.advanceHost(1f/60);
         if (guest.missiles!=before+1 || battle.pilot(0).missiles!=own || Sfx.PICKUP.sequence()!=(byte)(sound+1))
             throw new AssertionError("Подбор ракеты гостем");

@@ -15,7 +15,9 @@ final class CoopRoom implements AutoCloseable {
         private final java.util.ArrayDeque<Input> edges = new java.util.ArrayDeque<>();
         private static boolean action(Input cmd) { return cmd.x==1277 || cmd.x==1278; }
         void record(Input old,Input next) {
-            if (old.x!=next.x && (action(old) || action(next))) {
+            boolean wasFiring = old.x < 1279 && (old.keys & 16) != 0;
+            boolean fireChanged = next.x < 1279 && wasFiring != ((next.keys & 16) != 0);
+            if (fireChanged || old.x!=next.x && (action(old) || action(next))) {
                 if (edges.size()==8) edges.removeFirst();
                 edges.addLast(next);
             }

@@ -27,6 +27,17 @@ final class CoopTransportCheck {
 
         try (var guest=new CoopRoom()) {
             guest.slot=1;
+            var fire=new CoopRoom.Input(17,500,40);
+            peer.accept(vote);
+            peer.current(false);
+            guest.submit(vote,false);
+            guest.submit(fire,true);
+            for (int i=0;i<60;i++) guest.submit(new CoopRoom.Input(17,i,40),true);
+            guest.submit(aim,true);
+            peer.accept(guest.outgoing());
+            peer.accept(guest.outgoing());
+            if (!fire.equals(peer.current(true)) || !aim.equals(peer.current(true)))
+                throw new AssertionError("Потерян короткий выстрел или накопились движения прицела");
             guest.submit(missile,true);
             guest.submit(aim,true);
             guest.submit(toggle,true);
@@ -49,6 +60,26 @@ final class CoopTransportCheck {
             throw new AssertionError("Потерян такт симуляции");
         motion(battle);
         System.out.println("Co-op transport: 120 Hz, frame comparison, input edges, stale controls passed");
+    }
+
+    static void resume(CoopRoom room,CoopBattle battle) throws IOException {
+        var data=ByteBuffer.wrap(battle.snapshot());
+        int run=Short.toUnsignedInt(data.getShort(CoopBattle.SNAPSHOT_OFFSET-2));
+        int round=data.getInt(CoopBattle.HEADER-108);
+        int tick=battle.tick;
+        var ready=new CoopRoom.Input(CoopBattle.PAUSE_READY,1280,round);
+        room.submit(ready,false);
+        battle.step(room);
+        if (battle.phase!=CoopBattle.PAUSE) throw new AssertionError("Хост снял паузу без гостей");
+        for (int i=1;i<4;i++) {
+            var peer=room.peers.get(i);
+            if (peer==null) continue;
+            if (peer.waiting()) peer.accept(new CoopRoom.Input(12,1279,run%601));
+            peer.accept(ready);
+        }
+        battle.step(room);
+        if (battle.phase!=CoopBattle.PLAY || battle.tick!=tick) throw new AssertionError("Возобновление боя");
+        room.submit(CoopRoom.IDLE,true);
     }
 
     private static void motion(CoopBattle battle) throws IOException {

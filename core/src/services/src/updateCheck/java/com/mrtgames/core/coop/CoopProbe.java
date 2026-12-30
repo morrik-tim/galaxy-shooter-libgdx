@@ -6,12 +6,23 @@ import java.nio.ByteBuffer;
 public final class CoopProbe {
     private static void disconnect(CoopRoom client) throws IOException { client.close(); }
 
-    private static void survival(CoopBattle battle,CoopRoom room) {
+    private static void survival(CoopBattle battle,CoopRoom room,CoopRoom[] clients) throws InterruptedException, IOException {
         int now=battle.tick;
         battle.pause();
         battle.step(room);
         if (battle.phase!=CoopBattle.PAUSE || battle.tick!=now) throw new AssertionError("pause");
-        battle.pause();
+        room.frame=battle.snapshot();
+        int round=ByteBuffer.wrap(room.frame).getInt(CoopBattle.HEADER-108);
+        var ready=new CoopRoom.Input(CoopBattle.PAUSE_READY,1280,round);
+        room.submit(ready,false);
+        for (var client:clients) client.submit(ready,false);
+        for (int i=0;i<300 && battle.phase==CoopBattle.PAUSE;i++) {
+            Thread.sleep(10);
+            battle.step(room);
+        }
+        if (battle.phase!=CoopBattle.PLAY || battle.tick!=now) throw new AssertionError("pause votes");
+        room.submit(CoopRoom.IDLE,true);
+        for (var client:clients) client.submit(CoopRoom.IDLE,true);
         for (int i=0;i<4;i++) {
             var pilot=battle.pilot(i);
             for (int k=0;k<100 && !pilot.isDead();k++) pilot.progress().damage();
@@ -187,7 +198,7 @@ public final class CoopProbe {
                 if (!java.util.Arrays.equals(peer.frame,host.frame)) throw new AssertionError("snapshot");
                 if (ByteBuffer.wrap(peer.frame).getInt(12+4*peer.slot) <= 0) throw new AssertionError("ship");
             }
-            survival(battle,host);
+            survival(battle,host,clients);
             battle.close();
             battle=new CoopBattle(host.mode);
             battle.step(host);

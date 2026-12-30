@@ -59,7 +59,9 @@ class Room:
             x = int.from_bytes(packet[1:3], "big")
             return x >= 1279 or x % 639 >= 637
 
-        if special(old) or special(cmd):
+        # Короткий выстрел может целиком попасть между двумя отправками хосту.
+        # При удержании огня передаём только свежий прицел.
+        if special(old) or special(cmd) or (old[0] ^ cmd[0]) & 16:
             if len(self.commands) >= 128:
                 if cmd is not None:
                     raise ConnectionError("Command backlog")

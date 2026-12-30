@@ -1,4 +1,4 @@
-"""Сводка парных CSV только для CoopTraceProbe (одни часы, уникальные команды)."""
+"""Сводка CoopTraceProbe или независимые измерения обычных матчей (--live)."""
 import csv
 import math
 import sys
@@ -75,5 +75,43 @@ def report(host, guest):
                          cost(host,"send"), cost(guest,"read")])
 
 
+def live(rows):
+    # Часы разных JVM несопоставимы. Измеряем интервалы внутри каждого журнала.
+    slots = {r.slot for r in rows if r.event in ("send", "read", "draw")}
+    if len(slots) != 1:
+        raise ValueError("Нужен журнал одного участника")
+    slot = slots.pop()
+    for event in ("send", "read", "draw", "step", "snapshot"):
+        samples = [r for r in rows if r.event == event]
+        if not samples:
+            continue
+        stamps = [r.end for r in samples]
+        gaps = [(b-a)/1e6 for a, b in zip(stamps, stamps[1:])]
+        cost = [(r.end-r.start)/1e6 for r in samples]
+        # Повторный draw одного снимка не означает обновление сцены.
+        fresh = []
+        last = None
+        if event == "draw":
+            for r in samples:
+                key = (r.command, r.tick)
+                if r.command != -1 and key != last:
+                    fresh.append(r.end)
+                    last = key
+        updates = [(b-a)/1e6 for a, b in zip(fresh, fresh[1:])]
+        yield [slot+1, event, len(samples), percentile(cost),
+               percentile(gaps) if gaps else "", percentile(gaps, 100) if gaps else "",
+               len(fresh) if event == "draw" else "", percentile(updates, 100) if updates else "",
+               round((stamps[-1]-fresh[-1])/1e6, 3) if fresh else ""]
+
+
 if __name__ == "__main__":
-    report(load(sys.argv[1]), load(sys.argv[2]))
+    if sys.argv[1:2] == ["--live"] and len(sys.argv) >= 3:
+        writer = csv.writer(sys.stdout, lineterminator="\n")
+        writer.writerow("log player event samples duration_p95_ms gap_p95_ms gap_max_ms distinct_draws fresh_gap_max_ms tail_repeat_ms".split())
+        for path in sys.argv[2:]:
+            for line in live(load(path)):
+                writer.writerow([Path(path).name, *line])
+    elif len(sys.argv) == 3 and sys.argv[1] != "--live":
+        report(load(sys.argv[1]), load(sys.argv[2]))
+    else:
+        sys.exit("coop_trace.py P1.csv P2.csv | coop_trace.py --live FILE.csv ...")

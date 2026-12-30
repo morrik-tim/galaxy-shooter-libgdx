@@ -21,7 +21,7 @@ public final class CoopApplication extends ApplicationAdapter {
     @Override public void create() {
         if (onlineScores==null) {
             Diagnostics.automatic=Gdx.app.getPreferences(com.mrtgames.core.screens.settings.DisplaySettings.PROFILE)
-                    .getBoolean("automaticReports",false);
+                    .getBoolean("automaticReports",true);
             crashes=new CrashQueue();
             onlineScores=new OnlineScores();
             com.mrtgames.core.screens.settings.GameSettings.rankings(onlineScores);

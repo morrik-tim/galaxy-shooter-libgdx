@@ -372,7 +372,7 @@ final class CoopLobby extends InputAdapter {
                     if (ticket != request) return;
                     connecting = false;
                     screen("home");
-                    error = "coop.failed";
+                    error = "coop.incompatible".equals(failure.getMessage()) ? "coop.incompatible" : "coop.failed";
                     Gdx.app.error("Coop", "Connection failed", failure);
                 });
             }

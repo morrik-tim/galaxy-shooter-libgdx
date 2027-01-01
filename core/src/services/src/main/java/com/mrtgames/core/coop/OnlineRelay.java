@@ -46,6 +46,7 @@ final class OnlineRelay {
             out.writeBytes(room.identity);
             out.flush();
             int id = in.readUnsignedByte();
+            if (id == 254) throw new IOException("coop.incompatible");
             if (id > 3 || (id == 0) != invite.isEmpty()) throw new IOException("Room unavailable or full");
             byte[] token = new byte[8];
             in.readFully(token);

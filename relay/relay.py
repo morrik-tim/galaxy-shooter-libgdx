@@ -266,10 +266,10 @@ def listing(room):
                 wave=wave, count=4-room.pilots.count(None))
 
 
-async def directory(reader, writer, owner, ip):
+async def directory(reader, writer, owner, ip, modern=False):
     # Идентификатор для списка не даёт прав ведущего и не раскрывает код комнаты.
     uid = secrets.token_hex(8)
-    user = online[uid] = dict(invite=None, ready=False, name="", cooldown=0.)
+    user = online[uid] = dict(invite=None, ready=False, name="", cooldown=0., modern=modern)
     try:
         while True:
             line = await asyncio.wait_for(reader.readline(), 12)
@@ -279,7 +279,7 @@ async def directory(reader, writer, owner, ip):
             now = time.monotonic()
             user.update(name=name[:12], ready=page in ("menu", "home", "rooms"))
             available = {r.public_id: (key, r, info) for key, r in rooms.items()
-                         if (info := listing(r))}
+                         if r.modern == modern and (info := listing(r))}
             reply = dict(rows=[], status="")
             if page in ("rooms", "hiddenRooms"):
                 reply["rows"] = [v[2] for v in available.values()]
@@ -291,7 +291,7 @@ async def directory(reader, writer, owner, ip):
                 reply["rows"] = [dict(id=k, name=p["name"],
                                       state=(host_room.invites.get(k, {}).get("state", "idle")
                                              if host_room else "idle"))
-                                 for k,p in online.items() if p["ready"] and k != uid]
+                                 for k,p in online.items() if p["ready"] and k != uid and p["modern"] == modern]
             pending = user["invite"]
             if pending and (pending[1] <= now or pending[0] not in available or not user["ready"]):
                 expired_room = available.get(pending[0])
@@ -301,7 +301,7 @@ async def directory(reader, writer, owner, ip):
             if action == "invite":
                 peer = online.get(target)
                 room = next((r for _,r,_ in available.values() if r.owner == owner), None)
-                if not room or not peer or not peer["ready"] or peer["invite"] or peer["cooldown"] > now or room.next_invite > now:
+                if not room or not peer or peer["modern"] != modern or not peer["ready"] or peer["invite"] or peer["cooldown"] > now or room.next_invite > now:
                     reply["status"] = "busy"
                 else:
                     peer["invite"] = (room.public_id, now+30, secrets.token_hex(8))
@@ -547,8 +547,8 @@ async def session(reader, writer):
             writer.write(json.dumps(result).encode()+b"\n")
             await asyncio.wait_for(writer.drain(), 5)
             return
-        if hello[:4] == b"GSDB":
-            await directory(reader, writer, hello[4:], ip)
+        if hello[:4] in (b"GSDB", b"GSD2"):
+            await directory(reader, writer, hello[4:], ip, hello[:4] == b"GSD2")
             return
         modern = hello[:4] in (b"GS02", b"GSH2")
         listed = hello[:4] in (b"GSH1", b"GSH2")
@@ -579,7 +579,10 @@ async def session(reader, writer):
                 room.pin = b"" if pin == b"----" else pin
         else:
             target = rooms.get(code)
-            if target is None or target.modern != modern:
+            if target is not None and target.modern != modern:
+                writer.write(b"\xfe")
+                return
+            if target is None:
                 writer.write(b"\xff")
                 return
             now = time.monotonic()

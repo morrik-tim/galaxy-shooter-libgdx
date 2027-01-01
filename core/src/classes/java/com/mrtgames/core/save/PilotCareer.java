@@ -87,4 +87,17 @@ public final class PilotCareer {
         }
         return new Totals(runs,score,kills,bosses,deaths,rescues,wave,ticks);
     }
+
+    public synchronized long rating(String channel,GameMode mode,boolean cooperative) throws IOException {
+        Properties data=read();
+        long points=0;
+        for(String key:data.stringPropertyNames()) if(key.startsWith("run.")) {
+            try {
+                Result result=Result.decode(key.substring(4),data.getProperty(key));
+                if(result.channel().equals(channel) && result.mode()==mode && (result.team()>1)==cooperative)
+                    points=Math.addExact(points,CareerRating.points(result));
+            } catch(RuntimeException e) { throw new IOException("Некорректный результат рейтинга",e); }
+        }
+        return points;
+    }
 }

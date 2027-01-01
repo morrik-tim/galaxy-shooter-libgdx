@@ -14,6 +14,7 @@ final class CareerScreen {
     private static boolean team=true;
     private static PilotCareer.Totals totals;
     private static boolean error;
+    private static long rating;
     private static final MenuButton MODE=new MenuButton(115,150,160,32);
     private static final MenuButton TEAM=new MenuButton(285,150,160,32);
     private static final MenuButton BACK=new MenuButton(200,535,180,32);
@@ -21,6 +22,7 @@ final class CareerScreen {
     private static void reload() {
         try {
             totals=new PilotCareer(GameSettings.pilotId()).totals(BuildInfo.CHANNEL,mode,team);
+            rating=new PilotCareer(GameSettings.pilotId()).rating(BuildInfo.CHANNEL,mode,team);
             error=false;
         } catch (IOException e) { totals=null; error=true; }
     }
@@ -42,6 +44,8 @@ final class CareerScreen {
             int gap=UiLayout.wide()?145:90, width=UiLayout.wide()?260:164;
             for (int i=0;i<8;i++) UiTheme.drawStatCard(g,tr("career."+keys[i]),Long.toString(values[i]),
                     200+(i%2==0?-gap:gap),220+(i/2)*74,width,60,UiTheme.CYAN);
+            UiTheme.drawFitted(g,tr("career.rank."+com.mrtgames.core.save.CareerRating.rank(rating))+" · "+rating,
+                    200,493,UiTheme.BODY_FONT,UiTheme.CYAN,340);
         }
         BACK.draw(g,tr("back"));
     }

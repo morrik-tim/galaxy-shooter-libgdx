@@ -13,6 +13,14 @@ public final class PilotCareerCheck {
             var career=new PilotCareer(file,pilot);
             var result=new PilotCareer.Result(run,"experimental",GameMode.NORMAL,2,120,7,1,2,3,10,7200);
             if (!career.record(result) || career.record(result)) throw new AssertionError("Duplicate result");
+            if(CareerRating.points(result)!=92 || CareerRating.rank(249)!=0 || CareerRating.rank(250)!=1
+                    || CareerRating.rank(10000)!=4 || CareerRating.toNextRank(249)!=1
+                    || CareerRating.toNextRank(10000)!=0)
+                throw new AssertionError("Career formula/rank boundaries");
+            var shortRun=new PilotCareer.Result(UUID.randomUUID().toString(),"experimental",GameMode.NORMAL,1,0,10,0,0,0,1,3600);
+            if(CareerRating.points(shortRun)!=5) throw new AssertionError("Participation multiplier");
+            var idle=new PilotCareer.Result(UUID.randomUUID().toString(),"experimental",GameMode.HARDCORE,1,0,0,0,0,0,1,72000);
+            if(CareerRating.points(idle)!=0) throw new AssertionError("Idle time awarded points");
             String solo=career.soloId(42);
             career.checkpoint(solo,3,9000,false);
             career.checkpoint(solo,4,12000,true);
@@ -25,6 +33,9 @@ public final class PilotCareerCheck {
             var totals=loaded.totals("experimental",GameMode.NORMAL,true);
             if (totals.runs()!=1 || totals.rescues()!=3 || totals.ticks()!=7200 || totals.score()!=120)
                 throw new AssertionError("Totals");
+            double[] radar=CareerRating.radar(totals,true);
+            if(radar.length!=6 || radar[2]!=1 || !Double.isNaN(CareerRating.radar(totals,false)[2]))
+                throw new AssertionError("Radar scope and normalization");
             if (loaded.totals("stable",GameMode.NORMAL,true).runs()!=0
                     || loaded.totals("experimental",GameMode.EASY,true).runs()!=0
                     || loaded.totals("experimental",GameMode.NORMAL,false).runs()!=0)

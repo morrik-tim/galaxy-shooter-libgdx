@@ -13,6 +13,31 @@ sourceSets.main.resources.srcDirs = ['src/classes/resources', rootProject.file('
 // Окна установщика берут фон напрямую из assets. В игре космос рисуется процедурно.
 sourceSets.main.resources.exclude 'com/mrtGames/res/img/space-flythrough-background.gif'
 
+// Канал встраивается в пакет и не зависит от настроек обновления профиля.
+def labLaunch = gradle.startParameter.taskNames.any { it.tokenize(':').last() == 'runLab' }
+def buildChannel = providers.gradleProperty('buildChannel').getOrElse(labLaunch ? 'experimental' : 'stable')
+if (!(buildChannel in ['stable', 'experimental'])) {
+    throw new GradleException("Неизвестный канал сборки: ${buildChannel}")
+}
+def buildMetadata = layout.buildDirectory.dir('generated/build-metadata')
+def gameVersion = providers.provider { rootProject.file('assets/com/mrtGames/res/version.txt').getText('UTF-8').trim() }
+def compatibilityVersion = providers.gradleProperty('compatibilityVersion').getOrElse('1')
+tasks.register('generateBuildMetadata') {
+    inputs.property('buildChannel', buildChannel)
+    inputs.property('version', gameVersion)
+    inputs.property('compatibilityVersion', compatibilityVersion)
+    outputs.dir(buildMetadata)
+    doLast {
+        def metadata = buildMetadata.get().file('com/mrtGames/res/build-channel.txt').asFile
+        metadata.parentFile.mkdirs()
+        metadata.setText(buildChannel + '\n', 'UTF-8')
+        def info = buildMetadata.get().file('com/mrtGames/res/build-info.properties').asFile
+        info.setText("version=${gameVersion.get()}\nchannel=${buildChannel}\ncompatibilityVersion=${compatibilityVersion}\n", 'UTF-8')
+    }
+}
+sourceSets.main.resources.srcDir(buildMetadata)
+tasks.named('processResources') { dependsOn 'generateBuildMetadata' }
+
 // Проверка миграции работает без запуска окна игры и без внешних тестовых библиотек.
 sourceSets {
     saveCheck {
@@ -25,6 +50,25 @@ tasks.register('checkSaves', JavaExec) {
     mainClass = 'com.mrtgames.core.save.ProgressSaveCheck'
 }
 tasks.named('check') { dependsOn 'checkSaves' }
+tasks.register('checkPilotIdentity', JavaExec) {
+    classpath = sourceSets.saveCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.save.PilotIdentityCheck'
+}
+tasks.named('check') { dependsOn 'checkPilotIdentity' }
+tasks.register('checkPilotCareer', JavaExec) {
+    classpath = sourceSets.saveCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.save.PilotCareerCheck'
+}
+tasks.named('check') { dependsOn 'checkPilotCareer' }
+
+tasks.register('checkBuildChannel', JavaExec) {
+    group = 'verification'
+    description = 'Проверить канал сборки и подпись версии независимо от настроек обновления'
+    classpath = sourceSets.saveCheck.runtimeClasspath
+    mainClass = 'com.mrtgames.core.coop.BuildChannelCheck'
+    args buildChannel
+}
+tasks.named('check') { dependsOn 'checkBuildChannel' }
 
 tasks.register('checkQuality', JavaExec) {
     group = 'verification'

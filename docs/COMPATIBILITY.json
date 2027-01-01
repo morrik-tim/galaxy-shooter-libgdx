@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "gameVersion": "3.0.9",
+  "compatibilityVersion": 2,
+  "coopProtocol": "0x47D8",
+  "channels": {
+    "stable": {
+      "gameVersion": "3.0.9",
+      "compatibilityVersion": 2,
+      "verifiedWith": []
+    },
+    "experimental": {
+      "gameVersion": "3.0.9",
+      "compatibilityVersion": 2,
+      "verifiedWith": []
+    }
+  },
+  "policy": {
+    "crossChannel": "unverified",
+    "missingMetadata": "reject",
+    "protocolMismatch": "reject-before-room-entry",
+    "directInviteMismatch": "reject-before-room-entry"
+  },
+  "notes": [
+    "GS01 and GS02 rooms are isolated; an updated relay is required.",
+    "Published 3.0.9 builds use the previous protocol and are not compatible.",
+    "Cross-channel and two-PC internet acceptance remain unverified."
+  ],
+  "transport": "GS02/GSH2",
+  "verifiedLocal": [
+    "GS02 host/guest loopback, current working tree"
+  ]
+}

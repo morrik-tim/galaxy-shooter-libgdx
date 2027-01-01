@@ -58,13 +58,18 @@ public final class ScoreBoard {
     public boolean open() { return page != Page.CLOSED; }
 
     public void finish(GameMode mode, int score, int wave) {
+        finish(mode,score,wave,null,true);
+    }
+    public void finish(GameMode mode,int score,int wave,String resultId,boolean ranked) {
         players=1;
         online=false;
         this.mode = mode;
         rank = 0;
         writeFailed = false;
         Entry entry=new Entry(GameSettings.pilotName(),score,Math.max(1,wave));
-        queued=GameSettings.publishing() && GameSettings.rankings().enqueue(mode,1,entry);
+        queued=ranked && GameSettings.publishing() && (resultId==null
+                ? GameSettings.rankings().enqueue(mode,1,entry)
+                : GameSettings.rankings().enqueue(mode,1,entry,resultId));
         try {
             rank = scores.append(mode, entry);
         } catch (IOException e) {

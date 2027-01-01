@@ -283,6 +283,16 @@ public final class ShipProgress {
         return (evolution.mark() - 1) * (type.limit - 1) + rank(type) - 1;
     }
 
+    /** Прямое повышение системы только для Lab debug-режима. */
+    public boolean debugUpgrade(SystemType system) {
+        if (system == null || rank(system) >= system.limit || ready()) return false;
+        int next = ++levels[system.ordinal()];
+        level = Math.min(LEVELS_PER_MARK, level + 1);
+        hp = Math.min(hp, maxHp());
+        notices.add(new Upgrade(system, next, evolution.mark() > 1));
+        return true;
+    }
+
     public void onKill(boolean boss) {
         if (kills < Integer.MAX_VALUE) kills++;
         if (boss && pending < 10000) {
@@ -305,6 +315,12 @@ public final class ShipProgress {
     }
 
     public int hp() { return hp; }
+    public void rescue() {
+        if (hp > 0) return;
+        hp = Math.max(1, (maxHp() + 3) / 4);
+        sealBreach();
+        loadout = loadout.repaired();
+    }
     public int maxHp() { return evolution.hp(capacity(mode, rank(SystemType.HULL))); }
     public int maxArmor() { return evolution.armor(mode.getMaxArmor() + rank(SystemType.ARMOR) - 1); }
     public void damage() {

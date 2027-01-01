@@ -52,6 +52,11 @@ final class CoopReference {
                 bullets.add(new Bullet(270,fieldWidth()/2,240,player.progress(),false));
                 // Как в SoloReference, снимаем разведчиков и пулю до первого шага движения.
                 pair("placed",host.hostBattle().snapshot(),host,client,w,h);
+                room.peers.get(2).seen=0;
+                room.peers.get(2).reserveSeconds=299;
+                host.advanceHost(1f/60);
+                pair("disconnected",host.hostBattle().snapshot(),host,client,w,h);
+                room.peers.get(2).accept(CoopRoom.IDLE);
                 var ring=new com.mrtgames.core.effects.Explosion(140,190,8,48);
                 explosions.add(ring);
                 for (int age=0;age<=20;age++) {
@@ -123,6 +128,18 @@ final class CoopReference {
                 client.drawSnapshot(host.hostBattle().snapshot(),1f/60);
                 if (guest.outgoing().x()==1279) throw new AssertionError("Подтверждение рестарта не завершено");
                 System.out.println("Restart handshake and delayed snapshot passed");
+                var battle=host.hostBattle();
+                battle.phase=CoopBattle.PLAY;
+                battle.step(room);
+                var career=new com.mrtgames.core.save.PilotCareer(com.mrtgames.core.screens.settings.GameSettings.pilotId());
+                long before=career.totals(BuildInfo.CHANNEL,room.mode,true).runs();
+                battle.phase=CoopBattle.OVER;
+                byte[] result=battle.snapshot();
+                capture("career-result-client",client,result,w,h);
+                client.drawSnapshot(result,0);
+                if (career.totals(BuildInfo.CHANNEL,room.mode,true).runs()!=before+1)
+                    throw new AssertionError("Career result missing or duplicated");
+                System.out.println("Guest career result and repeated final snapshot passed");
             } finally {
                 client.dispose();
                 host.dispose();

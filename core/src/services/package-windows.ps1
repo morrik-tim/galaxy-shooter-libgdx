@@ -109,7 +109,7 @@ function Get-WixBinDirectory {
 }
 
 $gradleWrapper = Join-Path $projectRoot 'gradlew.bat'
-& $gradleWrapper -p $projectRoot ':lwjgl3:installDist' '--no-daemon'
+& $gradleWrapper -p $projectRoot ':lwjgl3:installDist' "-PbuildChannel=$Channel" '--no-daemon'
 if ($LASTEXITCODE -ne 0) {
     throw 'Gradle failed to build the desktop distribution.'
 }

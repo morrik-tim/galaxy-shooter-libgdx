@@ -15,6 +15,8 @@ public class Menu {
     private static final int BUTTON_WIDTH = 282;
     private static final int BUTTON_HEIGHT = 40;
     private static final MenuButton SETTINGS = new MenuButton(200, 276, BUTTON_WIDTH, BUTTON_HEIGHT);
+    // Верхняя строка отделена от настроек; нижние строки идут с гарантированным gap.
+    private static final int[] ACTION_ROWS = {226, 326, 376, 426};
     private boolean resumeHovered;
     private boolean restartHovered;
     private boolean mainMenuHovered;
@@ -31,10 +33,10 @@ public class Menu {
         }
         if (GamePanel.shipReport.openIfClicked(493)) return;
         int centerX = GamePanel.WIDTH / 2;
-        int resumeY = 226;
-        int restartY = 326;
-        int mainMenuY = 376;
-        int exitY = 426;
+        int resumeY = ACTION_ROWS[0];
+        int restartY = ACTION_ROWS[1];
+        int mainMenuY = ACTION_ROWS[2];
+        int exitY = ACTION_ROWS[3];
         resumeHovered = GamePanel.enter
                 || UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, resumeY, BUTTON_WIDTH, BUTTON_HEIGHT);
         restartHovered = UiTheme.contains(GamePanel.mouseX, GamePanel.mouseY, centerX, restartY, BUTTON_WIDTH, BUTTON_HEIGHT);
@@ -67,13 +69,13 @@ public class Menu {
         UiTheme.drawStatCard(g, tr("wave"), Integer.toString(GamePanel.getWaveNumber()),
                 centerX + 76, 172, 136, 58, UiTheme.BLUE);
         SETTINGS.draw(g,tr("settings"));
-        UiTheme.drawButton(g, tr("resume"), centerX, 226,
+        UiTheme.drawButton(g, tr("resume"), centerX, ACTION_ROWS[0],
                 BUTTON_WIDTH, BUTTON_HEIGHT, resumeHovered, true);
-        UiTheme.drawButton(g, tr("restart_run"), centerX, 326,
+        UiTheme.drawButton(g, tr("restart_run"), centerX, ACTION_ROWS[1],
                 BUTTON_WIDTH, BUTTON_HEIGHT, restartHovered, false);
-        UiTheme.drawButton(g, tr("main_menu"), centerX, 376,
+        UiTheme.drawButton(g, tr("main_menu"), centerX, ACTION_ROWS[2],
                 BUTTON_WIDTH, BUTTON_HEIGHT, mainMenuHovered, false);
-        UiTheme.drawButton(g, tr("exit_to_desktop"), centerX, 426,
+        UiTheme.drawButton(g, tr("exit_to_desktop"), centerX, ACTION_ROWS[3],
                 BUTTON_WIDTH, BUTTON_HEIGHT, exitHovered, false);
         GamePanel.shipReport.drawOpenButton(g, 493);
     }

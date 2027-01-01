@@ -96,7 +96,7 @@ final class LaunchScreen {
             g.setColor(i<=28*progress ? TEAL : TRACK);
             g.fillRect(46+11*i,464,1,i%7==0 ? 6 : 3);
         }
-        UiTheme.drawCenteredText(g,tr("launchscreen.build") + "   "+GameVersion.VERSION,200,549,UiTheme.SMALL_FONT,UiTheme.MUTED);
+        UiTheme.drawCenteredText(g,tr("launchscreen.build") + "   "+GameVersion.displayVersion(),200,549,UiTheme.SMALL_FONT,UiTheme.MUTED);
     }
 
     private static void dial(Graphics2D g) {

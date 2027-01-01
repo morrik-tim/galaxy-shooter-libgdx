@@ -5,15 +5,17 @@ import com.mrtgames.core.ui.UiCanvas;
 import com.badlogic.gdx.Gdx;
 import com.mrtgames.core.coop.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
+import com.mrtgames.core.ui.UiLayout;
 
 
 /** Экран поражения с итоговым счётом и действиями нового забега. */
 public class GameOver {
     private static final int BUTTON_WIDTH = 270;
     private static final int BUTTON_HEIGHT = 48;
-    private static final int RESTART_Y = GamePanel.HEIGHT / 2 + 10;
-    private static final int MENU_Y = RESTART_Y + 64;
-    private static final int EXIT_Y = MENU_Y + 64;
+    private static final int[] ACTION_ROWS = UiLayout.stack(286, 462, 3, BUTTON_HEIGHT, 16);
+    private static final int RESTART_Y = ACTION_ROWS[0];
+    private static final int MENU_Y = ACTION_ROWS[1];
+    private static final int EXIT_Y = ACTION_ROWS[2];
     private boolean mainMenuHovered;
     private boolean restartHovered;
     private boolean exitHovered;

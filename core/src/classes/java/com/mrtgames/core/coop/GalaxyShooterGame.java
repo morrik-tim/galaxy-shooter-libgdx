@@ -21,6 +21,7 @@ import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.mrtgames.core.entities.enemy.Enemy;
 import com.mrtgames.core.entities.enemy.EnemySprites;
 import com.mrtgames.core.entities.player.PlayerArt;
+import com.mrtgames.core.entities.player.progression.ShipProgress;
 import com.mrtgames.core.spawning.ShipSpec;
 import com.mrtgames.core.rendering.StarFlight;
 import com.mrtgames.core.rendering.sprites.ProjectileRenderer;
@@ -40,7 +41,6 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     private OrthographicCamera backdropCamera;
     private SpriteBatch batch;
     private BugReport report;
-    private boolean captureRequested;
 
     private void closeReport() {
         report.dispose();
@@ -68,7 +68,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         OrthographicCamera menuCamera = new OrthographicCamera();
         menuCamera.setToOrtho(true, GamePanel.WIDTH, GamePanel.HEIGHT);
         menuViewport = new FitViewport(GamePanel.WIDTH, GamePanel.HEIGHT, menuCamera);
-        menuViewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
+        resizeMenu(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         batch = new SpriteBatch(StarFlight.STAR_COUNT);
         batch.setBlendFunction(GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA);
         backdropCamera = new OrthographicCamera();
@@ -148,6 +148,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
     public boolean canInvite() { return report == null; }
 
     public void resumeMenu() {
+        legacyEngine.restoreSession();
         leftWasDown = Gdx.input.isButtonPressed(com.badlogic.gdx.Input.Buttons.LEFT);
         GamePanel.enter = GamePanel.leftMouse = false;
     }
@@ -206,6 +207,14 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 /Gdx.graphics.getHeight()/GamePanel.HEIGHT);
     }
 
+    private void resizeMenu(int width,int height) {
+        com.mrtgames.core.ui.UiLayout.viewport(width,height);
+        menuViewport.setWorldSize(com.mrtgames.core.ui.UiLayout.availableWidth(),GamePanel.HEIGHT);
+        menuViewport.update(width,height,false);
+        menuViewport.getCamera().position.set(200,300,0);
+        menuViewport.getCamera().update();
+    }
+
     private void drawLaunch(float delta) {
         splash.advance(delta);
         ScreenUtils.clear(.004f,.006f,.016f,1);
@@ -254,12 +263,6 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         GameSettings.sampleFrame(Gdx.graphics.getDeltaTime(), GamePanel.states == GamePanel.STATES.PLAY);
         updatePointer();
         renderFrame(null, Gdx.graphics.getDeltaTime());
-        if (GameSettings.takeReportRequest() || captureRequested) {
-            captureRequested = false;
-            report = new BugReport();
-            GamePanel.enter = false;
-            if (GamePanel.states == GamePanel.STATES.PLAY) GamePanel.states = GamePanel.STATES.MENU;
-        }
     }
 
     /** Только стенд измерений передаёт счётчики и может зафиксировать состав сцены. */
@@ -313,7 +316,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
             GamePanel.resizeArena(width, height);
             viewport.setWorldSize(GamePanel.fieldWidth(), GamePanel.frameHeight());
             viewport.update(width, height, true);
-            menuViewport.update(width, height, true);
+            resizeMenu(width,height);
             updateBackdropCamera(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
             uiScale = viewport.getScreenHeight() * (float)Gdx.graphics.getBackBufferHeight() / height / GamePanel.frameHeight();
             legacyEngine.resizeFrame(Math.round(GamePanel.fieldWidth()*uiScale),Math.round(GamePanel.frameHeight()*uiScale));
@@ -485,6 +488,14 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
 
     /** Адаптирует клавиатуру и мышь LibGDX к действиям восстановленной игры. */
     private final class LegacyInput extends InputAdapter {
+        private final java.util.Set<Integer> debugHeld = new java.util.HashSet<>();
+
+        private static boolean isDebugKey(int keycode) {
+            return keycode == Keys.F8 || keycode == Keys.NUMPAD_ADD || keycode == Keys.NUMPAD_SUBTRACT
+                    || (keycode >= Keys.NUM_1 && keycode <= Keys.NUM_7)
+                    || (keycode >= Keys.NUMPAD_1 && keycode <= Keys.NUMPAD_7);
+        }
+
         private boolean scoresOpen() {
             return GamePanel.scores != null && GamePanel.scores.open()
                     && (GamePanel.states == GamePanel.STATES.GAMEOVER || GamePanel.states == GamePanel.STATES.MENUDEF);
@@ -498,16 +509,18 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         @Override
         public boolean keyDown(int keycode) {
             if (report != null) return true;
-            if (!Controls.open && keycode == Keys.F12 && !Controls.assigned(keycode)) {
-                captureRequested = true;
-                return true;
-            }
             if (scoresOpen()) return true;
             if (Controls.open) { Controls.capture(keycode); return true; }
             if (GameSettings.open) return true;
             if (GamePanel.player == null) return false;
             if (GamePanel.states == GamePanel.STATES.CONFIRM_RESTART && keycode != Keys.ESCAPE) return true;
             if (GamePanel.states == GamePanel.STATES.PARTS || GamePanel.states == GamePanel.STATES.EVOLUTION) return true;
+            // Выполняем Lab-команду на keyDown: некоторые Linux/Windows-драйверы
+            // не присылают keyUp для NumPad, а повторное keyDown блокируем.
+            if (labDebugAllowed() && isDebugKey(keycode)) {
+                if (debugHeld.add(keycode)) debugCommand(keycode);
+                return true;
+            }
             switch (keycode) {
                 case Keys.ESCAPE -> {
                     if (GamePanel.states == GamePanel.STATES.CONFIRM_RESTART) GamePanel.cancelRestart();
@@ -541,6 +554,7 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 GameSettings.onKeyReleased(keycode);
                 return true;
             }
+            debugHeld.remove(keycode);
             if (GamePanel.player == null) return false;
             if (GamePanel.states == GamePanel.STATES.CONFIRM_RESTART) return true;
             if (GamePanel.states == GamePanel.STATES.PARTS) {
@@ -579,10 +593,6 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                         GamePanel.player.progress().toggleFire();
                     }
                 }
-                case Keys.F8, Keys.NUMPAD_ADD, Keys.NUMPAD_SUBTRACT, Keys.NUM_1, Keys.NUM_2,
-                        Keys.NUM_3, Keys.NUM_4, Keys.NUM_5, Keys.NUM_6 -> {
-                    if (labDebugAllowed()) debugCommand(keycode);
-                }
                 case Keys.BACKSPACE -> Gdx.app.exit();
                 default -> { return false; }
             }
@@ -590,10 +600,11 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         }
 
         private static boolean labDebugAllowed() {
-            return Boolean.getBoolean("galaxy.debugKeys") && GamePanel.states == GamePanel.STATES.PLAY;
+            return DeveloperAccess.enabled() && GamePanel.states == GamePanel.STATES.PLAY;
         }
 
         private static void debugCommand(int keycode) {
+            GamePanel.activeSimulation().markPractice();
             switch (keycode) {
                 case Keys.F8 -> {
                     // Быстрая проверка эволюции доступна только в экспериментальной сборке.
@@ -602,12 +613,16 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
                 }
                 case Keys.NUMPAD_ADD -> GamePanel.stepDebugWave(1);
                 case Keys.NUMPAD_SUBTRACT -> GamePanel.stepDebugWave(-1);
-                case Keys.NUM_1 -> GamePanel.player.increasePower(1);
-                case Keys.NUM_2 -> GamePanel.player.gainLife();
-                case Keys.NUM_3 -> GamePanel.player.addScore(1);
-                case Keys.NUM_4 -> GamePanel.enemies.forEach(Enemy::setDoubDamage);
-                case Keys.NUM_5 -> GamePanel.player.gainSpeed();
-                case Keys.NUM_6 -> GamePanel.enemies.forEach(Enemy::setTripleDamage);
+                case Keys.NUM_1, Keys.NUMPAD_1 -> GamePanel.player.progress().debugUpgrade(ShipProgress.SystemType.POWER);
+                case Keys.NUM_2, Keys.NUMPAD_2 -> GamePanel.player.progress().debugUpgrade(ShipProgress.SystemType.VOLLEY);
+                case Keys.NUM_3, Keys.NUMPAD_3 -> GamePanel.player.progress().debugUpgrade(ShipProgress.SystemType.THRUST);
+                case Keys.NUM_4, Keys.NUMPAD_4 -> GamePanel.player.progress().debugUpgrade(ShipProgress.SystemType.HANDLING);
+                case Keys.NUM_5, Keys.NUMPAD_5 -> GamePanel.player.progress().debugUpgrade(ShipProgress.SystemType.HULL);
+                case Keys.NUM_6, Keys.NUMPAD_6 -> GamePanel.player.progress().debugUpgrade(ShipProgress.SystemType.ARMOR);
+                case Keys.NUM_7, Keys.NUMPAD_7 -> {
+                    var ship = GamePanel.player.progress();
+                    ship.earn(ship.xpToEvolution(), GamePanel.activeSeed());
+                }
             }
         }
 

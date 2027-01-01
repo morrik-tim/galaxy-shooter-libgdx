@@ -61,6 +61,12 @@ public final class PilotArt {
     }
 
     public void draw(ByteBuffer in, ShipAtlas atlas, Color color, double x,double y,double angle,double health,long time,long elapsed,boolean respawn) {
+        draw(in,atlas,color,x,y,angle,health,time,elapsed,respawn,false);
+    }
+
+    /** Отрисовка отключённого корабля в сетевом бою с пониженной прозрачностью. */
+    public void draw(ByteBuffer in, ShipAtlas atlas, Color color, double x,double y,double angle,double health,
+                     long time,long elapsed,boolean respawn,boolean ghost) {
         in.get(incoming);
         updateModel();
         float scale=in.getFloat();
@@ -81,7 +87,8 @@ public final class PilotArt {
         x+=PlayerArt.hitOffsetX(elapsed);
         y+=PlayerArt.hitOffsetY(elapsed);
         PlayerArt.drawHull(atlas,HullDamage.sprite(skins[hit],stage),model,flight,x,y,scale,angle,stage,flash,
-                (flags&2)!=0,(flags&4)!=0,id<0||id>=FAULTS.length?null:FAULTS[id],ticks,duration,time);
+                (flags&2)!=0,(flags&4)!=0,id<0||id>=FAULTS.length?null:FAULTS[id],ticks,duration,time,
+                ghost?.34f:1f);
     }
 
     private static BufferedImage paint(BufferedImage source,Color tint) {

@@ -49,6 +49,8 @@ final class CoopRoom implements AutoCloseable {
 
         synchronized void reset() { actions.clear(); input=IDLE; }
         volatile long seen;
+        volatile int reserveSeconds;
+        volatile int lobbyAck=-1;
         final char[] nick = "            ".toCharArray();
         volatile String name = "";
         synchronized Input current(boolean playing) {
@@ -62,6 +64,7 @@ final class CoopRoom implements AutoCloseable {
     volatile String nickname = "";
     private int letter;
     volatile boolean inMatch;
+    volatile boolean lobbyRequested;
     private final Actions pending=new Actions();
 
     synchronized void submit(Input next,boolean playing) {
@@ -83,6 +86,10 @@ final class CoopRoom implements AutoCloseable {
     }
 
     synchronized Input outgoing() {
+        if (!inMatch && seenLobbyEpoch>=0 && sentLobbyEpoch!=seenLobbyEpoch) {
+            sentLobbyEpoch=seenLobbyEpoch;
+            return new Input(13,1279,seenLobbyEpoch);
+        }
         if (confirmRun>=0) return new Input(12,1279,confirmRun);
         String name = nickname;
         if (name.isEmpty() || inMatch && letter>=24) return pending.poll(controls);
@@ -90,9 +97,14 @@ final class CoopRoom implements AutoCloseable {
         return new Input(n,1279,n < name.length() ? Math.max(0,LETTERS.indexOf(name.charAt(n))) : 0);
     }
     boolean friendly;
+    volatile boolean allowActiveJoin;
+    volatile int botMask;
     final String[] names = {"P1","P2","P3","P4"};
     void receive(Peer peer, int i, Input cmd) {
-        if (cmd.x == 1279 && cmd.keys < 12 && cmd.y < LETTERS.length()) {
+        if (cmd.x==1279 && cmd.keys==13) {
+            peer.lobbyAck=cmd.y;
+            peer.seen=System.nanoTime();
+        } else if (cmd.x == 1279 && cmd.keys < 12 && cmd.y < LETTERS.length()) {
             peer.nick[cmd.keys] = LETTERS.charAt(cmd.y);
             peer.name = new String(peer.nick).trim();
             peer.seen = System.nanoTime();
@@ -114,12 +126,34 @@ final class CoopRoom implements AutoCloseable {
     }
     final AtomicReferenceArray<Peer> peers = new AtomicReferenceArray<>(4);
     volatile byte[] frame = new byte[0];
+    private volatile byte[] controlFrame;
     volatile Input controls = IDLE;
     volatile int slot;
     volatile String error;
     private final Socket client;
 
     final String code;
+    volatile int lobbyEpoch, seenLobbyEpoch=-1;
+    private int sentLobbyEpoch=-1;
+    boolean canStart() {
+        for (int i=1;i<4;i++) {
+            var peer=peers.get(i);
+            if (peer!=null && peer.seen!=0 && peer.lobbyAck!=lobbyEpoch) return false;
+        }
+        return true;
+    }
+    String identity=com.mrtgames.core.screens.settings.GameSettings.pilotId();
+
+    synchronized void requestKick(int slot, boolean block) {
+        if (slot < 1 || slot > 3) return;
+        controlFrame = new byte[]{'G','S','K','I',(byte)(slot-1),(byte)(block?1:0),0,0,0,0,0,0};
+    }
+
+    synchronized byte[] pollControl() {
+        byte[] next=controlFrame;
+        controlFrame=null;
+        return next;
+    }
 
     /** Воспроизведение записанных снимков без подключения к ретранслятору. */
     CoopRoom() { code=""; client=null; }
@@ -138,6 +172,11 @@ final class CoopRoom implements AutoCloseable {
 
     /** Локальный стенд GS01 с изолированной комнатой. */
     CoopRoom(String invite,Socket loopback) throws IOException {
+        this(invite,loopback,java.util.UUID.randomUUID().toString());
+    }
+
+    CoopRoom(String invite,Socket loopback,String identity) throws IOException {
+        this.identity=identity;
         if (!loopback.getInetAddress().isLoopbackAddress()) throw new IllegalArgumentException();
         loopback.setSoTimeout(6000);
         loopback.setTcpNoDelay(true);

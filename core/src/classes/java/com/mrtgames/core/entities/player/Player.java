@@ -518,6 +518,16 @@ public class Player {
         startRecovery(Recovery.RESPAWN);
     }
 
+    /** Аварийный ремонт на месте: боезапас, опыт и оборудование сохраняются. */
+    public void rescue() {
+        if (!isDead()) return;
+        progress.rescue();
+        clearFault();
+        firing = false;
+        setUp(false); setDown(false); setLeft(false); setRight(false);
+        startRecovery(Recovery.RESPAWN);
+    }
+
     /** Сбрасывает забег и выдаёт стартовые ресурсы выбранного режима. */
     public void resetForNewRun(GameMode mode) {
         flight.reset();

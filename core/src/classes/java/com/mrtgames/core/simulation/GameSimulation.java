@@ -36,6 +36,21 @@ public final class GameSimulation {
     private RivalFleet fleet = RivalFleet.EMPTY;
     public RivalFleet fleet() { return fleet; }
     private long runSeed;
+    private boolean careerEnabled, practiceRun;
+    private int careerTicks;
+    public void enableCareer() { careerEnabled=true; }
+    private com.mrtgames.core.save.PilotCareer career() {
+        return new com.mrtgames.core.save.PilotCareer(com.mrtgames.core.screens.settings.GameSettings.pilotId());
+    }
+    public void markPractice() {
+        practiceRun=true;
+        saveCareerClock();
+    }
+    private void saveCareerClock() {
+        if (!careerEnabled) return;
+        try { var c=career(); c.checkpoint(c.soloId(runSeed),Math.max(1,waveNumber),careerTicks,practiceRun); }
+        catch (java.io.IOException e) { System.err.println("Не удалось записать таймер карьеры: "+e); }
+    }
     public long runSeed() { return runSeed; }
     private final PickupSystem pickups = new PickupSystem();
     private final EnemyFire fire = new EnemyFire();
@@ -62,6 +77,8 @@ public final class GameSimulation {
 
     /** Сбрасывает номер и таймеры волн, замедления врагов и ускоренного рывка. */
     public void reset() {
+        careerTicks=0;
+        practiceRun=false;
         event = WaveEvent.NONE;
         waveStartTimer = 0L;
         waveStartTimerDiff = 0L;
@@ -82,6 +99,9 @@ public final class GameSimulation {
         }
         reset();
         runSeed = seed;
+        if (careerEnabled) try {
+            var c=career(); careerTicks=c.checkpointTicks(c.soloId(seed),wave); practiceRun=c.practice(c.soloId(seed));
+        } catch (java.io.IOException e) { System.err.println("Не удалось восстановить таймер карьеры: "+e); }
         fleet = savedFleet;
         waveNumber = wave - 1;
     }
@@ -107,6 +127,7 @@ public final class GameSimulation {
         waveStartTimer = CombatClock.nanos();
         waveStartTimerDiff = 0L;
         GamePanel.saveProgress();
+        if (team==null) saveCareerClock();
     }
 
     public int getWaveNumber() {
@@ -184,6 +205,7 @@ public final class GameSimulation {
     public void update(boolean cooperative) {
         CombatClock.advance();
         updateWave();
+        if (!cooperative && careerEnabled && careerTicks<Integer.MAX_VALUE) careerTicks++;
         contacts.prepare(team);
         if (event == WaveEvent.SOLAR && waveStartTimer == 0L) {
             eventClock = (eventClock + 1) % (4 * SECOND);
@@ -246,7 +268,15 @@ public final class GameSimulation {
             // Удержание огня в момент гибели не должно нажать кнопку на экране поражения.
             GamePanel.leftMouse = false;
             GamePanel.states = GamePanel.STATES.GAMEOVER;
-            GamePanel.scores.finish(GamePanel.getGameMode(), GamePanel.player.getScore(), getWaveNumber());
+            String resultId=null;
+            if (careerEnabled && !practiceRun && !com.mrtgames.core.coop.DeveloperAccess.enabled()) try {
+                var c=career(); resultId=c.soloId(runSeed);
+                var progress=GamePanel.player.progress();
+                c.record(new com.mrtgames.core.save.PilotCareer.Result(resultId,com.mrtgames.core.coop.BuildInfo.CHANNEL,
+                        GamePanel.getGameMode(),1,GamePanel.player.getScore(),progress.kills(),progress.bosses(),1,0,
+                        Math.max(1,getWaveNumber()),careerTicks));
+            } catch (java.io.IOException e) { System.err.println("Не удалось записать карьеру: "+e); }
+            GamePanel.scores.finish(GamePanel.getGameMode(), GamePanel.player.getScore(), getWaveNumber(),resultId,!practiceRun);
         }
         GamePanel.explosions.removeIf(FINISHED_EXPLOSION);
         GamePanel.pickupEffects.removeIf(FINISHED_PICKUP_EFFECT);

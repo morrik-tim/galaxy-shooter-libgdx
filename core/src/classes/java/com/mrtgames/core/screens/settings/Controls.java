@@ -8,18 +8,20 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
 import com.mrtgames.core.coop.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
+import com.mrtgames.core.ui.UiLayout;
 
 
 /** Два независимых назначения на действие. Отрицательные номера обозначают кнопки мыши. */
 public enum Controls {
     UP(Keys.W, Keys.UP), DOWN(Keys.S, Keys.DOWN), LEFT(Keys.A, Keys.LEFT), RIGHT(Keys.D, Keys.RIGHT),
-    BOOST(Keys.SHIFT_LEFT, Keys.SHIFT_RIGHT), FIRE(-1, Keys.SPACE), MISSILE(-2, Keys.C);
+    BOOST(Keys.SHIFT_LEFT, Keys.SHIFT_RIGHT), FIRE(-1, Keys.SPACE), MISSILE(-2, Keys.C), RESCUE(Keys.E, 0);
     private final int[] slots;
     private static Controls waiting;
     private static int column;
     public static boolean open;
     private static boolean loaded, skipClick;
     private static final MenuButton MOVEMENT = new MenuButton(200, 115, 286, 32);
+    private static final int[] ROWS = UiLayout.stack(133, 454, values().length, 34, 7);
     private static boolean worldRelative;
 
     public static boolean worldRelative() {
@@ -27,7 +29,7 @@ public enum Controls {
         return worldRelative;
     }
 
-    private int rowY() { return 158 + 45 * ordinal(); }
+    private int rowY() { return ROWS[ordinal()]; }
     Controls(int first, int second) { slots = new int[]{first, second}; }
     private static void load() {
         if (loaded) return;
@@ -60,7 +62,8 @@ public enum Controls {
         if (code == Keys.ESCAPE) { if (waiting == null) { open = false; GameSettings.ignoreEscapeRelease = true; } waiting = null; return; }
         if (waiting == null) return;
         if (code == Keys.ENTER || code == Keys.BACKSPACE || code == Keys.F ||
-                code == Keys.F8 || (code >= Keys.NUM_0 && code <= Keys.NUM_6) ||
+                code == Keys.F8 || (code >= Keys.NUM_0 && code <= Keys.NUM_7) ||
+                (code >= Keys.NUMPAD_0 && code <= Keys.NUMPAD_9) ||
                 code == Keys.NUMPAD_ADD || code == Keys.NUMPAD_SUBTRACT) return;
         var prefs = Gdx.app.getPreferences("GalaxyShooterControls");
         for (var action : values()) for (int i=0;i<2;i++) if (action.slots[i]==code) {

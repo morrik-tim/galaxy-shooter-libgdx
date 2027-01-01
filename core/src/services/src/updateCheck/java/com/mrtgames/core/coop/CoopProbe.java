@@ -143,9 +143,40 @@ public final class CoopProbe {
                     peer.accept(CoopRoom.IDLE);
                     room.peers.set(i,peer);
                     battle.step(room);
+                    if (!battle.pendingJoin(i) || battle.pilot(i)!=null || battle.phase!=CoopBattle.PAUSE)
+                        throw new AssertionError("Approval required "+i);
+                    battle.acceptJoin(i);
                     if (battle.pilot(i)==null) throw new AssertionError("Join "+i);
+                    battle.step(room);
+                    if (battle.phase!=CoopBattle.PAUSE) throw new AssertionError("Fresh readiness required");
                 }
+                battle.phase=CoopBattle.PLAY;
+                room.lobbyEpoch=1;
+                if (room.canStart()) throw new AssertionError("Lobby start before acknowledgement");
+                for (int i=1;i<4;i++) room.receive(room.peers.get(i),i,new CoopRoom.Input(13,1279,1));
+                if (!room.canStart()) throw new AssertionError("Acknowledged lobby blocked");
+                room.lobbyEpoch=2;
+                if (room.canStart()) throw new AssertionError("Stale lobby acknowledgement");
                 var guest=battle.pilot(1);
+                var reserved=room.peers.get(1);
+                String resultId=battle.resultId();
+                reserved.accept(new CoopRoom.Input(24,640,80));
+                battle.step(room);
+                reserved.seen=0;
+                GamePanel.bullets.clear();
+                double frozenX=guest.getX(), frozenY=guest.getY();
+                int frozenHp=guest.progress().hp();
+                for (int i=0;i<60;i++) battle.step(room);
+                if (guest.getX()!=frozenX || guest.getY()!=frozenY || guest.progress().hp()!=frozenHp)
+                    throw new AssertionError("Disconnected pilot still simulated");
+                if (GamePanel.bullets.stream().anyMatch(b->b.shooter==guest))
+                    throw new AssertionError("Disconnected pilot fired");
+                if ((battle.snapshot()[131]&64)==0) throw new AssertionError("Disconnect flag missing");
+                reserved.accept(CoopRoom.IDLE);
+                battle.step(room);
+                if (battle.pilot(1)!=guest || (battle.snapshot()[131]&64)!=0)
+                    throw new AssertionError("Reserved pilot state lost");
+                if (!resultId.equals(battle.resultId())) throw new AssertionError("Rejoin duplicated run");
                 for (int i=0;i<20 && !guest.isDead();i++) guest.loseLife();
                 battle.step(room);
                 int wave=1;
@@ -155,14 +186,10 @@ public final class CoopProbe {
                     wave=ByteBuffer.wrap(battle.snapshot()).getInt(4);
                     if (wave<4 && !guest.isDead()) throw new AssertionError("Early revival");
                 }
-                if (wave!=4 || guest.isDead() || guest.isVulnerable()) throw new AssertionError("Revival");
-                for (int boss:new int[]{10,25,100}) {
-                    for (int gap=0;gap<=3;gap++) if (CoopBattle.returnAfterDeath(boss-gap)!=boss+1)
-                        throw new AssertionError("Boss revival "+boss);
-                    if (CoopBattle.returnAfterDeath(boss-4)!=boss-1) throw new AssertionError("Three waves");
-                }
+                if (wave!=4 || !guest.isDead()) throw new AssertionError("Unexpected automatic revival");
                 battle.pause();
                 battle.restart();
+                if (resultId.equals(battle.resultId())) throw new AssertionError("Restart reused run ID");
                 var peer=room.peers.get(1);
                 peer.accept(new CoopRoom.Input(16,1278,50));
                 peer.accept(new CoopRoom.Input(12,1279,0));
@@ -173,7 +200,7 @@ public final class CoopProbe {
                 if (battle.tick!=1 || !GamePanel.bullets.isEmpty()) throw new AssertionError("Stale fire");
             } finally { battle.close(); }
         }
-        System.out.println("Solo host, 1-3 joins, wave revival, boss schedule and stale input passed");
+        System.out.println("Solo host, 1-3 joins, persistent wreck and stale input passed");
     }
 
     // Потеря P3 задана сценарием. Все противники должны погибнуть от обычных выстрелов.
@@ -220,7 +247,7 @@ public final class CoopProbe {
                         else room.peers.get(i).accept(input);
                     }
                     battle.step(room);
-                    if (boss==null || fallen.isDead()) continue;
+                    if (boss==null || !boss.isDead() || sim.getWaveNumber()!=11) continue;
                     int bosses=0;
                     for (int i=0;i<4;i++) {
                         int count=battle.pilot(i).progress().bosses();
@@ -228,9 +255,9 @@ public final class CoopProbe {
                             throw new AssertionError("Boss reward P"+(i+1));
                         bosses+=count;
                     }
-                    if (!boss.isDead() || sim.getWaveNumber()!=11 || fallen.isVulnerable() || bosses==0)
+                    if (!fallen.isDead() || bosses==0)
                         throw new AssertionError(mode+" revival wave="+sim.getWaveNumber()+" bosses="+bosses);
-                    System.out.println(mode+" wave 10 boss killed, P3 revived on wave 11, tick "+battle.tick);
+                    System.out.println(mode+" wave 10 boss killed, P3 awaits ally repair, tick "+battle.tick);
                     return;
                 }
                 throw new AssertionError(mode+" boss fight failed, phase="+battle.phase+" tick="+battle.tick+
@@ -239,7 +266,62 @@ public final class CoopProbe {
         }
     }
 
+    private static void repairCheck() throws Exception {
+        try (var room=new CoopRoom()) {
+            var battle=new CoopBattle(room.mode);
+            try {
+                var peer=new CoopRoom.Peer();
+                peer.accept(CoopRoom.IDLE);
+                room.peers.set(1,peer);
+                battle.step(room);
+                var guest=battle.pilot(1);
+                guest.resizeField((double)battle.pilot(0).getX()/guest.getX());
+                for (int n=0;n<20 && !guest.isDead();n++) guest.loseLife();
+                room.controls=new CoopRoom.Input(0,1276,300);
+                for (int n=0;n<120;n++) { GamePanel.enemies.clear(); battle.step(room); }
+                battle.pause();
+                for (int n=0;n<300;n++) battle.step(room);
+                if (!guest.isDead()) throw new AssertionError("Pause advanced repair");
+                battle.phase=CoopBattle.PLAY;
+                room.controls=CoopRoom.IDLE;
+                battle.step(room);
+                room.controls=new CoopRoom.Input(0,1276,300);
+                for (int n=0;n<239;n++) { GamePanel.enemies.clear(); battle.step(room); }
+                if (!guest.isDead()) throw new AssertionError("Repair interruption did not reset");
+                GamePanel.enemies.clear(); battle.step(room);
+                if (guest.isDead() || guest.progress().hp()!=(guest.progress().maxHp()+3)/4)
+                    throw new AssertionError("Repair health hp="+guest.progress().hp()+" phase="+battle.phase+" distance="+Math.hypot(guest.getX()-battle.pilot(0).getX(),guest.getY()-battle.pilot(0).getY()));
+                System.out.println("Ally repair, interruption, pause and 25% hull passed");
+            } finally { battle.close(); }
+        }
+    }
+
     private static void check() throws Exception {
+        byte[] lobbyPacket = new byte[124];
+        ByteBuffer.wrap(lobbyPacket).putInt(0x47534c42);
+        if (!CoopLobby.isRoster(lobbyPacket) || CoopLobby.isBattleStart(lobbyPacket))
+            throw new AssertionError("Lobby mistaken for battle");
+        byte[] battlePacket = new byte[CoopBattle.HEADER];
+        ByteBuffer.wrap(battlePacket).putInt(1273);
+        if (!CoopLobby.isBattleStart(battlePacket)) throw new AssertionError("Battle start lost");
+        battlePacket[128]=(byte)129;
+        if (CoopLobby.isBattleStart(battlePacket)) throw new AssertionError("Return snapshot restarted battle");
+        var menuPanel = new GamePanel();
+        var menuProfile=new com.mrtgames.core.save.ProgressSave();
+        menuPanel.initializeRun(menuProfile);
+        int pendingScore=menuProfile.bestScore()+17;
+        menuProfile.updateBestScore(pendingScore);
+        var originalSimulation = GamePanel.activeSimulation();
+        var temporaryBattle = new CoopBattle(GameMode.NORMAL);
+        menuPanel.flushProfile();
+        if (new com.mrtgames.core.save.ProgressSave().bestScore()!=pendingScore)
+            throw new AssertionError("Issue #1: inactive profile write lost");
+        temporaryBattle.close();
+        menuPanel.restoreSession();
+        if (GamePanel.activeSimulation() != originalSimulation || !GamePanel.profileReady())
+            throw new AssertionError("Issue #1: menu profile lost after closing coop");
+        menuPanel.dispose();
+        repairCheck();
         lifecycle();
         for (var mode:GameMode.values()) bossRevival(mode);
         try (var host = connect(""); var a = connect(host.code);
@@ -274,6 +356,9 @@ public final class CoopProbe {
                 if (!"Room unavailable or full".equals(expected.getMessage())) throw expected;
             }
             int freed = c.slot;
+            int freedScore = battle.pilot(freed).getScore();
+            int freedHp = battle.pilot(freed).progress().hp();
+            int freedMark = battle.pilot(freed).progress().evolution().mark();
             int team=ByteBuffer.wrap(battle.snapshot()).getInt(8);
             int xp=battle.pilot(0).progress().xp();
             var checkpoint=GamePanel.getSavedProgress();
@@ -283,8 +368,9 @@ public final class CoopProbe {
             disconnect(c);
             for (int i = 0; i < 300 && host.peers.get(freed) != null; i++) Thread.sleep(10);
             battle.step(host);
-            if (ByteBuffer.wrap(battle.snapshot()).getInt(12+4*freed) != -1) throw new AssertionError("stale ship");
-            try (var replacement = connect(host.code)) {
+            // Отключившийся корабль остаётся на арене: слот резервируется для возврата.
+            if (ByteBuffer.wrap(battle.snapshot()).getInt(12+4*freed) <= 0) throw new AssertionError("reserved ship");
+            try (var replacement = new CoopRoom(host.code,new java.net.Socket("127.0.0.1",port),c.identity)) {
                 // Первый кадр может прийти до уведомления ведущего о подключении.
                 for (int i=0;i<300 && host.peers.get(freed)==null;i++) Thread.sleep(10);
                 battle.step(host);
@@ -295,10 +381,14 @@ public final class CoopProbe {
                 if (!java.util.Arrays.equals(replacement.frame,host.frame))
                     throw new AssertionError("rejoin at client");
                 var joined=battle.pilot(freed);
-                if (joined.progress().evolution().mark()!=1 || joined.getScore()!=0 ||
-                        battle.pilot(0).progress().xp()!=xp || ByteBuffer.wrap(host.frame).getInt(8)!=team ||
-                        checkpoint!=GamePanel.getSavedProgress() || !host.names[freed].equals("P"+(freed+1)))
-                    throw new AssertionError("Rejoin duplicated progress");
+                boolean duplicated = joined.progress().evolution().mark()!=freedMark || joined.getScore()!=freedScore ||
+                        joined.progress().hp()!=freedHp || battle.pilot(0).progress().xp()!=xp ||
+                        ByteBuffer.wrap(host.frame).getInt(8)!=team || !host.names[freed].equals("P"+(freed+1));
+                if (duplicated)
+                    throw new AssertionError("Rejoin duplicated progress score="+joined.getScore()+"/"+freedScore+
+                            " hp="+joined.progress().hp()+"/"+freedHp+" xp="+battle.pilot(0).progress().xp()+"/"+xp+
+                            " team="+ByteBuffer.wrap(host.frame).getInt(8)+"/"+team+" name="+host.names[freed]+" mark="+
+                            joined.progress().evolution().mark()+"/"+freedMark+" hostName="+host.names[freed]);
                 battle.restart();
                 battle.step(host);
                 host.frame=battle.snapshot();

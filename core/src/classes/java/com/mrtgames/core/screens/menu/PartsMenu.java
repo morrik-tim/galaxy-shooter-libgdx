@@ -10,6 +10,7 @@ import com.mrtgames.core.coop.GamePanel;
 import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.entities.player.progression.MissileSpec;
 import com.mrtgames.core.ui.UiTheme;
+import com.mrtgames.core.ui.UiLayout;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,7 @@ import java.util.Random;
 
 /** Состав предложений восстанавливается из ключа забега, уровня и очереди наград. */
 public final class PartsMenu {
+    private static final int[] CARD_ROWS = UiLayout.stack(94, 456, 3, 112, 13);
     private static final Color[] COLORS = {UiTheme.TEXT, new Color(0x70efa5), UiTheme.CYAN,
             new Color(0xc891ff), UiTheme.GOLD};
     private final List<Part> options;
@@ -93,7 +95,7 @@ public final class PartsMenu {
 
     public boolean update() {
         int x = GamePanel.mouseX, y = GamePanel.mouseY;
-        for (int i = 0; i < 3; i++) if (UiTheme.contains(x, y, 200, 150 + 125*i, 340, 112)) select(i);
+        for (int i = 0; i < 3; i++) if (UiTheme.contains(x, y, 200, CARD_ROWS[i], 340, 112)) select(i);
         return UiTheme.contains(x, y, 200, 525, 285, 42);
     }
 
@@ -104,7 +106,7 @@ public final class PartsMenu {
         for (int i = 0; i < 3; i++) {
             var part = options.get(i);
             var next = designs[i];
-            int y = 150 + 125*i;
+            int y = CARD_ROWS[i];
             UiTheme.drawButton(g, (i+1) + "   " + next.at(part.slot).label(), 200, y-31, 316, 34, i==selected, i==selected);
             boolean pod = part.slot == Loadout.Slot.LEFT_SIDE || part.slot == Loadout.Slot.RIGHT_SIDE;
             String detail = pod ? tr("mk_iii") + " " + Lang.name(MissileSpec.head(part)) : next.count(part.set) + " " + tr("pcs");

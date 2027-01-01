@@ -142,7 +142,7 @@ public final class SquadProbe {
             LockSupport.parkNanos(next-System.nanoTime());
         }
         if (!captured || CoopTrace.tick(room.frame)<(slot==3?264:300)) throw new AssertionError("Timeout");
-        if (battle!=null && (!revived || battle.pilot(3)!=null)) throw new AssertionError("Revival or departure");
+        if (battle!=null && (revived || battle.pilot(3)!=null)) throw new AssertionError("Unexpected revival or missing departure");
         double seconds=(System.nanoTime()-start)/1e9;
         System.out.printf(Locale.ROOT,"METRIC %s %d %.1f %.1f %.1f %d%n",mode,slot,frames/seconds,
                 (cpu()-cpu)/1e7/seconds,peak/1048576.,offset);

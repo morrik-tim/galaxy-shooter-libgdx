@@ -118,6 +118,14 @@ public final class PlayerArt {
     static boolean drawHull(ShipAtlas ships, BufferedImage sprite, PlayerDesign model, ShipFlight flight,
                             double drawCenterX, double drawCenterY, double scale, double heading, int stage,
                             float flash, boolean hot, boolean leak, ShipFault fault, int faultTicks, int duration, long time) {
+        return drawHull(ships,sprite,model,flight,drawCenterX,drawCenterY,scale,heading,stage,flash,hot,leak,
+                fault,faultTicks,duration,time,1f);
+    }
+
+    static boolean drawHull(ShipAtlas ships, BufferedImage sprite, PlayerDesign model, ShipFlight flight,
+                            double drawCenterX, double drawCenterY, double scale, double heading, int stage,
+                            float flash, boolean hot, boolean leak, ShipFault fault, int faultTicks, int duration,
+                            long time, float alpha) {
         var fx=ships.effects().at(drawCenterX,drawCenterY,scale,heading,1);
         engines(fx,flight,model.thrust());
         if (ships.detail()!=Detail.LOW && flight.exhaust>.015f)
@@ -134,7 +142,7 @@ public final class PlayerArt {
             }
         }
         if (ships.hull(sprite,
-                drawCenterX,drawCenterY,16*scale,heading,1,stage,hot)) {
+                drawCenterX,drawCenterY,16*scale,heading,alpha,stage,hot)) {
             ships.playerLights(flight.exhaust,flash);
             if (stage >= 3) HullDamage.plume(fx.at(drawCenterX,drawCenterY,scale*Player.SPRITE_HEIGHT/100,heading,1),stage,0);
             fx.at(drawCenterX,drawCenterY,scale,heading,1);

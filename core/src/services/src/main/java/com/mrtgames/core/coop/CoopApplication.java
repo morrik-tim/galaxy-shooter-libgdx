@@ -33,7 +33,8 @@ public final class CoopApplication extends ApplicationAdapter {
     @Override public void render() {
         if (Gdx.graphics.getWidth() <= 0 || Gdx.graphics.getHeight() <= 0) return;
         if (match != null) {
-            if (match.finished()) returnToMenu();
+            if (match.returnLobbyRequested()) returnToLobby();
+            else if (match.finished()) returnToMenu();
             else match.render();
         } else if (lobby != null) {
             game.drawLobby(lobby::draw);
@@ -42,7 +43,7 @@ public final class CoopApplication extends ApplicationAdapter {
                 lobby = null;
                 Gdx.input.setInputProcessor(menuInput);
                 game.resumeMenu();
-            } else if (lobby.start) {
+            } else if (lobby.start && (!lobby.host || lobby.room.canStart())) {
                 directory.show("idle");
                 Gdx.input.setInputProcessor(null);
                 lobby.room.inMatch = true;
@@ -88,6 +89,17 @@ public final class CoopApplication extends ApplicationAdapter {
         GamePanel.states = GamePanel.STATES.MENUDEF;
         create();
         game.resumeMenu();
+        resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+    }
+
+    /** Завершает только текущий забег, сохраняя сетевую комнату и всех пилотов. */
+    private void returnToLobby() {
+        match.dispose();
+        match = null;
+        lobby.room.inMatch = false;
+        lobby.resumeFromMatch();
+        game.resumeMenu();
+        Gdx.input.setInputProcessor(lobby);
         resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
     }
 

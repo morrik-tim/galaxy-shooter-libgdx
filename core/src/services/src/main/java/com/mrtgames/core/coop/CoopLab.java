@@ -32,6 +32,8 @@ import static com.mrtgames.core.coop.CoopBattle.*;
 
 /** Сцена одна для ведущего и гостей. Только ведущий выполняет такты боя. */
 public final class CoopLab {
+    private String recordedCareer="";
+    private long nextCareerAttempt;
     static final Color[] COLORS={new Color(0x54defb),new Color(0xffaf42),new Color(0x79f697),new Color(0xe48cff)};
     private final int[] category=new int[4], offers=new int[3], changes=new int[9];
     private int round, waveTime, delay, runId=-1;
@@ -66,7 +68,11 @@ public final class CoopLab {
     private final GameFrame.Impact impact=feedback.camera;
     private final GameRenderer renderer=new GameRenderer();
     private final int[] hp=new int[4], votes=new int[4], x=new int[4], y=new int[4];
+    private final boolean[] disconnected=new boolean[4];
+    private final boolean[] pendingJoin=new boolean[4];
+    private final float[] disconnectedAge=new float[4];
     private boolean pauseHover;
+    private int kickTarget=-1;
     private float switchPulse;
     private final java.awt.Graphics2D metrics=new BufferedImage(1,1,BufferedImage.TYPE_INT_ARGB).createGraphics();
     private final java.util.Map<Long,Track> tracks=new java.util.HashMap<>();
@@ -112,7 +118,7 @@ public final class CoopLab {
     private ByteBuffer frame;
     private float elapsed, missilePulse, frameDelta;
     private int phase, wave, score, tick, selection, ready;
-    private boolean exit, waitForRelease, confirmExit;
+    private boolean exit, returnLobby, waitForRelease, confirmExit;
     private final java.util.Random frost=new java.util.Random();
 
     CoopLab(CoopRoom room,boolean host,GalaxyShooterGame game) {
@@ -172,7 +178,8 @@ public final class CoopLab {
         double scale=view.getScreenHeight()*(double)Gdx.graphics.getBackBufferHeight()/h/view.getWorldHeight();
         GameFrame.configureMetrics(metrics,scale,scale);
     }
-    boolean finished() { return exit || room.error!=null; }
+    boolean finished() { return exit || returnLobby || room.error!=null; }
+    boolean returnLobbyRequested() { return returnLobby || room.lobbyRequested; }
     void dispose() {
         closeSettings();
         game.aimCursor(false);
@@ -207,6 +214,10 @@ public final class CoopLab {
     }
 
     private void pauseInput() {
+        if (pressed(Input.Keys.ESCAPE) && kickTarget>0) {
+            kickTarget=-1;
+            return;
+        }
         boolean click=Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
         if (Gdx.input.getInputProcessor()==settingsInput) {
             GamePanel.mouseX=Math.round(cursor.x)-center+200;
@@ -217,6 +228,16 @@ public final class CoopLab {
             return;
         }
         if (!click) return;
+        if (host && kickTarget<0) {
+            for (int i=0,row=0;i<4;i++) if (hp[i]>=0 || pendingJoin[i]) {
+                if (i>0 && contains((int)cursor.x,(int)cursor.y,center,218+27*row,360,24)) {
+                    kickTarget=i;
+                    Sfx.CLICK.play();
+                    return;
+                }
+                row++;
+            }
+        }
         if (hp[room.slot]>0 && pauseHit(349)) ready=1-ready;
         else if (pauseHit(403)) {
             ready=0;
@@ -226,8 +247,21 @@ public final class CoopLab {
             battle.restart();
             missilePulse=switchPulse=0;
             waitForRelease=true;
-        } else if (pauseHit(host?511:457)) {
-            if (host) exit=true;
+        } else if (host && pauseHit(511)) {
+            if (kickTarget>0) {
+                if (pendingJoin[kickTarget]) battle.acceptJoin(kickTarget);
+                else room.requestKick(kickTarget,false);
+                kickTarget=-1;
+            } else {
+                returnLobby=true;
+                battle.requestReturnLobby();
+            }
+        } else if (pauseHit(host?565:457)) {
+            if (host && kickTarget>0) {
+                if (pendingJoin[kickTarget]) battle.rejectJoin(kickTarget);
+                else room.requestKick(kickTarget,true);
+                kickTarget=-1;
+            } else if (host) exit=true;
             else confirmExit=true;
         }
         else return;
@@ -249,6 +283,7 @@ public final class CoopLab {
 
     void render() {
         screenToHud(cursor.set(Gdx.input.getX(),Gdx.input.getY()));
+        debugInput();
         if (confirmExit) {
             if (pressed(Input.Keys.ESCAPE)) confirmExit=false;
             else if (pressed(Input.Keys.ENTER)
@@ -283,17 +318,38 @@ public final class CoopLab {
         else missilePulse-=Gdx.graphics.getDeltaTime();
         missileDown=missile;
         // В протоколе координаты выше 1273 зарезервированы под команды.
-        int aimX=Math.max(0,Math.min(1273,Math.round(cursor.x*1273/width)));
+        int aimX=Math.max(0,Math.min(1271,Math.round(cursor.x*1271/width)));
         int aimY=Math.max(0,Math.min(600,(int)cursor.y-56));
         localAim(keys,cursor.x,aimY);
         room.submit(confirmExit ? new CoopRoom.Input(0,aimX,aimY)
                 : phase==PAUSE ? new CoopRoom.Input(ready==1?PAUSE_READY:PAUSE_WAIT,1280,round)
                 : phase==LEVEL ? new CoopRoom.Input(ready,1280,round)
-                : new CoopRoom.Input(keys,missilePulse>0?1278:switchPulse>0?1277:aimX,aimY),phase==PLAY);
+                : new CoopRoom.Input(keys,Controls.RESCUE.held(true)?1276:missilePulse>0?1278:switchPulse>0?1277:aimX,aimY),phase==PLAY);
         if (room.trace!=null) room.trace.log(System.nanoTime(),"input",room.slot,-1,CoopTrace.key(room.controls),0);
         float delta=Gdx.graphics.getDeltaTime();
         if (host) advanceHost(Math.min(.1f,delta));
         present(room.frame,delta);
+    }
+
+    /** Клавиши Lab читаются здесь, потому что во время кооп-боя input processor отключён. */
+    private void debugInput() {
+        if (!host || !DeveloperAccess.enabled() || battle == null || phase != PLAY) return;
+        if (pressed(Input.Keys.NUMPAD_ADD)) battle.debugWave(1);
+        else if (pressed(Input.Keys.NUMPAD_SUBTRACT)) battle.debugWave(-1);
+        else if (pressed(Input.Keys.NUM_1) || pressed(Input.Keys.NUMPAD_1))
+            battle.debugUpgrade(com.mrtgames.core.entities.player.progression.ShipProgress.SystemType.POWER);
+        else if (pressed(Input.Keys.NUM_2) || pressed(Input.Keys.NUMPAD_2))
+            battle.debugUpgrade(com.mrtgames.core.entities.player.progression.ShipProgress.SystemType.VOLLEY);
+        else if (pressed(Input.Keys.NUM_3) || pressed(Input.Keys.NUMPAD_3))
+            battle.debugUpgrade(com.mrtgames.core.entities.player.progression.ShipProgress.SystemType.THRUST);
+        else if (pressed(Input.Keys.NUM_4) || pressed(Input.Keys.NUMPAD_4))
+            battle.debugUpgrade(com.mrtgames.core.entities.player.progression.ShipProgress.SystemType.HANDLING);
+        else if (pressed(Input.Keys.NUM_5) || pressed(Input.Keys.NUMPAD_5))
+            battle.debugUpgrade(com.mrtgames.core.entities.player.progression.ShipProgress.SystemType.HULL);
+        else if (pressed(Input.Keys.NUM_6) || pressed(Input.Keys.NUMPAD_6))
+            battle.debugUpgrade(com.mrtgames.core.entities.player.progression.ShipProgress.SystemType.ARMOR);
+        else if (pressed(Input.Keys.NUM_7) || pressed(Input.Keys.NUMPAD_7) || pressed(Input.Keys.F8))
+            battle.debugExperience();
     }
 
     void localAim(int keys,double aimX,int aimY) {
@@ -333,7 +389,7 @@ public final class CoopLab {
     void drawSnapshot(byte[] data,float delta) {
         if (data.length<HEADER || (data.length-HEADER)%12!=0) return;
         frame=ByteBuffer.wrap(data);
-        if (frame.getInt()!=width || frame.getShort(134)!=VERSION+room.mode.ordinal()) return;
+        if (frame.getInt()!=width || !CoopCompatibility.acceptsSnapshot(frame.getShort(134), room.mode)) return;
         int sequence=frame.getInt(SNAPSHOT_OFFSET);
         if (!host && accepted!=null && sequence-lastSnapshot<0) {
             frame=ByteBuffer.wrap(accepted);
@@ -347,7 +403,10 @@ public final class CoopLab {
         for (int i=0;i<4;i++) hp[i]=frame.getInt();
         room.readNames(frame);
         tick=frame.getInt();
-        int next=frame.get();
+        int next=frame.get()&255;
+        boolean lobbySignal=(next&128)!=0;
+        next&=127;
+        if (lobbySignal) returnLobby=true;
         int run=frame.getShort(SNAPSHOT_OFFSET-2)&65535;
         reconnect=!host && timing.advance(tick,delta,phase!=next || next!=PLAY || runId!=run);
         delta=Math.min(.1f,delta);
@@ -365,7 +424,11 @@ public final class CoopLab {
         for (int i=0;i<4;i++) {
             int value=frame.get()&255;
             if (i==room.slot) confirm=(value&128)!=0;
-            votes[i]=value&127;
+            disconnected[i]=(value&64)!=0;
+            pendingJoin[i]=(value&32)!=0;
+            if (disconnected[i]) disconnectedAge[i]=Math.min(300f,disconnectedAge[i]+Math.max(0,delta));
+            else disconnectedAge[i]=0;
+            votes[i]=value&31;
         }
         frame.getShort();
         for (var pilot:pilots) pilot.read(frame);
@@ -425,6 +488,7 @@ public final class CoopLab {
     private final java.util.ArrayList<Enemy> visibleEnemies=new java.util.ArrayList<>();
     private final GameRenderer.Pilots drawPilots=this::drawPilots;
     private int pilotStart;
+    private final int[] repairProgress=new int[4];
 
     private void drawPilots(java.awt.Graphics2D metrics,ShipAtlas atlas) {
         int resume=frame.position();
@@ -436,7 +500,7 @@ public final class CoopLab {
             int a=frame.getShort(), b=frame.getShort();
             frame.getShort();
             var t=track(kind,kind,px,py,a/64.0);
-            if (kind==room.slot && localInput && phase==PLAY && !host) {
+            if (kind==room.slot && hp[kind]>0 && localInput && phase==PLAY && !host) {
                 prediction.update(frame,tick,px,py,a/64.0,localKeys,localAimX,localAimY,frameDelta,timing.leadTicks());
                 t.x=prediction.x();
                 t.y=prediction.y();
@@ -446,12 +510,14 @@ public final class CoopLab {
             y[kind]=(int)Math.round(t.y);
             hulls[kind].draw(frame,atlas,COLORS[kind],t.x,t.y,t.angle,hp[kind]/(double)Math.max(1,b),
                     tick*1_000_000_000L/com.mrtgames.core.simulation.CombatClock.TICKS_PER_SECOND,
-                    feedback.age(kind),feedback.type(kind)==com.mrtgames.core.entities.player.Player.Recovery.RESPAWN);
+                    feedback.age(kind),feedback.type(kind)==com.mrtgames.core.entities.player.Player.Recovery.RESPAWN,
+                    disconnected[kind]);
         }
         frame.position(resume);
     }
 
     private void scene(ShipAtlas atlas) {
+        java.util.Arrays.fill(repairProgress,0);
         drawCount++;
         shotCount=rayCount=slowLength=0;
         boolean hasFleet=false;
@@ -514,7 +580,7 @@ public final class CoopLab {
                     var ring=com.mrtgames.core.effects.Explosion.fromSnapshot(px,py,r,c,-1-a);
                     ring.submit(atlas,metrics);
                 }
-            } else if (kind==12 || kind==13) {
+            } else if (kind==12 || kind==13 || kind==17) {
                 if (r==0 || frame.remaining()<12*r) return;
                 int rgb=((frame.get()&255)<<16)|(c&65535);
                 int start=frame.position(), end=start+r*12-1;
@@ -524,6 +590,21 @@ public final class CoopLab {
                 if (kind==12) {
                     var text=new com.mrtgames.core.effects.Text(px,py,b&65535,value,new Color(rgb));
                     text.submitAt(atlas,metrics,a&65535);
+                } else if (kind==17) {
+                    if (a==room.slot && phase==OVER && !value.equals(recordedCareer) && System.nanoTime()>=nextCareerAttempt) {
+                        try {
+                            int split=value.indexOf('|');
+                            var result=com.mrtgames.core.save.PilotCareer.Result.decode(value.substring(0,split),value.substring(split+1));
+                            new com.mrtgames.core.save.PilotCareer(com.mrtgames.core.screens.settings.GameSettings.pilotId()).record(result);
+                            recordedCareer=value;
+                        } catch (java.io.IOException unavailable) {
+                            nextCareerAttempt=System.nanoTime()+5_000_000_000L;
+                            Gdx.app.error("Career","Cannot save run result; will retry",unavailable);
+                        } catch (RuntimeException invalid) {
+                            recordedCareer=value;
+                            Gdx.app.error("Career","Cannot save run result",invalid);
+                        }
+                    }
                 } else {
                     if (!value.equals(fleetCode)) {
                         try { fleet=RivalFleet.decode(value); }
@@ -532,6 +613,10 @@ public final class CoopLab {
                     }
                     hasFleet=true;
                 }
+            } else if (kind==16) {
+                if (a>=0 && a<4) disconnectedAge[a]=300-Math.max(0,Math.min(300,b));
+            } else if (kind==15) {
+                if (a>=0 && a<4) repairProgress[a]=b;
             } else if (kind==14) {
                 slowAge=a&65535;
                 slowLength=b&65535;
@@ -587,6 +672,13 @@ public final class CoopLab {
     private final int[] nameX=new int[4], nameY=new int[4], nameHalf=new int[4];
 
     private void drawNames(UiCanvas g) {
+        for (int i=0;i<4;i++) if (hp[i]==0) {
+            g.setColor(CYAN);
+            g.drawOval(x[i]-(int)CoopBattle.REPAIR_RADIUS,y[i]+56-(int)CoopBattle.REPAIR_RADIUS,
+                    2*(int)CoopBattle.REPAIR_RADIUS,2*(int)CoopBattle.REPAIR_RADIUS);
+            drawFitted(g,tr("coop.repairHold"),x[i],y[i]+96,LABEL_FONT,CYAN,190);
+            g.fillRect(x[i]-40,y[i]+104,80*repairProgress[i]/CoopBattle.REPAIR_TICKS,4);
+        }
         for (int i=0;i<4;i++) if (hp[i]>0) {
             int half=Math.max(33,Math.min(82,4+g.getFontMetrics(face(BUTTON_FONT,room.names[i])).stringWidth(room.names[i])/2));
             nameHalf[i]=half;
@@ -603,8 +695,12 @@ public final class CoopLab {
             nameX[i]=cx;
             nameY[i]=cy;
             drawFitted(g,room.names[i],cx,cy+2,BUTTON_FONT,Color.BLACK,160);
-            drawFitted(g,room.names[i],cx,cy,BUTTON_FONT,COLORS[i],160);
-            if (i!=room.slot) drawProgressBar(g,cx-31,cy+4,62,3,pilots[i].percent()/100.0,COLORS[i]);
+            String label=disconnected[i]
+                    ? tr("coop.reconnecting")+" · "+Math.max(0,300-(int)disconnectedAge[i])+"s"
+                    : room.names[i];
+            drawFitted(g,label,cx,cy,BUTTON_FONT,
+                    disconnected[i]?MUTED:COLORS[i],160);
+            if (i!=room.slot && !disconnected[i]) drawProgressBar(g,cx-31,cy+4,62,3,pilots[i].percent()/100.0,COLORS[i]);
         }
     }
 
@@ -670,16 +766,18 @@ public final class CoopLab {
             drawPanel(g,center,349,Math.min(446,width-10),418);
             drawTitle(g,tr("paused"),center,185,CYAN);
             int row=0;
-            for (int i=0;i<4;i++) if (hp[i]>=0) {
-                String state=tr(hp[i]==0?"coop.watch":votes[i]==1?"coop.ready":"pause.notReady");
-                drawFitted(g,room.names[i]+"   ·   "+state,center,218+27*row++,BUTTON_FONT,COLORS[i],Math.min(400,width-36));
+            for (int i=0;i<4;i++) if (hp[i]>=0 || pendingJoin[i]) {
+                String state=tr(pendingJoin[i]?"coop.pendingJoin":hp[i]==0?"coop.watch":votes[i]==1?"coop.ready":"pause.notReady");
+                String selected=kickTarget==i?"   ·   "+tr("coop.selected"):"";
+                drawFitted(g,room.names[i]+"   ·   "+state+selected,center,218+27*row++,BUTTON_FONT,COLORS[i],Math.min(400,width-36));
             }
             if (hp[room.slot]>0)
                 button(g,tr(ready==1?"pause.cancelReady":"coop.ready"),349,ready==0);
             else drawCenteredText(g,tr("coop.watch"),center,355,BUTTON_FONT,MUTED);
             button(g,tr("settings"),403,false);
             if (host) button(g,tr("restart_run"),457,false);
-            button(g,tr("main_menu"),host?511:457,false);
+            if (host) button(g,tr(kickTarget>0?(pendingJoin[kickTarget]?"coop.acceptJoin":"coop.kick"):"coop.returnLobby"),511,false);
+            button(g,tr(host && kickTarget>0?(pendingJoin[kickTarget]?"coop.rejectJoin":"coop.kickBlock"):"main_menu"),host?565:457,false);
             return;
         }
         drawPanel(g,center,358,Math.min(540,width-10),568);

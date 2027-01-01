@@ -84,6 +84,12 @@ public class GamePanel
     private final GameSimulation simulation = new GameSimulation();
     private final GameRenderer renderer = new GameRenderer();
     private static RunSession session;
+    private RunSession ownedSession;
+
+    /** Возвращает профиль владельцу окна после закрытия кооперативной симуляции. */
+    void restoreSession() {
+        if (ownedSession != null) session = ownedSession;
+    }
     private float updateAccumulator;
     private long titleTimer;
     private int fps;
@@ -125,6 +131,7 @@ public class GamePanel
     /** Создаёт игрока, списки объектов, экраны и заранее загружает звуки. */
     public void initialize() {
         initializeRun(new ProgressSave());
+        simulation.enableCareer();
         com.mrtgames.core.screens.settings.VersionMenu.onSwitch(this::switchChannel);
         initializeAudio();
     }
@@ -162,6 +169,7 @@ public class GamePanel
         leftMouse = false;
         this.simulation.reset();
         session = new RunSession(savedProfile, this.simulation);
+        ownedSession = session;
         this.updateAccumulator = 0f;
         this.titleTimer = 0L;
         this.fps = 0;
@@ -210,7 +218,7 @@ public class GamePanel
         if (this.titleTimer >= 1_000_000_000L) {
             int pilot = Integer.getInteger("galaxy.testPilot", 0);
             String prefix = (pilot == 1 || pilot == 2) ? "Galaxy Shooter Lab / P" + pilot + " / " : "Galaxy Shooter ";
-            if (Gdx.graphics != null) Gdx.graphics.setTitle(prefix + GameVersion.VERSION + "|FPS: " + this.fps
+            if (Gdx.graphics != null) Gdx.graphics.setTitle(prefix + GameVersion.displayVersion() + "|FPS: " + this.fps
                     + "|UPD: " + this.updates + "|UPDL: 0|");
             this.titleTimer %= 1_000_000_000L;
             this.fps = 0;
@@ -241,7 +249,7 @@ public class GamePanel
     }
 
     void flushProfile() {
-        if (session != null && session.simulation == simulation) session.profile.flushPendingWrite();
+        if (ownedSession != null) ownedSession.profile.flushPendingWrite();
     }
 
     static long activeSeed() { return session.simulation.runSeed(); }

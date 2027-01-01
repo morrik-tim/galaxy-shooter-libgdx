@@ -91,6 +91,8 @@ internal static class UpdateInstaller {
     private static System.Collections.Generic.IEnumerable<string> SaveNames() {
         yield return "rec.score";
         yield return "rec.txt";
+        yield return "pilot-identity.txt";
+        yield return "pilot-career.properties";
         yield return "channel.txt";
         foreach (string profile in new[] { "progress.sav", "experimental.sav", "stable.sav" }) {
             yield return profile;

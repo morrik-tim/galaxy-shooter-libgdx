@@ -26,12 +26,24 @@ public final class GameSettings {
     public static com.mrtgames.core.save.Rankings rankings() { return rankings; }
     public static boolean publishing() { return publish && rankings!=null; }
     private static String pilot = "", draft;
+    private static String pilotId;
     private static final MenuButton NAME = new MenuButton(200, 105, 270, 32);
     private static final MenuButton SAVE_NAME = new MenuButton(200, 376, 260, 42);
     private static final MenuButton CANCEL_NAME = new MenuButton(200, 431, 260, 38);
+    private static final MenuButton CAREER = new MenuButton(200,470,260,28);
 
     public static String pilotName() {
         return pilot.isBlank() ? tr("scores.guest") : pilot;
+    }
+    public static void showCareer() { open=true; CareerScreen.show(); }
+
+    /** Стабильный анонимный идентификатор установки для сетевых комнат. */
+    public static String pilotId() {
+        if (pilotId == null || pilotId.isBlank()) {
+            pilotId = com.mrtgames.core.save.PilotIdentity.load(prefs==null?"":prefs.getString("pilotId",""));
+            if (prefs != null) prefs.putString("pilotId", pilotId).flush();
+        }
+        return pilotId;
     }
 
     public static boolean typeName(char c) {
@@ -57,6 +69,10 @@ public final class GameSettings {
 
     /** Отпускание Esc после выхода из привязок не должно закрыть и настройки. */
     public static void onKeyReleased(int keycode) {
+        if (CareerScreen.open) {
+            if (keycode==Keys.ESCAPE) CareerScreen.open=false;
+            return;
+        }
         if (draft != null) {
             if (keycode == Keys.BACKSPACE && !draft.isEmpty()) draft = draft.substring(0, draft.length()-1);
             if (keycode == Keys.ESCAPE) draft = null;
@@ -70,6 +86,8 @@ public final class GameSettings {
     public static void load() {
         prefs = Gdx.app.getPreferences(DisplaySettings.PROFILE);
         pilot = prefs.getString("pilotName", "").strip();
+        pilotId = com.mrtgames.core.save.PilotIdentity.load(prefs.getString("pilotId", "").strip());
+        if (pilotId.isBlank()) pilotId();
         publish = prefs.getBoolean("publishScores",false);
         if (rankings!=null) rankings.enable(publish);
         draft = null;
@@ -96,23 +114,39 @@ public final class GameSettings {
                         DisplaySettings.windowHeight(mode.height));
     }
 
-    private static final MenuButton DISPLAY = new MenuButton(200, 260, 270, 38);
-    private static final MenuButton SYNC = new MenuButton(200, 313, 270, 38);
-    private static final MenuButton QUALITY = new MenuButton(200, 366, 270, 38);
-    private static final MenuButton LANGUAGE = new MenuButton(271, 471, 128, 32);
-    private static final MenuButton BINDINGS = new MenuButton(200, 431, 270, 32);
-    private static final MenuButton VERSIONS = new MenuButton(129, 471, 128, 32);
-    private static final MenuButton BACK = new MenuButton(281, 515, 110, 38);
-    private static final MenuButton REPORT = new MenuButton(139, 515, 150, 38);
-    private static boolean reportRequested;
+    private static MenuButton DISPLAY = new MenuButton(200, 260, 270, 38);
+    private static MenuButton SYNC = new MenuButton(200, 313, 270, 38);
+    private static MenuButton QUALITY = new MenuButton(200, 366, 270, 38);
+    private static MenuButton LANGUAGE = new MenuButton(271, 471, 128, 32);
+    private static MenuButton BINDINGS = new MenuButton(200, 431, 270, 32);
+    private static MenuButton VERSIONS = new MenuButton(129, 471, 128, 32);
+    private static MenuButton BACK = new MenuButton(200, 557, 180, 32);
+    private static MenuButton AUTO_REPORTS = new MenuButton(200, 515, 270, 32);
+    private static VolumeControl MUSIC = new VolumeControl(147);
+    private static VolumeControl EFFECTS = new VolumeControl(200);
 
-    public static boolean takeReportRequest() {
-        boolean requested = reportRequested;
-        reportRequested = false;
-        return requested;
+
+    private static boolean wideSettings;
+    private static int layoutWidth=-1;
+    private static boolean layoutPaused;
+    private static void layout(boolean paused) {
+        int width=com.mrtgames.core.ui.UiLayout.availableWidth();
+        if (layoutWidth==width && layoutPaused==paused) return;
+        layoutWidth=width;
+        layoutPaused=paused;
+        wideSettings=!paused && com.mrtgames.core.ui.UiLayout.wide();
+        int spread=wideSettings?Math.min(260,com.mrtgames.core.ui.UiLayout.availableWidth()/4):0;
+        int left=200-spread, right=200+spread;
+        DISPLAY=new MenuButton(right,wideSettings?185:260,270,38);
+        SYNC=new MenuButton(right,wideSettings?240:313,270,38);
+        QUALITY=new MenuButton(right,wideSettings?295:366,270,38);
+        BINDINGS=new MenuButton(right,wideSettings?410:431,270,32);
+        LANGUAGE=new MenuButton(wideSettings?right:271,wideSettings?460:471,wideSettings?270:128,32);
+        VERSIONS=new MenuButton(wideSettings?left:129,wideSettings?460:471,wideSettings?270:128,32);
+        AUTO_REPORTS=new MenuButton(wideSettings?left:200,wideSettings?410:515,270,32);
+        MUSIC=new VolumeControl(new MenuButton(left-122,wideSettings?205:147,44,38),new MenuButton(left+122,wideSettings?205:147,44,38));
+        EFFECTS=new VolumeControl(new MenuButton(left-122,wideSettings?280:200,44,38),new MenuButton(left+122,wideSettings?280:200,44,38));
     }
-    private static final VolumeControl MUSIC = new VolumeControl(147);
-    private static final VolumeControl EFFECTS = new VolumeControl(200);
 
     private record VolumeControl(MenuButton minus, MenuButton plus) {
         VolumeControl(int y) {
@@ -126,7 +160,7 @@ public final class GameSettings {
         }
 
         void draw(UiCanvas g, String title, int value) {
-            UiTheme.drawCenteredText(g, title + "   " + value + "%", 200, minus.y() + 6, UiTheme.BUTTON_FONT, UiTheme.TEXT);
+            UiTheme.drawCenteredText(g, title + "   " + value + "%", (minus.x()+plus.x())/2, minus.y() + 6, UiTheme.BUTTON_FONT, UiTheme.TEXT);
             minus.draw(g, "-");
             plus.draw(g, "+");
         }
@@ -151,10 +185,13 @@ public final class GameSettings {
     }
 
     private static void update(boolean paused) {
+        layout(paused);
         if (!GamePanel.leftMouse) return;
+        if (CareerScreen.open) { CareerScreen.update(); return; }
         Sfx.CLICK.play();
         if (VersionMenu.open) { VersionMenu.update(); return; }
         if (draft != null) {
+            if (CAREER.clicked()) { CareerScreen.show(); return; }
             if (SAVE_NAME.clicked()) saveName();
             else if (CANCEL_NAME.clicked()) draft = null;
             else if (rankings!=null && PUBLISH.clicked()) {
@@ -163,6 +200,10 @@ public final class GameSettings {
             return;
         }
         if (!paused && NAME.clicked()) { draft = pilot; publishDraft=publish; return; }
+        if (!paused && UiTheme.contains(GamePanel.mouseX,GamePanel.mouseY,200,81,320,12)) {
+            Gdx.app.getClipboard().setContents(pilotId());
+            return;
+        }
         if (!paused && LANGUAGE.clicked()) {
             Lang.select(Lang.code().equals("en") ? "ru" : "en");
             prefs.putString("language", Lang.code()).flush();
@@ -199,15 +240,20 @@ public final class GameSettings {
             prefs.putString("graphicsQuality", quality.mode().name()).flush();
         }
         if (BINDINGS.clicked()) Controls.open = true;
-        if (!paused && REPORT.clicked()) reportRequested = true;
+        if (AUTO_REPORTS.clicked()) {
+            com.mrtgames.core.coop.Diagnostics.automatic = !com.mrtgames.core.coop.Diagnostics.automatic;
+            prefs.putBoolean("automaticReports", com.mrtgames.core.coop.Diagnostics.automatic).flush();
+        }
         if ((paused ? PAUSE_BACK : BACK).clicked()) open = false;
     }
 
-    private static final MenuButton PAUSE_BACK = new MenuButton(200, 509, 180, 38);
+    private static final MenuButton PAUSE_BACK = new MenuButton(200, 557, 180, 32);
 
     public static void draw(UiCanvas g) { draw(g,false); }
 
     private static void draw(UiCanvas g, boolean paused) {
+        layout(paused);
+        if (CareerScreen.open) { CareerScreen.draw(g); return; }
         if (VersionMenu.open) { VersionMenu.draw(g); return; }
         if (draft != null) {
             UiTheme.drawPanel(g, 200, 300, 348, 380);
@@ -223,10 +269,19 @@ public final class GameSettings {
             }
             SAVE_NAME.draw(g, tr("scores.save"));
             CANCEL_NAME.draw(g, tr("back"));
+            CAREER.draw(g,tr("career.title"));
             return;
         }
-        UiTheme.drawPanel(g, 200, 300, 360, 530);
-        UiTheme.drawTitle(g, tr("settings"), 200, 77, UiTheme.CYAN);
+        UiTheme.drawPanel(g, 200, 305, wideSettings ? Math.min(1100, com.mrtgames.core.ui.UiLayout.availableWidth()-48) : 360, 550);
+        UiTheme.drawTitle(g, tr("settings"), 200, paused?77:62, UiTheme.CYAN);
+        if (!paused) UiTheme.drawFitted(g,tr("pilot.uuid")+" "+pilotId(),200,85,UiTheme.LABEL_FONT,UiTheme.MUTED,320);
+        if (wideSettings) {
+            int spread=Math.min(260, com.mrtgames.core.ui.UiLayout.availableWidth()/4);
+            section(g,200-spread,240,210,"settings.audio");
+            section(g,200+spread,240,210,"settings.video");
+            section(g,200-spread,435,150,"settings.services");
+            section(g,200+spread,435,150,"settings.input");
+        }
         if (!paused) NAME.draw(g, tr("coop.nick") + "   " + pilotName());
         MUSIC.draw(g, tr("music"), music);
         EFFECTS.draw(g, tr("effects"), effects);
@@ -244,15 +299,20 @@ public final class GameSettings {
             case MEDIUM -> tr("surface_lighting_glow");
             case HIGH -> tr("surface_lighting_glow_explosions");
         };
-        UiTheme.drawCenteredText(g, materials, 200, 404, UiTheme.LABEL_FONT, UiTheme.MUTED);
+        UiTheme.drawCenteredText(g, materials, QUALITY.x(), QUALITY.y()+30, UiTheme.LABEL_FONT, UiTheme.MUTED);
         BINDINGS.draw(g, tr("controls"));
+        AUTO_REPORTS.draw(g, tr(com.mrtgames.core.coop.Diagnostics.automatic ? "reports.on" : "reports.off"));
         if (paused) {
             PAUSE_BACK.draw(g,tr("back"));
             return;
         }
         if (VersionMenu.available()) VERSIONS.draw(g, tr("versions"));
         LANGUAGE.draw(g, tr("language_en"));
-        REPORT.draw(g, tr("report_bug"));
         BACK.draw(g, tr("back"));
+    }
+
+    private static void section(UiCanvas g,int x,int y,int height,String title) {
+        UiTheme.drawPanel(g,x,y,330,height);
+        UiTheme.drawCenteredText(g,tr(title),x,y-height/2+21,UiTheme.LABEL_FONT,UiTheme.CYAN);
     }
 }

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../../.."
 version=$(tr -d '[:space:]' < assets/com/mrtGames/res/version.txt)
 name="Galaxy-Shooter-$version-Linux-x64"
 [[ $(uname -sm) == 'Linux x86_64' ]]
-bash gradlew :lwjgl3:installDist
+bash gradlew :lwjgl3:installDist -PbuildChannel=experimental
 out=core/src/services/build/distributions
 mkdir -p "$out"
 stage=$(mktemp -d)

@@ -33,6 +33,9 @@ class Room:
     def __init__(self):
         self.owner = None
         self.pin = b""
+        self.allow_active = False
+        self.friendly = False
+        self.mode = 0
         self.public_id = secrets.token_hex(8)
         self.next_invite = 0.
         # Приглашения хранятся до завершения комнаты, чтобы ведущий видел
@@ -41,14 +44,62 @@ class Room:
         self.open = True
         self.pilots = [None] * 3
         self.seen = [0.] * 3
+        # Отключившийся пилот удерживает слот, чтобы вернуться в тот же корабль.
+        self.reserved_until = [0.] * 3
+        self.blocked = [False] * 3
+        self.identities = [None] * 3
+        self.banned_ids = set()
+        self.modern = False
+        self.sessions = [0] * 3
+        self.host_identity = None
+        self.kicked = [False] * 3
         self.packet = bytes(4)
         self.changed = [asyncio.Event() for _ in range(4)]
         self.commands = collections.deque()
 
     def inputs(self):
         now = time.monotonic()
-        return b"".join(ABSENT if p is None else p if now-t < .45 else IDLE
+        if self.modern:
+            self.expire(now)
+            return b"".join(bytes([254, 0, 0, 0, 0]) if p is None else
+                            struct.pack("!BHH", 255, max(0, min(300, int(self.reserved_until[i]-now)+1)), 0)
+                            if p == ABSENT else p if now-self.seen[i] < .45 else IDLE
+                            for i,p in enumerate(self.pilots))
+        return b"".join(ABSENT if p is None or p == ABSENT else p if now-t < .45 else IDLE
                         for p, t in zip(self.pilots, self.seen))
+
+    def expire(self, now=None):
+        now = time.monotonic() if now is None else now
+        for i,p in enumerate(self.pilots):
+            if p == ABSENT and self.reserved_until[i] <= now:
+                self.pilots[i] = None
+                self.identities[i] = None
+                self.reserved_until[i] = 0.
+
+    def claim(self, identity):
+        self.expire()
+        if identity in self.banned_ids or identity == self.host_identity:
+            return None
+        if identity in self.identities:
+            i = self.identities.index(identity)
+            if self.pilots[i] != ABSENT:
+                return None
+            returning = True
+        else:
+            if None not in self.pilots:
+                return None
+            i = self.pilots.index(None)
+            returning = False
+        self.sessions[i] += 1
+        self.identities[i] = identity
+        self.kicked[i] = False
+        self.reserved_until[i] = 0.
+        self.pilot(i, IDLE)
+        if not returning:
+            marker = bytearray(self.inputs())
+            marker[i*5:i*5+5] = bytes([253,0,0,0,0])
+            self.commands.append(bytes(marker))
+        return i+1
 
     def pilot(self, index, cmd):
         old = self.pilots[index]
@@ -75,11 +126,44 @@ class Room:
             self.commands.append(self.inputs())
         self.changed[0].set()
 
+    def disconnect(self, index):
+        if 0 <= index < 3 and self.pilots[index] is not None:
+            if self.kicked[index]:
+                self.pilots[index] = None
+                self.seen[index] = 0.
+                self.reserved_until[index] = 0.
+                return
+            self.pilots[index] = ABSENT
+            self.seen[index] = time.monotonic()
+            self.reserved_until[index] = self.seen[index] + 300.
+            self.changed[0].set()
+
+    def kick(self, index, block=False):
+        if not 0 <= index < 3:
+            return
+        if self.modern:
+            if block and self.identities[index] is not None:
+                self.banned_ids.add(self.identities[index])
+            self.identities[index] = None
+        self.blocked[index] = bool(block)
+        self.kicked[index] = True
+        self.pilots[index] = ABSENT
+        self.seen[index] = time.monotonic()
+        self.reserved_until[index] = 0.
+        self.changed[0].set()
+
     @property
     def frame(self):
         return memoryview(self.packet)[4:]
 
     def publish(self, frame):
+        if len(frame) == 124 and frame[:4] == b"GSLB":
+            # В roster-пакете второй параметр: bit 0 — friendly fire,
+            # bit 1 — разрешить вход по коду в активный бой.
+            flags = struct.unpack_from("!I", frame, 8)[0]
+            self.allow_active = bool(flags & 2)
+            self.friendly = bool(flags & 1)
+            self.mode = struct.unpack_from("!I", frame, 12)[0]
         if frame != self.frame:
             # Заголовок и снимок одинаковы для всех гостей. Медленный сокет
             # сохраняет ссылку на свои байты, следующие отправки берут свежие.
@@ -126,18 +210,30 @@ async def transmit(room, slot, writer):
 
 
 async def receive(room, slot, reader):
+    session = room.sessions[slot-1] if slot else 0
     # Разрешаем разобрать всплеск за 3 секунды, но ограничиваем постоянную нагрузку.
     credit = 96.
     previous = time.monotonic()
     while room.open:
+        if slot and room.kicked[slot-1]:
+            return
         if slot:
             cmd = await asyncio.wait_for(reader.readexactly(5), 5)
+            if room.modern and room.sessions[slot-1] != session:
+                return
             keys, x, y = struct.unpack("!BHH", cmd)
             if keys > 31 or x > 1280 or y > 600:
                 return
             room.pilot(slot-1, cmd)
         else:
             size, = struct.unpack("!I", await asyncio.wait_for(reader.readexactly(4), 5))
+            if size == 12:
+                control = await asyncio.wait_for(reader.readexactly(size), 5)
+                if control[:4] == b"GSKI":
+                    index = control[4]
+                    room.kick(index, bool(control[5]))
+                    continue
+                return
             if size and (size < 28 or size > 65536 or (size-28) % 6):
                 return
             room.publish(await asyncio.wait_for(reader.readexactly(size), 5))
@@ -149,14 +245,25 @@ async def receive(room, slot, reader):
 
 
 def listing(room):
-    if room.owner is None or None not in room.pilots or len(room.frame) != 124 or room.frame[:4] != b"GSLB":
+    if room.owner is None or None not in room.pilots:
         return None
-    _, friendly, mode = struct.unpack_from("!III", room.frame, 4)
+    active = len(room.frame) >= 280 and room.frame[:4] != b"GSLB"
+    if len(room.frame) == 124 and room.frame[:4] == b"GSLB":
+        _, friendly, mode = struct.unpack_from("!III", room.frame, 4)
+        room.mode = mode
+        wave = 0
+    elif active and room.allow_active:
+        friendly = int(room.friendly)
+        mode = room.mode
+        wave = struct.unpack_from("!I", room.frame, 4)[0]
+    else:
+        return None
     if mode > 2:
         return None
     name = room.frame[28:52].tobytes().decode("utf-16-be", "replace").strip()
-    return dict(id=room.public_id, name=name, mode=mode, ff=bool(friendly),
-                locked=bool(room.pin), count=4-room.pilots.count(None))
+    return dict(id=room.public_id, name=name, mode=mode, ff=bool(friendly & 1),
+                locked=bool(room.pin), allow=bool(room.allow_active), active=active,
+                wave=wave, count=4-room.pilots.count(None))
 
 
 async def directory(reader, writer, owner, ip):
@@ -265,11 +372,12 @@ def scores(request):
             db.execute("INSERT OR IGNORE INTO runs VALUES (?,?,?,?,?,?,?,?)",
                        (run, *scope, owner, pilot, int(points), int(wave)))
             return {"ack": run}
-        if command != "top" or data:
+        if command != "top" or len(data)>1 or (data and not re.fullmatch("[0-9a-f]{32}",data[0])):
             raise ValueError()
-        rows = db.execute("""SELECT pilot,score,wave,owner=? FROM runs
+        legacy = data[0] if data else owner
+        rows = db.execute("""SELECT pilot,score,wave,owner IN (?,?) FROM runs
             WHERE channel=? AND mode=? AND size=?
-            ORDER BY score DESC, wave DESC, rowid LIMIT 10""", (owner, *scope))
+            ORDER BY score DESC, wave DESC, rowid LIMIT 10""", (owner, legacy, *scope))
         return {"rows":[dict(name=n, score=s, wave=w, mine=bool(m)) for n,s,w,m in rows]}
 
 
@@ -442,13 +550,19 @@ async def session(reader, writer):
         if hello[:4] == b"GSDB":
             await directory(reader, writer, hello[4:], ip)
             return
-        listed = hello[:4] == b"GSH1"
-        if not listed and hello[:4] != b"GS01":
+        modern = hello[:4] in (b"GS02", b"GSH2")
+        listed = hello[:4] in (b"GSH1", b"GSH2")
+        if not listed and hello[:4] not in (b"GS01", b"GS02"):
             return
         code = bytes(8) if listed else hello[4:]
         if listed:
             pin = await asyncio.wait_for(reader.readexactly(4), 5)
             if pin != b"----" and not pin.isdigit():
+                return
+        identity = None
+        if modern:
+            identity = (await asyncio.wait_for(reader.readexactly(36), 5)).decode("ascii")
+            if not re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", identity):
                 return
         if code == bytes(8):
             if len(rooms) >= 32:
@@ -458,17 +572,65 @@ async def session(reader, writer):
                 code = "".join(secrets.choice(alphabet) for _ in range(8)).encode()
             slot = 0
             rooms[code] = room = Room()
+            room.modern = modern
+            room.host_identity = identity
             if listed:
                 room.owner = hello[4:]
                 room.pin = b"" if pin == b"----" else pin
         else:
             target = rooms.get(code)
-            if target is None or None not in target.pilots or (target.owner is not None and not listing(target)):
+            if target is None or target.modern != modern:
                 writer.write(b"\xff")
                 return
-            slot = target.pilots.index(None) + 1
-            room = target
-            room.pilot(slot-1, IDLE)
+            now = time.monotonic()
+            if modern:
+                target.expire(now)
+            for i,p in enumerate(target.pilots):
+                if p == ABSENT and target.reserved_until[i] <= now:
+                    target.pilots[i] = None
+            reserved_active = any(p == ABSENT and target.reserved_until[i] > now
+                                  and (not modern or target.identities[i] == identity)
+                                  for i,p in enumerate(target.pilots))
+            # Прямой код может использоваться для входа в уже идущий бой:
+            # хостовый кадр больше не является GSLB-картой лобби. Каталог
+            # при этом по-прежнему не показывает активный бой, пока для него
+            # не будет отдельного объявления/переключателя.
+            active_frame = (len(target.frame) >= 4 and target.frame[:4] != b"GSLB")
+            if active_frame and len(target.frame)>128 and target.frame[128]&127 == 3 and not reserved_active:
+                writer.write(b"\xff")
+                return
+            if active_frame and not target.allow_active and not reserved_active:
+                writer.write(b"\xff")
+                return
+            if target.owner is not None and not listing(target) and not reserved_active \
+                    and not (active_frame and target.allow_active):
+                writer.write(b"\xff")
+                return
+            if modern:
+                claimed = target.claim(identity)
+                if claimed is None:
+                    writer.write(b"\xff")
+                    return
+                slot = claimed
+                room = target
+                session = room.sessions[slot-1]
+            else:
+                # Сначала возвращаем зарезервированный слот, затем выдаём свободный.
+                reserved = [i for i,p in enumerate(target.pilots)
+                            if p == ABSENT and target.reserved_until[i] > now and not target.blocked[i]]
+                if reserved:
+                    slot = reserved[0] + 1
+                else:
+                    free = next((i for i,p in enumerate(target.pilots)
+                                 if p is None and not target.blocked[i]), None)
+                    if free is None:
+                        writer.write(b"\xff")
+                        return
+                    slot = free + 1
+                room = target
+                room.reserved_until[slot-1] = 0.
+                room.kicked[slot-1] = False
+                room.pilot(slot-1, IDLE)
         # Ограничиваем данные, уже переданные в TCP, пока клиент не читает.
         tcp_socket = writer.get_extra_info("socket")
         # Не задерживаем короткие управляющие пакеты (прицел, выстрел,
@@ -478,6 +640,7 @@ async def session(reader, writer):
         tcp_socket.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 65536)
         writer.transport.set_write_buffer_limits(high=32768, low=8192)
         writer.write(bytes([slot]) + code)
+        session = room.sessions[slot-1] if slot else 0
         tasks = [asyncio.create_task(transmit(room, slot, writer)),
                  asyncio.create_task(receive(room, slot, reader))]
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
@@ -486,7 +649,8 @@ async def session(reader, writer):
     finally:
         if room is not None:
             if slot:
-                room.pilot(slot-1, None)
+                if not room.modern or room.sessions[slot-1] == session:
+                    room.disconnect(slot-1)
             else:
                 room.open = False
                 for event in room.changed:

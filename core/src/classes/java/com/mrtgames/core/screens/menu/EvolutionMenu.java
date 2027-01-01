@@ -9,12 +9,14 @@ import com.mrtgames.core.entities.player.PlayerDesign;
 import com.mrtgames.core.entities.player.progression.Evolution;
 import com.mrtgames.core.coop.GamePanel;
 import com.mrtgames.core.ui.UiTheme;
+import com.mrtgames.core.ui.UiLayout;
 
 import java.awt.*;
 import java.util.List;
 
 /** На экране выбора меняется только предпросмотр. Забег продолжается после подтверждения. */
 public final class EvolutionMenu {
+    private static final int[] CARD_ROWS = UiLayout.stack(101, 415, 3, 98, 10);
     private final List<Evolution.Hull> options;
     private int selected;
     private final List<Evolution> previews;
@@ -38,7 +40,7 @@ public final class EvolutionMenu {
     public boolean update() {
         int mx = GamePanel.mouseX, my = GamePanel.mouseY;
         for (int i = 0; i < options.size(); i++) {
-            if (GamePanel.leftMouse && UiTheme.contains(mx, my, 200, 150 + 108 * i, 338, 98)) select(i);
+            if (GamePanel.leftMouse && UiTheme.contains(mx, my, 200, CARD_ROWS[i], 338, 98)) select(i);
         }
         return GamePanel.leftMouse && UiTheme.contains(mx, my, 200, 534, 306, 52);
     }
@@ -53,7 +55,7 @@ public final class EvolutionMenu {
         UiTheme.drawCenteredText(g, model.label() + "   >   " + previews.get(selected).label()
                 + "     " + tr("level") + " " + (ship.level() + 1), 200, 86, UiTheme.BODY_FONT, UiTheme.CYAN);
         for (int i = 0; i < options.size(); i++) {
-            int y = 150 + 108 * i;
+            int y = CARD_ROWS[i];
             var hull = options.get(i);
             boolean hover = UiTheme.contains(mx, my, 200, y, 338, 98);
             var card = g;

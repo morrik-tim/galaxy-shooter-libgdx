@@ -9,5 +9,8 @@ public interface Rankings {
     record Row(ArcadeScores.Entry entry, boolean mine) {}
     void top(GameMode mode, int size, Consumer<List<Row>> callback);
     boolean enqueue(GameMode mode, int size, ArcadeScores.Entry result);
+    default boolean enqueue(GameMode mode,int size,ArcadeScores.Entry result,String runId) {
+        return enqueue(mode,size,result);
+    }
     void enable(boolean enabled);
 }

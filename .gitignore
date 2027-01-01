@@ -12,3 +12,10 @@ progress.sav.*.tmp
 reports/GalaxyShooter-*.zip
 reports/crash-*.txt
 *.sav.*.scores
+.env
+developer.env
+
+pilot-identity.txt
+
+pilot-career.properties
+__pycache__/

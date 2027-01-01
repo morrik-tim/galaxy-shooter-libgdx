@@ -36,13 +36,14 @@ final class OnlineRelay {
             in = new DataInputStream(new BufferedInputStream(socket.getInputStream()));
             out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
             if (pin != null) {
-                out.writeBytes("GSH1");
+                out.writeBytes("GSH2");
                 out.writeLong(owner);
                 out.writeBytes(pin.isEmpty() ? "----" : pin);
             } else {
-                out.writeBytes("GS01");
+                out.writeBytes("GS02");
                 out.write(invite.isEmpty() ? new byte[8] : invite.getBytes(StandardCharsets.US_ASCII));
             }
+            out.writeBytes(room.identity);
             out.flush();
             int id = in.readUnsignedByte();
             if (id > 3 || (id == 0) != invite.isEmpty()) throw new IOException("Room unavailable or full");
@@ -91,7 +92,14 @@ final class OnlineRelay {
                 if (sending) {
                     int tick=-1, command=-1, bytes=5;
                     if (room.slot == 0) {
-                        byte[] frame = room.frame;
+                        byte[] frame = room.pollControl();
+                        if (frame != null) {
+                            out.writeInt(frame.length);
+                            out.write(frame);
+                            out.flush();
+                            continue;
+                        }
+                        frame = room.frame;
                         if (frame.length > 65536) throw new IOException("Snapshot too large");
                         if (System.nanoTime()<heartbeat && sameFrame(previous,frame)) continue;
                         previous=frame;
@@ -104,7 +112,7 @@ final class OnlineRelay {
                         if (trace!=null) command=CoopTrace.key(input);
                         // Ретранслятор принимает пять бит кнопок. Два флага движения кодируем в координатах.
                         if (input.x()<1279) input=new CoopRoom.Input(input.keys()&31,
-                                (input.x()==1278?638:input.x()==1277?637:input.x()/2)+639*((input.keys()>>5)&1),
+                                (input.x()==1278?638:input.x()==1277?637:input.x()==1276?636:Math.min(635,input.x()/2))+639*((input.keys()>>5)&1),
                                 Math.min(299,input.y()/2)+300*((input.keys()>>6)&1));
                         if (System.nanoTime()<heartbeat && input.equals(lastInput)) continue;
                         lastInput=input;
@@ -123,6 +131,12 @@ final class OnlineRelay {
                     if (size < 0 || size > 65536) throw new IOException("Bad frame");
                     byte[] data = new byte[size];
                     in.readFully(data);
+                    // Событие перехода сохраняется, даже если следующий кадр
+                    // уже успел заменить roster до отрисовки клиента.
+                    if (CoopLobby.isRoster(data)) {
+                        room.seenLobbyEpoch=java.nio.ByteBuffer.wrap(data).getInt(16);
+                        if (room.inMatch) room.lobbyRequested=true;
+                    }
                     if (trace!=null) trace.log(start,"read",room.slot,CoopTrace.tick(data),CoopTrace.sequence(data),size+4);
                     room.frame = data;
                 }
@@ -136,8 +150,15 @@ final class OnlineRelay {
 
     private void readPilot(int i) throws IOException {
         int keys = in.readUnsignedByte(), x = in.readUnsignedShort(), y = in.readUnsignedShort();
+        if (keys==254 || keys==253) {
+            room.peers.set(i, keys==254 ? null : new CoopRoom.Peer());
+            return;
+        }
         if (keys == 255) {
-            room.peers.set(i, null);
+            // Слот остаётся зарезервированным на ретрансляторе. Сохраняем Peer,
+            // чтобы хост продолжал показывать прежний корабль без управления.
+            var peer = room.peers.get(i);
+            if (peer != null) { peer.seen = 0; peer.reserveSeconds=x; }
             return;
         }
         var peer = room.peers.get(i);
@@ -146,7 +167,7 @@ final class OnlineRelay {
             keys|=(x/639)*32+(y/300)*64;
             x=(x%639)*2;
             y=(y%300)*2;
-            if (x>=1274) x=x==1274?1277:1278;
+            if (x>=1272) x=x==1272?1276:x==1274?1277:1278;
         }
         var cmd=new CoopRoom.Input(keys,x,y);
         if (room.trace!=null) room.trace.log(System.nanoTime(),"receive",i,-1,CoopTrace.key(cmd),5);

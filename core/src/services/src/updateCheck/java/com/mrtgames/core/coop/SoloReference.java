@@ -78,6 +78,14 @@ public final class SoloReference extends ApplicationAdapter {
             throw new AssertionError("Изменилась геометрия одиночной игры");
         String language = Boolean.getBoolean("reference.english") ? "en" : "ru";
         Lang.select(language);
+        states=STATES.MENUDEF;
+        capture("main-menu");
+        GameSettings.open=true;
+        capture("settings");
+        GameSettings.showCareer();
+        capture("career");
+        GameSettings.onKeyReleased(com.badlogic.gdx.Input.Keys.ESCAPE);
+        GameSettings.open=false;
         start(GameMode.NORMAL);
         capture("hud");
         int x = fieldWidth()/2;
@@ -115,6 +123,8 @@ public final class SoloReference extends ApplicationAdapter {
         capture("hull");
         start(GameMode.HARDCORE);
         capture("hardcore");
+        checkSoloCareer();
+        start(GameMode.HARDCORE);
         System.out.printf("Solo %dx%d HIGH %s | %dx600 | HUD %d/%d%n",width,height,language,fieldWidth(),hudTop(),hudBottom());
         if (Boolean.getBoolean("coop.hostProfile")) CoopHostProfile.run(game,width,height);
         if (Boolean.getBoolean("coop.trace")) CoopTraceProbe.run(game,width,height);
@@ -123,6 +133,41 @@ public final class SoloReference extends ApplicationAdapter {
             catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
         }
         Gdx.app.exit();
+    }
+
+    private static void checkSoloCareer() {
+        try {
+            var career=new com.mrtgames.core.save.PilotCareer(GameSettings.pilotId());
+            long before=career.totals(BuildInfo.CHANNEL,GameMode.HARDCORE,false).runs();
+            long seed=activeSimulation().runSeed();
+            for (int i=0;i<5;i++) activeSimulation().update();
+            activeSimulation().beginWave(2);
+            if (career.checkpointTicks(career.soloId(seed),2)!=5)
+                throw new AssertionError("Solo checkpoint clock missing");
+            finishSolo();
+            if (career.totals(BuildInfo.CHANNEL,GameMode.HARDCORE,false).runs()!=before+1)
+                throw new AssertionError("Solo career completion duplicated or missing");
+            start(GameMode.HARDCORE);
+            activeSimulation().resumeAtWave(2,com.mrtgames.core.spawning.rivals.RivalFleet.EMPTY,seed);
+            activeSimulation().update();
+            if (career.checkpointTicks(career.soloId(seed),2)!=5)
+                throw new AssertionError("Solo checkpoint clock lost on resume");
+            finishSolo();
+            if (career.totals(BuildInfo.CHANNEL,GameMode.HARDCORE,false).runs()!=before+1)
+                throw new AssertionError("Replayed solo save duplicated career");
+            start(GameMode.HARDCORE);
+            activeSimulation().markPractice();
+            finishSolo();
+            if (career.totals(BuildInfo.CHANNEL,GameMode.HARDCORE,false).runs()!=before+1)
+                throw new AssertionError("Practice entered career");
+            System.out.println("Solo career: completion, checkpoint timer, replay deduplication and practice exclusion passed");
+        } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+
+    private static void finishSolo() {
+        for (int n=0;n<100 && !player.isDead();n++) player.loseLife();
+        activeSimulation().update();
+        activeSimulation().update();
     }
 
     private static void start(GameMode mode) {

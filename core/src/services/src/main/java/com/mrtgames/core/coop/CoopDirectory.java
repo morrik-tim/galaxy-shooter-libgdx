@@ -12,7 +12,12 @@ import java.util.concurrent.TimeUnit;
 
 /** Отдельное соединение меню. Игровые кадры не ждут ответов каталога. */
 final class CoopDirectory {
-    final long owner = new SecureRandom().nextLong();
+    // Идентификатор не меняется между запусками и не зависит от никнейма.
+    final long owner = ownerId();
+    private static long ownerId() {
+        try { return java.util.UUID.fromString(GameSettings.pilotId()).getMostSignificantBits(); }
+        catch (IllegalArgumentException ignored) { return new SecureRandom().nextLong(); }
+    }
     private record Request(int generation,String action,String target,String pin) {}
     private final LinkedBlockingQueue<Request> commands = new LinkedBlockingQueue<>(1);
     private volatile String page="idle", name="";

@@ -159,7 +159,7 @@ public final class GitHubUpdateChecker implements VersionMenu.Source {
 
     /** Копируем только файлы игры. Список профилей согласован с помощником UpdateInstaller. */
     static void backupProfiles(Path root, Path backup) throws IOException {
-        for (String name : List.of("progress.sav", "experimental.sav", "stable.sav", "channel.txt", "rec.score", "rec.txt")) {
+        for (String name : List.of("pilot-career.properties", "pilot-identity.txt", "progress.sav", "experimental.sav", "stable.sav", "channel.txt", "rec.score", "rec.txt")) {
             Path file = root.resolve(name);
             if (!Files.notExists(file)) Files.copy(file, backup.resolve(name));
             if (!name.endsWith(".sav")) continue;

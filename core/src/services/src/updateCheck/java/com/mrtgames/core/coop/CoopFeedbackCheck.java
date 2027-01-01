@@ -90,6 +90,8 @@ final class CoopFeedbackCheck {
         battle.pause();
         battle.restart();
         battle.step(room);
+        for (int i=1;i<4;i++) if (battle.pendingJoin(i)) battle.acceptJoin(i);
+        CoopTransportCheck.resume(room,battle);
         verify(battle,0);
         var guest=battle.pilot(1);
         guest.takeDamage();

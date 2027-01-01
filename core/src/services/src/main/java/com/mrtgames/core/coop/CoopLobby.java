@@ -6,6 +6,7 @@ import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.utils.JsonValue;
 import com.mrtgames.core.audio.Sfx;
 import com.mrtgames.core.ui.UiCanvas;
+import com.mrtgames.core.ui.UiLayout;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Locale;
@@ -19,11 +20,20 @@ final class CoopLobby extends InputAdapter {
     private final String nick = com.mrtgames.core.screens.settings.GameSettings.pilotName();
     private boolean connecting;
     private int request, mask, hovered;
+    private int sentBotMask = -1;
     private String input = "", error = "";
     private final CoopDirectory directory;
     private boolean popup, locked, keyOnly;
     private String page="home", pin="", target="";
     private int offset;
+    static boolean isRoster(byte[] data) {
+        return data != null && data.length==124 && ByteBuffer.wrap(data).getInt()==ROSTER;
+    }
+
+    static boolean isBattleStart(byte[] data) {
+        return data != null && data.length>=CoopBattle.HEADER
+                && CoopLab.validWidth(ByteBuffer.wrap(data).getInt()) && (data[128]&128)==0;
+    }
 
     CoopLobby(CoopDirectory directory,boolean popup) {
         this.directory=directory;
@@ -47,8 +57,9 @@ final class CoopLobby extends InputAdapter {
     }
 
     private boolean button(UiCanvas g, String title, int x, int y, int width, boolean primary) {
-        boolean over = contains(GamePanel.mouseX, GamePanel.mouseY, x, y, width, 38);
-        drawButton(g, title, x, y, width, 38, over, primary);
+        int height=room!=null && host && !UiLayout.wide() && y>=402 ? 28 : 38;
+        boolean over = contains(GamePanel.mouseX, GamePanel.mouseY, x, y, width, height);
+        drawButton(g, title, x, y, width, height, over, primary);
         if (!over) return false;
         hovered = x + 400*y;
         if (!Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) return false;
@@ -70,7 +81,7 @@ final class CoopLobby extends InputAdapter {
         }
         if (popup && !directory.busy && directory.status.isEmpty()) { exit=true; return; }
         if (popup && !directory.status.isEmpty()) popup=false;
-        drawPanel(g, 200, 300, 360, 540);
+        drawPanel(g, 200, 300, room!=null && UiLayout.wide()?Math.min(1100,UiLayout.availableWidth()-48):360, 576);
         drawTitle(g, tr("coop.title"), 200, 86, CYAN);
         if (room != null && room.error != null) {
             close();
@@ -179,8 +190,10 @@ final class CoopLobby extends InputAdapter {
     }
 
     private String details(JsonValue row) {
-        return tr(GameMode.values()[row.getInt("mode")].name().toLowerCase(Locale.ROOT))+" · "+
+        String text=tr(GameMode.values()[row.getInt("mode")].name().toLowerCase(Locale.ROOT))+" · "+
                 tr(row.getBoolean("ff")?"coop.ffon":"coop.ffoff");
+        if (row.getBoolean("active",false)) text+=" · "+tr("wave")+" "+row.getInt("wave",0);
+        return text;
     }
 
     private void invitation(UiCanvas g,JsonValue offer) {
@@ -214,6 +227,9 @@ final class CoopLobby extends InputAdapter {
     }
 
     private void roster(UiCanvas g) {
+        boolean wide=UiLayout.wide();
+        int spread=wide?Math.min(260,UiLayout.availableWidth()/4):0;
+        int info=200-spread, actions=200+spread;
         // Отдельный заголовок отличает состав комнаты от первого кадра боя.
         if (host) {
             int active = 1;
@@ -230,22 +246,23 @@ final class CoopLobby extends InputAdapter {
                 room.names[i] = name;
             }
             boolean browsing=page.equals("people");
-            if (!browsing && button(g,modeLabel(),keyOnly?200:121,356,keyOnly?296:146,false)) {
+            if (!browsing && button(g,modeLabel(),wide?actions:keyOnly?200:121,wide?140:356,wide?296:keyOnly?296:146,false)) {
                 mode=mode.next();
                 room.mode=mode;
                 changed=true;
             }
-            if (!browsing && button(g,tr(room.friendly?"coop.ffon":"coop.ffoff"),200,402,296,false)) {
-                room.friendly = !room.friendly;
-                changed = true;
-            }
-            if (mask != active || changed) {
+            // После возврата из боя на короткое время оставляем в транспортном
+            // кадре сигнал перехода, чтобы гости гарантированно его получили.
+            if (mask != active || changed || room.botMask != sentBotMask || !isRoster(room.frame)) {
                 mask = active;
-                var packet = ByteBuffer.allocate(124).putInt(ROSTER).putInt(mask).putInt(room.friendly?1:0).putInt(mode.ordinal());
+                int roomFlags=(room.friendly?1:0)|(room.allowActiveJoin?2:0);
+                var packet = ByteBuffer.allocate(124).putInt(ROSTER).putInt(mask | (room.botMask << 4)).putInt(roomFlags).putInt(mode.ordinal());
+                packet.putInt(room.lobbyEpoch);
                 packet.position(28);
                 for (String name:room.names)
                     for (int k=0;k<12;k++) packet.putChar(k<name.length()?name.charAt(k):' ');
                 room.frame = packet.array();
+                sentBotMask = room.botMask;
             }
             if (browsing) { setup(g); return; }
         } else {
@@ -253,16 +270,21 @@ final class CoopLobby extends InputAdapter {
             if (frame.remaining() >= 28) {
                 int header = frame.getInt();
                 if (header == ROSTER && frame.limit()>=124) {
-                    mask = frame.getInt() & 15;
-                    room.friendly = frame.getInt()!=0;
+                    int rosterMask=frame.getInt();
+                    mask = rosterMask & 15;
+                    room.botMask = (rosterMask >>> 4) & 7;
+                    int roomFlags=frame.getInt();
+                    room.friendly = (roomFlags&1)!=0;
+                    room.allowActiveJoin = (roomFlags&2)!=0;
                     int id=frame.getInt();
                     if (id>=0 && id<GameMode.values().length) room.mode=mode=GameMode.values()[id];
                     frame.position(28);
                     room.readNames(frame);
                 }
-                else if (CoopLab.validWidth(header)) {
+                else if (isBattleStart(room.frame)) {
                     int id=frame.limit()>=CoopBattle.HEADER ? frame.getShort(134)-CoopBattle.VERSION : -1;
-                    if (id<0 || id>=GameMode.values().length) {
+                    if (id<0 || id>=GameMode.values().length ||
+                            !CoopCompatibility.acceptsSnapshot(frame.getShort(134), GameMode.values()[id])) {
                         close();
                         error="coop.incompatible";
                         return;
@@ -275,30 +297,52 @@ final class CoopLobby extends InputAdapter {
             drawFitted(g,tr(room.friendly?"coop.ffon":"coop.ffoff"),200,401,BODY_FONT,GOLD,300);
             mask |= 1 | (1 << room.slot);
         }
-        drawFitted(g, tr("coop.code"), 200, 111, SMALL_FONT, MUTED, 296);
-        drawFitted(g, room.code, 200, 140, VALUE_FONT, GOLD, 296);
+        drawFitted(g, tr("coop.code"), info, 111, SMALL_FONT, MUTED, 296);
+        drawFitted(g, room.code, info, 140, VALUE_FONT, GOLD, 296);
         copied -= Gdx.graphics.getDeltaTime();
-        if (button(g, tr(copied > 0 ? "coop.copied" : "coop.copy"), 200, 170, 246, false)) {
+        if (button(g, tr(copied > 0 ? "coop.copied" : "coop.copy"), info, 170, 246, false)) {
             Gdx.app.getClipboard().setContents(room.code);
             copied = 2;
         }
-        drawBadge(g, tr("coop.squad") + "   " + Integer.bitCount(mask) + " / 4", 200, 210);
+        drawBadge(g, tr("coop.squad") + "   " + Integer.bitCount(mask) + " / 4", info, 210);
         for (int i = 0; i < 4; i++) {
             boolean active = (mask & (1 << i)) != 0;
             String name = active ? room.names[i] + (i==0?" · "+tr("coop.host"):"") : tr("coop.free");
             boolean self = i == room.slot;
             drawFitted(g, "P" + (i+1) + "   " + name + (self ? "  ·  " + tr("coop.you") : ""),
-                    200, 244 + 24*i, BUTTON_FONT, active ? CoopLab.COLORS[i] : MUTED, 300);
+                    info, 244 + 24*i, BUTTON_FONT, active ? CoopLab.COLORS[i] : MUTED, 300);
         }
         if (host) {
-            if (!keyOnly && button(g,tr("coop.people"),278,356,144,false)) screen("people");
-            if (button(g, tr(Integer.bitCount(mask)==1?"coop.solo":"coop.launch"), 200, 452, 296, true)) start = true;
-        } else drawFitted(g, tr("coop.wait"), 200, 456, BODY_FONT, CYAN, 300);
-        if (button(g, tr("coop.leave"), 200, 516, 296, false)) close();
+            if (!keyOnly && button(g,tr("coop.people"),wide?actions:278,wide?192:356,wide?296:144,false)) screen("people");
+            boolean debugBots=DeveloperAccess.enabled();
+            int[] rows=UiLayout.stack(wide?238:391,574,debugBots?5:4,wide?38:28,wide?16:8);
+            int row=0;
+            if (debugBots && button(g,tr("coop.bots")+"  "+Integer.bitCount(room.botMask),actions,rows[row++],296,false)) {
+                int count=Integer.bitCount(room.botMask);
+                room.botMask=count>=3?0:room.botMask|(1<<(count+1));
+            }
+            if (button(g, tr(room.friendly?"coop.ffon":"coop.ffoff"),actions,rows[row++],296,false)) {
+                room.friendly=!room.friendly;
+                sentBotMask=-1;
+            }
+            if (button(g, tr(room.allowActiveJoin?"coop.activeJoinOn":"coop.activeJoinOff"),actions,rows[row++],296,false)) {
+                room.allowActiveJoin=!room.allowActiveJoin;
+                sentBotMask=-1;
+            }
+            if (button(g, tr(Integer.bitCount(mask)==1?"coop.solo":"coop.launch"), actions,rows[row++],296, true)) start = true;
+            if (button(g, tr("coop.leave"), actions,rows[row],296,false)) close();
+        } else {
+            drawFitted(g, tr("coop.wait"), 200, 456, BODY_FONT, CYAN, 300);
+            if (button(g, tr("coop.leave"), 200, 528, 296, false)) close();
+        }
     }
 
     private void connect(boolean hosting) {
         if (connecting || room != null) return;
+        if ("admin".equals(nick) && !DeveloperAccess.isPreReleaseAdmin()) {
+            error = "coop.adminReserved";
+            return;
+        }
         if (!hosting && !input.matches("[A-HJ-NP-Z2-9]{8}")) {
             error = "coop.invalid";
             return;
@@ -384,6 +428,20 @@ final class CoopLobby extends InputAdapter {
         copied = 0;
         if (room != null) disconnect(room);
         room = null;
+    }
+
+    /** Возвращает комнату из завершённого забега без разрыва сетевых соединений. */
+    void resumeFromMatch() {
+        start = false;
+        exit = false;
+        connecting = false;
+        sentBotMask = -1;
+        if (room != null) {
+            if (host) room.lobbyEpoch=(room.lobbyEpoch+1)%601;
+            room.inMatch = false;
+            room.lobbyRequested = false;
+            screen(host ? "host" : "guest");
+        }
     }
 
     private static void disconnect(CoopRoom link) {

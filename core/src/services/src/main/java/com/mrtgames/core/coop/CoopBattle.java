@@ -524,14 +524,22 @@ final class CoopBattle {
         }
         for (int i=1;i<4;i++) if (links[i]!=null && links[i].seen==0)
             entity(16,0,0,0,i,links[i].reserveSeconds,0);
-        if (phase==OVER && !practiceRun) for (int i=0;i<4;i++) if (ships[i]!=null) {
+        for (int i=0;i<4;i++) if (ships[i]!=null) {
+            if(practiceRun) { label(17,0,0,i,1,0,resultId+"|practice"); continue; }
             var progress=ships[i].progress();
             var result=new com.mrtgames.core.save.PilotCareer.Result(resultId,BuildInfo.CHANNEL,getGameMode(),
                     Math.max(1,peakPlayers),ships[i].getScore(),progress.kills(),progress.bosses(),deaths[i],
                     rescues[i],Math.max(1,sim.getWaveNumber()),participation[i]);
             label(17,0,0,i,0,0,resultId+"|"+result.encode());
         }
-        for (var b:bullets) entity(6,b.getX(),b.getY(),Math.hypot(b.velocityX(),b.velocityY())*8,(int)Math.toDegrees(Math.atan2(b.velocityY(),b.velocityX())),(System.identityHashCode(b)>>>16)&4095 | (com.mrtgames.core.rendering.sprites.ProjectileRenderer.skin(b)<<12),System.identityHashCode(b));
+        for (var b:bullets) {
+            int owner=0;
+            for(int i=1;i<4;i++) if(b.shooter!=null && b.shooter==ships[i]) owner=i;
+            int visual=(com.mrtgames.core.rendering.sprites.ProjectileRenderer.skin(b)<<12)|(b.visualTier<<8)|(owner<<10);
+            entity(6,b.getX(),b.getY(),Math.hypot(b.velocityX(),b.velocityY())*8,
+                    (int)Math.toDegrees(Math.atan2(b.velocityY(),b.velocityX())),
+                    ((System.identityHashCode(b)>>>16)&255)|visual,System.identityHashCode(b));
+        }
         for (var item:powerUps) entity(7,item.getX(),item.getY(),16,item.getType(),0,0);
         for (int i=0;i<sim.fire().size();i++) {
             var shot=sim.fire().shot(i);

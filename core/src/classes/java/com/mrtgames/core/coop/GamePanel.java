@@ -296,6 +296,8 @@ public class GamePanel
 
     public static void restartRun() {
         if (session == null || !session.profile.ready()) return;
+        var oldCheckpoint=session.profile.checkpoint();
+        if(oldCheckpoint!=null) activeSimulation().abandonCareer(oldCheckpoint.runSeed());
         clearRunObjects();
         session.restart(player);
         clearRunInput();

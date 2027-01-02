@@ -133,13 +133,35 @@ final class CoopReference {
                 battle.step(room);
                 var career=new com.mrtgames.core.save.PilotCareer(com.mrtgames.core.screens.settings.GameSettings.pilotId());
                 long before=career.totals(BuildInfo.CHANNEL,room.mode,true).runs();
+                client.drawSnapshot(battle.snapshot(),0);
+                guest.error="Test connection loss";
+                client.dispose();
+                if(career.totals(BuildInfo.CHANNEL,room.mode,true).runs()!=before)
+                    throw new AssertionError("Disconnect finalized reserved run");
+                if(career.history(BuildInfo.CHANNEL,room.mode,true).stream().noneMatch(e->
+                        e.result().runId().equals(battle.resultId()) && e.status().equals("pending")))
+                    throw new AssertionError("Reserved contribution not persisted");
+                guest.error=null;
+                client=new CoopLab(guest,false,game);
+                client.create(); client.resize(w,h);
+                client.drawSnapshot(battle.snapshot(),0);
+                for(int slot=0;slot<2;slot++) for(int mark=0;mark<slot+1;mark++) {
+                    var ship=battle.pilot(slot).progress(); long seed=42+mark;
+                    ship.earn(ship.xpToEvolution(),seed);
+                    ship.evolve(ship.evolution().choices(seed).get(0),seed);
+                }
+                pair("mk-growth",battle.snapshot(),host,client,w,h);
+                battle.step(room);
+                if(battle.phase!=CoopBattle.LEVEL) throw new AssertionError("Expected upgrade");
+                capture("upgrade-client",client,battle.snapshot(),w,h);
                 battle.phase=CoopBattle.OVER;
                 byte[] result=battle.snapshot();
                 capture("career-result-client",client,result,w,h);
                 client.drawSnapshot(result,0);
                 if (career.totals(BuildInfo.CHANNEL,room.mode,true).runs()!=before+1)
                     throw new AssertionError("Career result missing or duplicated");
-                System.out.println("Guest career result and repeated final snapshot passed");
+                System.out.println("Guest disconnect reserve, recreated client, final replacement and duplicate snapshot passed");
+
             } finally {
                 client.dispose();
                 host.dispose();

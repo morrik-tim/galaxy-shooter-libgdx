@@ -1,4 +1,4 @@
 # Только для доверенного проекта Galaxy Shooter.
 [agents]
-enabled = true
+enabled = false
 max_concurrent_threads_per_session = 1

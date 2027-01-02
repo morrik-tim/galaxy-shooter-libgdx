@@ -94,8 +94,10 @@ public final class ScoreBoard {
     }
 
     private void loadTable() {
-        GamePanel.leftMouse = GamePanel.enter = false;
-        page = Page.TABLE;
+        loadTable(true);
+    }
+    private void loadTable(boolean fullScreen) {
+        if(fullScreen) { GamePanel.leftMouse = GamePanel.enter = false; page = Page.TABLE; }
         int ticket=++request;
         loading=online;
         error=false;
@@ -120,8 +122,43 @@ public final class ScoreBoard {
         }
     }
 
+    public void prepareDashboard(GameMode initial) {
+        if(mode==null) { mode=initial; loadTable(false); }
+    }
+
+    /** Компактный вид использует те же фильтры, данные и асинхронный запрос, что полная таблица. */
+    public boolean dashboardClick(int x,int y,int width) {
+        if(over(x,y+281,width-24,28)) { page=Page.TABLE; return true; }
+        if(over(x-width/4,y+48,width/2-12,26) || over(x+width/4,y+48,width/2-12,26)) {
+            boolean next=GamePanel.mouseX>x;
+            if(next && GameSettings.rankings()==null) return true;
+            online=next; loadTable(false); return true;
+        }
+        if(over(x,y+82,width-24,26)) { mode=mode.next(); loadTable(false); return true; }
+        if(online && over(x,y+244,width-24,26)) { players=players%4+1; loadTable(false); return true; }
+        return false;
+    }
+
+    public void dashboard(UiCanvas g,int x,int y,int width) {
+        drawPanel(g,x,y+150,width,310);
+        drawFitted(g,tr("scores.title"),x,y+15,BUTTON_FONT,CYAN,width-20);
+        drawButton(g,tr("scores.local"),x-width/4,y+48,width/2-12,26,over(x-width/4,y+48,width/2-12,26),!online);
+        drawButton(g,tr("scores.online"),x+width/4,y+48,width/2-12,26,over(x+width/4,y+48,width/2-12,26),online);
+        GameMode selected=mode==null?GamePanel.getSelectedMode():mode;
+        drawButton(g,tr(selected.name().toLowerCase(Locale.ROOT)),x,y+82,width-24,26,over(x,y+82,width-24,26),false);
+        for(int i=0;i<Math.min(4,rows.size());i++) {
+            var entry=rows.get(i); int row=y+117+i*27;
+            drawFitted(g,(i+1)+". "+entry.name(),x-width/5,row,BODY_FONT,i==0?GOLD:TEXT,width/2-12);
+            drawFitted(g,Integer.toString(entry.score()),x+width/3,row,BODY_FONT,CYAN,width/4);
+        }
+        if(rows.isEmpty()) drawFitted(g,tr(loading?"scores.loading":error?"scores.read":"scores.empty"),x,y+158,SMALL_FONT,MUTED,width-20);
+        if(online) drawButton(g,players==1?tr("scores.solo"):players+tr("scores.players"),x,y+244,width-24,26,over(x,y+244,width-24,26),false);
+        drawButton(g,tr("scores.all"),x,y+281,width-24,28,over(x,y+281,width-24,28),false);
+    }
+
     private void close() {
         request++;
+        loading=false;
         page = Page.CLOSED;
         GamePanel.leftMouse = GamePanel.enter = false;
         Sfx.BACK.play();

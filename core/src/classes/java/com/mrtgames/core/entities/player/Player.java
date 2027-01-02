@@ -122,7 +122,7 @@ public class Player {
         armor = Math.min(armor, progress.maxArmor());
     }
 
-    double scale() { return SHIP_SCALE * GamePanel.shipScale() * progress.evolution().size(); }
+    double scale() { return SHIP_SCALE * GamePanel.shipScale() * progress.bodySize(); }
 
     /** Сохраняем исходный баланс первого поколения, затем плавно приближаемся к пределу. */
     static double softLimit(double value, double start, double limit) {
@@ -224,7 +224,7 @@ public class Player {
     }
 
     public void separate(double dx,double dy) {
-        int margin=ShipFlight.movementMargin(progress.evolution().size());
+        int margin=ShipFlight.movementMargin(progress.bodySize());
         flight.x=Math.max(margin,Math.min(GamePanel.fieldWidth()-margin,flight.x+dx));
         flight.y=Math.max(margin,Math.min(GamePanel.HEIGHT-margin,flight.y+dy));
     }
@@ -246,7 +246,7 @@ public class Player {
     }
 
     public int getR() {
-        return (int) Math.round(COLLISION_RADIUS * GamePanel.shipScale() * progress.evolution().hitbox());
+        return (int) Math.round(COLLISION_RADIUS * GamePanel.shipScale() * progress.bodyHitbox());
     }
 
     public int getScore() {

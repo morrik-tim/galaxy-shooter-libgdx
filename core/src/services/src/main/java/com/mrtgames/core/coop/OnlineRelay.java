@@ -129,6 +129,10 @@ final class OnlineRelay {
                     if (trace!=null) trace.log(start,"read",0,-1,-1,15);
                 } else {
                     int size = in.readInt();
+                    if(size>=-4 && size<=-2) {
+                        room.terminalReason=size==-2?"kicked":size==-3?"banned":"hostLeft";
+                        throw new IOException("Session ended: "+room.terminalReason);
+                    }
                     if (size < 0 || size > 65536) throw new IOException("Bad frame");
                     byte[] data = new byte[size];
                     in.readFully(data);

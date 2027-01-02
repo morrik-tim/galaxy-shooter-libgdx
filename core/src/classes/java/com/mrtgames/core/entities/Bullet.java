@@ -42,6 +42,8 @@ public class Bullet {
     public final Loadout.Part round;
     public final Loadout firingParts;
     public final boolean wornWing;
+    /** Внешний вид фиксируется в момент выстрела, как и тип боеприпаса. */
+    public final int visualTier;
 
     /** Создаёт снаряд в точке выстрела; угол задаётся в градусах. */
     public com.mrtgames.core.entities.player.Player shooter;
@@ -56,6 +58,7 @@ public class Bullet {
 
     public Bullet(double angle, int x, int y, ShipProgress ship, boolean missile, Loadout.Slot mount) {
         this.missile = missile;
+        visualTier=Math.min(3,Math.max(0,(ship.rank(ShipProgress.SystemType.POWER)-1)/3));
         guidance = missile ? MissileSpec.forShip(ship, mount) : null;
         firingParts = ship.active();
         wornWing = !missile && (mount == Loadout.Slot.LEFT_WING || mount == Loadout.Slot.RIGHT_WING)

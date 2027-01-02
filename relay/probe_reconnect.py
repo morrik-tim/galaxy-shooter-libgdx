@@ -52,7 +52,7 @@ async def network_checks(port):
             await asyncio.sleep(.01)
         _,_,slot,_ = await join(code,b)
         assert slot==2
-        _,_,slot,_ = await join(code,a)
+        ar,_,slot,_ = await join(code,a)
         assert slot==1
         _,_,slot,_ = await join(code,a)
         assert slot==255
@@ -61,6 +61,12 @@ async def network_checks(port):
         for _ in range(100):
             if a in relay.rooms[code].banned_ids: break
             await asyncio.sleep(.01)
+        while True:
+            length=struct.unpack("!i",await asyncio.wait_for(ar.readexactly(4),1))[0]
+            if length<0:
+                assert length == -3
+                break
+            await ar.readexactly(length)
         _,_,slot,_ = await join(code,a)
         assert slot==255
     finally:

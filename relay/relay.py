@@ -151,6 +151,7 @@ class Room:
         self.seen[index] = time.monotonic()
         self.reserved_until[index] = 0.
         self.changed[0].set()
+        self.changed[index+1].set()
 
     @property
     def frame(self):
@@ -191,6 +192,8 @@ async def transmit(room, slot, writer):
             if delay > 0:
                 await asyncio.sleep(delay)
         if not room.open:
+            return
+        if slot and room.kicked[slot-1]:
             return
         if slot:
             # Берём самый свежий снимок только после ожидания предыдущей записи.
@@ -661,11 +664,21 @@ async def session(reader, writer):
                 rooms.pop(code, None)
         for task in tasks:
             task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        # Отдельная причина завершения для новых клиентов. Старые клиенты
+        # безопасно закроют соединение при отрицательной длине кадра.
+        if room is not None and slot and room.modern and room.sessions[slot-1] == session:
+            reason = (-3 if room.blocked[slot-1] else -2) if room.kicked[slot-1] else (-4 if not room.open else 0)
+            if reason:
+                try:
+                    writer.write(struct.pack("!i", reason))
+                    await asyncio.wait_for(writer.drain(), 1)
+                except (OSError, TimeoutError):
+                    pass
         writer.close()
         connections[ip] -= 1
         if not connections[ip]:
             del connections[ip]
-        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def main():

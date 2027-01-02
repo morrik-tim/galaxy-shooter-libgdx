@@ -14,7 +14,13 @@ import com.mrtgames.core.screens.settings.GameSettings;
 public class Menu {
     private static final int BUTTON_WIDTH = 282;
     private static final int BUTTON_HEIGHT = 40;
-    private static final MenuButton SETTINGS = new MenuButton(200, 276, BUTTON_WIDTH, BUTTON_HEIGHT);
+    private static MenuButton SETTINGS = new MenuButton(200, 276, BUTTON_WIDTH, BUTTON_HEIGHT);
+    private static int spread() {
+        return com.mrtgames.core.ui.UiLayout.wide() ? Math.min(240,com.mrtgames.core.ui.UiLayout.availableWidth()/4) : 0;
+    }
+    private static void layout() {
+        SETTINGS=new MenuButton(200+spread(),276,BUTTON_WIDTH,BUTTON_HEIGHT);
+    }
     // Верхняя строка отделена от настроек; нижние строки идут с гарантированным gap.
     private static final int[] ACTION_ROWS = {226, 326, 376, 426};
     private boolean resumeHovered;
@@ -24,6 +30,7 @@ public class Menu {
 
     /** Обрабатывает кнопки паузы и возврат в главное меню, сохраняя контрольную точку. */
     public void update() {
+        layout();
         if (GameSettings.open) { GameSettings.updatePaused(); return; }
         if (SETTINGS.clicked()) {
             GameSettings.open = true;
@@ -32,7 +39,7 @@ public class Menu {
             return;
         }
         if (GamePanel.shipReport.openIfClicked(493)) return;
-        int centerX = GamePanel.WIDTH / 2;
+        int centerX = GamePanel.WIDTH / 2+spread();
         int resumeY = ACTION_ROWS[0];
         int restartY = ACTION_ROWS[1];
         int mainMenuY = ACTION_ROWS[2];
@@ -58,16 +65,18 @@ public class Menu {
 
     /** Показывает счёт, волну и кнопки управления паузой. */
     public void draw(UiCanvas g) {
+        layout();
         if (GameSettings.open) { GameSettings.drawPaused(g); return; }
         int centerX = GamePanel.WIDTH / 2;
         int centerY = GamePanel.HEIGHT / 2;
-        UiTheme.drawPanel(g, centerX, centerY, 360, 460);
+        UiTheme.drawPanel(g, centerX, centerY, spread()>0?Math.min(1040,com.mrtgames.core.ui.UiLayout.availableWidth()-48):360, 510);
         UiTheme.drawTitle(g, tr("paused"), centerX, 110, UiTheme.CYAN);
         UiTheme.drawCenteredText(g, tr("best") + "  " + GamePanel.getBestScore(), centerX, 131, UiTheme.SMALL_FONT, UiTheme.GOLD);
         UiTheme.drawStatCard(g, tr("score"), Integer.toString(GamePanel.player.getScore()),
-                centerX - 76, 172, 136, 58, UiTheme.CYAN);
+                centerX-spread() - 76, spread()>0?300:172, 136, 58, UiTheme.CYAN);
         UiTheme.drawStatCard(g, tr("wave"), Integer.toString(GamePanel.getWaveNumber()),
-                centerX + 76, 172, 136, 58, UiTheme.BLUE);
+                centerX-spread() + 76, spread()>0?300:172, 136, 58, UiTheme.BLUE);
+        centerX+=spread();
         SETTINGS.draw(g,tr("settings"));
         UiTheme.drawButton(g, tr("resume"), centerX, ACTION_ROWS[0],
                 BUTTON_WIDTH, BUTTON_HEIGHT, resumeHovered, true);

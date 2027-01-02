@@ -30,6 +30,13 @@ public final class PilotCareerCheck {
                     || loaded.checkpointTicks(loaded.soloId(43),3)!=0)
                 throw new AssertionError("Solo checkpoint identity/time/practice persistence");
             if (loaded.record(result)) throw new AssertionError("Duplicate after restart");
+            var interrupted=new PilotCareer.Result(UUID.randomUUID().toString(),"stable",GameMode.EASY,1,20,2,0,0,0,2,7200);
+            loaded.pending(interrupted);
+            if(loaded.totals("stable",GameMode.EASY,false).runs()!=0) throw new AssertionError("Pending counted");
+            if(!loaded.abandon(interrupted.runId()) || loaded.abandon(interrupted.runId())) throw new AssertionError("Abandon duplication");
+            loaded.pending(interrupted);
+            if(loaded.record(interrupted) || loaded.totals("stable",GameMode.EASY,false).runs()!=1)
+                throw new AssertionError("Interrupted replay duplication");
             var totals=loaded.totals("experimental",GameMode.NORMAL,true);
             if (totals.runs()!=1 || totals.rescues()!=3 || totals.ticks()!=7200 || totals.score()!=120)
                 throw new AssertionError("Totals");
@@ -40,6 +47,30 @@ public final class PilotCareerCheck {
                     || loaded.totals("experimental",GameMode.EASY,true).runs()!=0
                     || loaded.totals("experimental",GameMode.NORMAL,false).runs()!=0)
                 throw new AssertionError("Scope isolation");
+            var net=new PilotCareer.Result(UUID.randomUUID().toString(),"stable",GameMode.HARDCORE,2,10,1,0,0,0,2,100);
+            loaded.networkPending(net);
+            loaded.networkLeave(net,true);
+            loaded=new PilotCareer(file,pilot);
+            if(loaded.totals("stable",GameMode.HARDCORE,true).runs()!=0) throw new AssertionError("Short disconnect finalized");
+            var resumed=new PilotCareer.Result(net.runId(),net.channel(),net.mode(),2,20,2,0,0,0,3,200);
+            loaded.networkPending(resumed);
+            loaded.networkPending(net);
+            loaded.expireReservations(System.currentTimeMillis()+301_000L);
+            if(loaded.totals("stable",GameMode.HARDCORE,true).score()!=20) throw new AssertionError("Reserve lost or stale snapshot applied");
+            loaded.networkPending(resumed);
+            if(loaded.totals("stable",GameMode.HARDCORE,true).runs()!=0) throw new AssertionError("Reconnect retained provisional total");
+            loaded.networkLeave(resumed,false);
+            if(!loaded.record(resumed) || loaded.record(resumed)
+                    || loaded.totals("stable",GameMode.HARDCORE,true).runs()!=1) throw new AssertionError("Final replacement duplicated");
+            loaded.networkPending(net);
+            if(loaded.totals("stable",GameMode.HARDCORE,true).score()!=20) throw new AssertionError("Completed result reopened");
+            var practiceNet=new PilotCareer.Result(UUID.randomUUID().toString(),"stable",GameMode.HARDCORE,2,99,1,0,0,0,2,100);
+            loaded.networkLeave(practiceNet,false); loaded.discardNetwork(practiceNet.runId());
+            loaded.networkPending(practiceNet);
+            if(loaded.record(practiceNet)) throw new AssertionError("Practice tombstone bypassed");
+            if(loaded.totals("stable",GameMode.HARDCORE,true).runs()!=1) throw new AssertionError("Practice contribution retained");
+            if(loaded.history("stable",GameMode.EASY,false).stream().noneMatch(e->e.status().equals("interrupted")))
+                throw new AssertionError("Interrupted history missing");
             try { new PilotCareer(file,UUID.randomUUID().toString()).record(result); throw new AssertionError("Foreign profile"); }
             catch (java.io.IOException expected) { }
             System.out.println("Career persistence, duplicate suppression, profile/channel/mode/team isolation passed");

@@ -411,6 +411,11 @@ public final class GalaxyShooterGame extends ApplicationAdapter {
         pixmap.setColor(0, 0, 0, 0);
         pixmap.fill();
         int c = 16;
+        pixmap.setColor(0,0,.03f,.9f);
+        pixmap.drawCircle(c,c,8);
+        pixmap.drawCircle(c,c,10);
+        pixmap.setColor(.25f,.9f,1f,1f);
+        pixmap.drawCircle(c,c,9);
         pixmap.setColor(1f, .55f, .12f, 1f);
         pixmap.drawLine(3, c, 14, c);
         pixmap.drawLine(18, c, 29, c);

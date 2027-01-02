@@ -293,8 +293,8 @@ final class CoopLobby extends InputAdapter {
                     start=true;
                 }
             }
-            drawFitted(g,modeLabel(),200,353,BUTTON_FONT,CYAN,296);
-            drawFitted(g,tr(room.friendly?"coop.ffon":"coop.ffoff"),200,401,BODY_FONT,GOLD,300);
+            drawFitted(g,modeLabel(),actions,wide?192:353,BUTTON_FONT,CYAN,296);
+            drawFitted(g,tr(room.friendly?"coop.ffon":"coop.ffoff"),actions,wide?245:401,BODY_FONT,GOLD,300);
             mask |= 1 | (1 << room.slot);
         }
         drawFitted(g, tr("coop.code"), info, 111, SMALL_FONT, MUTED, 296);
@@ -332,8 +332,8 @@ final class CoopLobby extends InputAdapter {
             if (button(g, tr(Integer.bitCount(mask)==1?"coop.solo":"coop.launch"), actions,rows[row++],296, true)) start = true;
             if (button(g, tr("coop.leave"), actions,rows[row],296,false)) close();
         } else {
-            drawFitted(g, tr("coop.wait"), 200, 456, BODY_FONT, CYAN, 300);
-            if (button(g, tr("coop.leave"), 200, 528, 296, false)) close();
+            drawFitted(g, tr("coop.wait"), actions, wide?315:456, BODY_FONT, CYAN, 300);
+            if (button(g, tr("coop.leave"), actions, wide?380:528, 296, false)) close();
         }
     }
 

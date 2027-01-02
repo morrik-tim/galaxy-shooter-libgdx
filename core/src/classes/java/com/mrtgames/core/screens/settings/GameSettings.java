@@ -30,12 +30,13 @@ public final class GameSettings {
     private static final MenuButton NAME = new MenuButton(200, 105, 270, 32);
     private static final MenuButton SAVE_NAME = new MenuButton(200, 376, 260, 42);
     private static final MenuButton CANCEL_NAME = new MenuButton(200, 431, 260, 38);
-    private static final MenuButton CAREER = new MenuButton(200,470,260,28);
+    private static boolean careerFromMenu;
 
     public static String pilotName() {
         return pilot.isBlank() ? tr("scores.guest") : pilot;
     }
     public static void showCareer() { open=true; CareerScreen.show(); }
+    public static void showCareerFromMenu() { careerFromMenu=true; showCareer(); }
 
     /** Стабильный анонимный идентификатор установки для сетевых комнат. */
     public static String pilotId() {
@@ -70,7 +71,7 @@ public final class GameSettings {
     /** Отпускание Esc после выхода из привязок не должно закрыть и настройки. */
     public static void onKeyReleased(int keycode) {
         if (CareerScreen.open) {
-            if (keycode==Keys.ESCAPE) CareerScreen.open=false;
+            if (keycode==Keys.ESCAPE) { CareerScreen.open=false; if(careerFromMenu) { open=false; careerFromMenu=false; } }
             return;
         }
         if (draft != null) {
@@ -134,7 +135,7 @@ public final class GameSettings {
         if (layoutWidth==width && layoutPaused==paused) return;
         layoutWidth=width;
         layoutPaused=paused;
-        wideSettings=!paused && com.mrtgames.core.ui.UiLayout.wide();
+        wideSettings=com.mrtgames.core.ui.UiLayout.wide();
         int spread=wideSettings?Math.min(260,com.mrtgames.core.ui.UiLayout.availableWidth()/4):0;
         int left=200-spread, right=200+spread;
         DISPLAY=new MenuButton(right,wideSettings?185:260,270,38);
@@ -187,11 +188,10 @@ public final class GameSettings {
     private static void update(boolean paused) {
         layout(paused);
         if (!GamePanel.leftMouse) return;
-        if (CareerScreen.open) { CareerScreen.update(); return; }
+        if (CareerScreen.open) { CareerScreen.update(); if(!CareerScreen.open && careerFromMenu) { open=false; careerFromMenu=false; } return; }
         Sfx.CLICK.play();
         if (VersionMenu.open) { VersionMenu.update(); return; }
         if (draft != null) {
-            if (CAREER.clicked()) { CareerScreen.show(); return; }
             if (SAVE_NAME.clicked()) saveName();
             else if (CANCEL_NAME.clicked()) draft = null;
             else if (rankings!=null && PUBLISH.clicked()) {
@@ -269,7 +269,6 @@ public final class GameSettings {
             }
             SAVE_NAME.draw(g, tr("scores.save"));
             CANCEL_NAME.draw(g, tr("back"));
-            CAREER.draw(g,tr("career.title"));
             return;
         }
         UiTheme.drawPanel(g, 200, 305, wideSettings ? Math.min(1100, com.mrtgames.core.ui.UiLayout.availableWidth()-48) : 360, 550);
@@ -288,7 +287,7 @@ public final class GameSettings {
         boolean fullscreen=Gdx.graphics.isFullscreen();
         if (paused) {
             fullscreen=prefs.getBoolean("fullscreen",fullscreen);
-            UiTheme.drawFitted(g,tr("pause.display"),200,236,UiTheme.LABEL_FONT,UiTheme.MUTED,312);
+            UiTheme.drawFitted(g,tr("pause.display"),DISPLAY.x(),wideSettings?120:236,UiTheme.LABEL_FONT,UiTheme.MUTED,312);
         }
         DISPLAY.draw(g, tr(fullscreen ? "display_fullscreen" : "display_windowed"));
         SYNC.draw(g, vsync ? tr("v_sync_on") : tr("v_sync_off"));

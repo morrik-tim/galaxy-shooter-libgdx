@@ -253,6 +253,15 @@ public final class ShipProgress {
 
     private static int threshold(int level) { return 20 + (level - 1) * 10; }
     public int level() { return level + LEVELS_PER_MARK * (evolution.mark() - 1); }
+    /** Размер растёт вместе с прогрессией, но сохраняет существующий предел корпуса. */
+    public double bodySize() {
+        return sizeAt(evolution,level());
+    }
+    public double previewSize(Evolution next) { return sizeAt(next,level()+1); }
+    private static double sizeAt(Evolution model,int level) {
+        return Math.min(Evolution.MAX_SIZE,model.size()+Math.max(0,level-1)*.003);
+    }
+    public double bodyHitbox() { return bodySize()*evolution.hitbox()/evolution.size(); }
     public Evolution evolution() { return evolution; }
     public int xpToEvolution() {
         int remaining = -xp;

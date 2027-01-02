@@ -44,7 +44,8 @@ public final class InterfaceCheck {
         input.keyDown(com.badlogic.gdx.Input.Keys.F12);
         game.render();
         game.render();
-        if (states != STATES.MENU) throw new AssertionError("Report did not pause combat");
+        input.keyUp(com.badlogic.gdx.Input.Keys.F12);
+        if (states != STATES.PLAY) throw new AssertionError("Removed manual report shortcut paused combat");
         var image = Pixmap.createFromFrameBuffer(0, 0, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         try {
             PixmapIO.writePNG(Gdx.files.local("report.png"), image, 6, true);
@@ -88,7 +89,10 @@ public final class InterfaceCheck {
     private void captureFrame(String name, int width, int height) {
         game.renderFrame(stats,-1);
         game.renderFrame(stats,-1);
-        if (stats.bytes!=0 || Gdx.gl.glGetError()!=0) throw new AssertionError(name);
+        // Предпросмотр трёх новых корпусов заполняет атлас порциями, не блокируя один кадр.
+        for(int warm=0;warm<8 && stats.bytes!=0;warm++) game.renderFrame(stats,-1);
+        int glError=Gdx.gl.glGetError();
+        if (stats.bytes!=0 || glError!=0) throw new AssertionError(name+" upload="+stats.bytes+" GL="+glError);
         var pixels=Pixmap.createFromFrameBuffer(0,0,width,height);
         try {
             int bright=0;
@@ -179,12 +183,17 @@ public final class InterfaceCheck {
             capture("record-" + getSelectedMode());
         }
         mouseX = 265;
-        mouseY = 192;
+        mouseY = 152;
         leftMouse = true;
         mainMenu.update();
         if (!scores.open()) throw new AssertionError("Scores button");
         capture("scores");
         scores.release(com.badlogic.gdx.Input.Keys.ESCAPE);
+        mouseX=132; mouseY=152; leftMouse=true; mainMenu.update(); leftMouse=false;
+        if(!GameSettings.open) throw new AssertionError("Career button");
+        capture("career-from-main");
+        GameSettings.onKeyReleased(com.badlogic.gdx.Input.Keys.ESCAPE);
+        if(GameSettings.open) throw new AssertionError("Career returned to settings instead of main menu");
         // Стенд запускается без Launcher. Меню версий требует источника даже для проверки кнопки «Назад».
         VersionMenu.configure(new VersionMenu.Source() {
             public boolean installed() { return true; }
@@ -192,12 +201,14 @@ public final class InterfaceCheck {
         });
         GameSettings.open=true;
         var prefs=Gdx.app.getPreferences("GalaxyShooterSettings");
+        prefs.putString("language","en");
         prefs.putString("graphicsQuality","UNKNOWN");
         GameSettings.load();
         if (!GameSettings.detail().name().equals("HIGH")) throw new AssertionError("Default quality");
         capture("settings");
-        mouseX = 271;
-        mouseY = 471;
+        int settingsSpread=Math.min(260,com.mrtgames.core.ui.UiLayout.availableWidth()/4);
+        mouseX = 200+settingsSpread;
+        mouseY = 460;
         leftMouse = true;
         GameSettings.update();
         leftMouse = false;
@@ -214,8 +225,8 @@ public final class InterfaceCheck {
         GameSettings.update();
         leftMouse = false;
         if (!com.mrtgames.core.ui.Lang.tr("paused").equals("PAUSED")) throw new AssertionError("English");
-        mouseX = 129;
-        mouseY = 471;
+        mouseX = 200-settingsSpread;
+        mouseY = 460;
         leftMouse = true;
         GameSettings.update();
         leftMouse = false;
@@ -224,8 +235,8 @@ public final class InterfaceCheck {
         if (!GameSettings.open) throw new AssertionError("Versions back navigation");
         VersionMenu.configure(null);
         for (String expected : new String[]{"AUTO","LOW","MEDIUM","HIGH"}) {
-            mouseX=200;
-            mouseY=366;
+            mouseX=200+settingsSpread;
+            mouseY=295;
             leftMouse=true;
             GameSettings.update();
             leftMouse=false;
@@ -397,6 +408,13 @@ public final class InterfaceCheck {
         leftMouse=false;
         states=STATES.EVOLUTION;
         evolutionMenu=new EvolutionMenu(42);
+        for(int i=0;i<3;i++) {
+            evolutionMenu.select(i); var expected=evolutionMenu.choice(); evolutionMenu.select((i+1)%3);
+            mouseX=com.mrtgames.core.ui.ChoiceLayout.x(i); mouseY=com.mrtgames.core.ui.ChoiceLayout.y(150+108*i);
+            leftMouse=true; evolutionMenu.update(); leftMouse=false;
+            if(evolutionMenu.choice()!=expected) throw new AssertionError("Evolution card hit area "+i);
+        }
+        evolutionMenu.select(0);
         capture("evolution");
         evolutionMenu=null;
         states=STATES.GAMEOVER;

@@ -79,15 +79,52 @@ public final class SoloReference extends ApplicationAdapter {
         String language = Boolean.getBoolean("reference.english") ? "en" : "ru";
         Lang.select(language);
         states=STATES.MENUDEF;
+        leftMouse=false; mainMenu.update();
         capture("main-menu");
+        checkDashboard();
+        var directory=new CoopDirectory(false);
+        try(var host=new CoopRoom(); var guest=new CoopRoom()) {
+            var lobby=new CoopLobby(directory,false);
+            lobby.host=true; lobby.room=host;
+            var peer=new CoopRoom.Peer(); peer.name="Пилот1234567"; peer.accept(CoopRoom.IDLE);
+            host.peers.set(1,peer);
+            game.drawLobby(lobby::draw);
+            saveFrame("lobby-host");
+            guest.frame=host.frame; guest.slot=1;
+            lobby.room=guest; lobby.host=false;
+            game.drawLobby(lobby::draw);
+            saveFrame("lobby-guest");
+        } catch(java.io.IOException ex) {throw new java.io.UncheckedIOException(ex);}
         GameSettings.open=true;
         capture("settings");
         GameSettings.showCareer();
         capture("career");
+        mouseX=200; mouseY=185; leftMouse=true;
+        GameSettings.update(); leftMouse=false;
+        capture("career-radar-empty");
+        try {
+            var journal=new com.mrtgames.core.save.PilotCareer(GameSettings.pilotId());
+            journal.record(new com.mrtgames.core.save.PilotCareer.Result("00000000-0000-0000-0000-000000000101",BuildInfo.CHANNEL,GameMode.NORMAL,2,900,60,2,1,2,15,36000));
+            journal.record(new com.mrtgames.core.save.PilotCareer.Result("00000000-0000-0000-0000-000000000102",BuildInfo.CHANNEL,GameMode.NORMAL,1,600,40,1,1,0,10,36000));
+        } catch(java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        GameSettings.showCareer();
+        capture("career-radar-team");
+        mouseX=285; mouseY=150; leftMouse=true;
+        GameSettings.update(); leftMouse=false;
+        capture("career-radar-solo");
+        mouseX=200; mouseY=185; leftMouse=true;
+        GameSettings.update(); leftMouse=false;
+        capture("career-history");
         GameSettings.onKeyReleased(com.badlogic.gdx.Input.Keys.ESCAPE);
         GameSettings.open=false;
         start(GameMode.NORMAL);
         capture("hud");
+        states=STATES.MENU;
+        capture("pause-menu");
+        GameSettings.open=true;
+        capture("pause-settings");
+        GameSettings.open=false;
+        states=STATES.PLAY;
         int x = fieldWidth()/2;
         for (int i=0; i<3; i++) {
             var spec = new ShipSpec(ShipSpec.Role.SCOUT,1,ShipSpec.Rarity.COMMON,Set.of(),ShipSpec.Boss.NONE,0,33+i);
@@ -96,7 +133,7 @@ public final class SoloReference extends ApplicationAdapter {
             enemies.add(enemy);
         }
         bullets.add(new Bullet(270,x,240,player.progress(),false));
-        capture("arena");
+        capture("arena"); measure("arena");
         if (Boolean.getBoolean("coop.reference")) {
             var ring=new Explosion(140,190,8,48);
             explosions.add(ring);
@@ -176,8 +213,63 @@ public final class SoloReference extends ApplicationAdapter {
         if (states!=STATES.PLAY || getGameMode()!=mode) throw new AssertionError(mode);
     }
 
+    private void checkDashboard() {
+        var original=GameSettings.rankings();
+        int[] requests={0,0};
+        GameSettings.rankings(new com.mrtgames.core.save.Rankings() {
+            public void enable(boolean on) {}
+            public boolean enqueue(GameMode m,int n,com.mrtgames.core.save.ArcadeScores.Entry entry) {return false;}
+            public void top(GameMode m,int n,java.util.function.Consumer<java.util.List<Row>> callback) {
+                requests[0]++; requests[1]=n;
+                callback.accept(java.util.List.of(new Row(new com.mrtgames.core.save.ArcadeScores.Entry("Пилот1234567",12345678,99),true)));
+            }
+        });
+        try {
+            for(int w:new int[]{480,1024,1920,width}) {
+                int h=w==480?900:w==1024?768:1080;
+                game.resize(w,h);
+                boolean wide=w*3>=4*h;
+                if(wide) {
+                    int spread=Math.min(360,(Math.round(600f*w/h)-64)/3),left=200-spread;
+                    int count=requests[0];
+                    click(left+50,168); click(left,202); click(left,364);
+                    if(requests[0]!=count+3 || requests[1]!=2) throw new AssertionError("Online filters "+w);
+                    if(w==width) capture("dashboard-online");
+                    click(left-50,168); click(left,401);
+                    if(!scores.open()) throw new AssertionError("Dashboard scores");
+                    scores.release(Input.Keys.ESCAPE);
+                    click(200+spread,401);
+                } else click(132,182);
+                if(!GameSettings.open) throw new AssertionError("Career after resize "+w);
+                GameSettings.onKeyReleased(Input.Keys.ESCAPE);
+                if(GameSettings.open) throw new AssertionError("Career back");
+                click(265,wide?152:182);
+                if(!scores.open()) throw new AssertionError("Scores after resize");
+                scores.release(Input.Keys.ESCAPE);
+            }
+            click(200,getSavedProgress()==null?424:461);
+            if(!com.mrtgames.core.screens.menu.MainMenu.coopRequested) throw new AssertionError("Coop menu after resize");
+            com.mrtgames.core.screens.menu.MainMenu.coopRequested=false;
+            measure("menu");
+        } finally {GameSettings.rankings(original);}
+    }
+    private static void click(int x,int y) {
+        mouseX=x; mouseY=y; leftMouse=true; mainMenu.update(); leftMouse=false;
+    }
+    private void measure(String scene) {
+        for(int i=0;i<20;i++) game.renderFrame(stats,-1);
+        Gdx.gl.glFinish();
+        long start=System.nanoTime();
+        for(int i=0;i<120;i++) game.renderFrame(stats,-1);
+        Gdx.gl.glFinish();
+        System.out.println(scene+" "+width+" "+Lang.code()+" render FPS "+(120_000_000_000L/(System.nanoTime()-start)));
+    }
     private void capture(String name) {
         game.renderFrame(stats,-1);
+        saveFrame(name);
+    }
+
+    private void saveFrame(String name) {
         var pixels = Pixmap.createFromFrameBuffer(0,0,width,height);
         try {
             if (Gdx.gl.glGetError()!=0) throw new AssertionError(name);

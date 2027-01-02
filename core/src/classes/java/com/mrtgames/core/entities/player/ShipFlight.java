@@ -71,7 +71,7 @@ final class ShipFlight {
     void advance(Player player) {
         headingDegrees = bearing();
         updateVelocity(player);
-        updatePosition(movementMargin(player.progress().evolution().size()));
+        updatePosition(movementMargin(player.progress().bodySize()));
         headingDegrees = bearing();
         flamePhase += 0.47;
     }
@@ -188,7 +188,7 @@ final class ShipFlight {
         out.writeFloat((float)forwardAcceleration(player));
         out.writeFloat((float)(cruiseSpeed(player)*(shifting?BOOST_MULTIPLIER:1)));
         out.writeFloat((float)drag(player,handling(player),response(player)));
-        out.writeShort(movementMargin(player.progress().evolution().size()));
+        out.writeShort(movementMargin(player.progress().bodySize()));
         out.writeBoolean(lateralFactor(player)>1);
         out.writeBoolean(player.fault()==ShipFault.DRIVE);
     }

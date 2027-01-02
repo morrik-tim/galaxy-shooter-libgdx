@@ -48,10 +48,24 @@ public final class GameSimulation {
     }
     private void saveCareerClock() {
         if (!careerEnabled) return;
-        try { var c=career(); c.checkpoint(c.soloId(runSeed),Math.max(1,waveNumber),careerTicks,practiceRun); }
+        try {
+            var c=career(); String id=c.soloId(runSeed);
+            c.checkpoint(id,Math.max(1,waveNumber),careerTicks,practiceRun);
+            if(practiceRun || com.mrtgames.core.coop.DeveloperAccess.enabled()) c.discardPending(id);
+            else if(waveNumber>0) {
+                var p=GamePanel.player.progress();
+                c.pending(new com.mrtgames.core.save.PilotCareer.Result(id,com.mrtgames.core.coop.BuildInfo.CHANNEL,
+                        GamePanel.getGameMode(),1,GamePanel.player.getScore(),p.kills(),p.bosses(),0,0,waveNumber,careerTicks));
+            }
+        }
         catch (java.io.IOException e) { System.err.println("Не удалось записать таймер карьеры: "+e); }
     }
     public long runSeed() { return runSeed; }
+    public void abandonCareer(long seed) {
+        if(!careerEnabled) return;
+        try { var c=career(); c.abandon(c.soloId(seed)); }
+        catch(java.io.IOException e) { System.err.println("Не удалось завершить прерванный забег: "+e); }
+    }
     private final PickupSystem pickups = new PickupSystem();
     private final EnemyFire fire = new EnemyFire();
     public EnemyFire fire() { return fire; }

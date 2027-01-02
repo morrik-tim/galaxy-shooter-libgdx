@@ -130,6 +130,7 @@ final class CoopRoom implements AutoCloseable {
     volatile Input controls = IDLE;
     volatile int slot;
     volatile String error;
+    volatile String terminalReason;
     private final Socket client;
 
     final String code;

@@ -19,6 +19,23 @@ import javax.imageio.ImageIO;
 
 /** Контрольный лист собирается тем же кодом, который подготавливает спрайты для GPU. */
 public final class AssemblyCheck {
+    private static void growth() {
+        for(GameMode mode:GameMode.values()) {
+            var ship=new ShipProgress(); ship.reset(mode);
+            double previous=ship.bodySize();
+            for(int mark=1;mark<=12;mark++) {
+                ship.earn(ship.xpToEvolution(),42+mark);
+                check(ship.bodySize()>=previous && ship.bodySize()<=Evolution.MAX_SIZE,"Предел роста корпуса");
+                check(Math.abs(ship.bodyHitbox()/ship.bodySize()-ship.evolution().hitbox()/ship.evolution().size())<1e-9,
+                        "Сохранение бонуса коллизии PHANTOM");
+                var restored=new ShipProgress(); restored.restore(mode,ship.snapshot());
+                check(restored.bodySize()==ship.bodySize() && restored.bodyHitbox()==ship.bodyHitbox(),"Размер после сохранения");
+                previous=ship.bodySize();
+                ship.evolve(ship.evolution().choices(42+mark).get(mark%3),42+mark);
+            }
+            check(ship.bodySize()==Evolution.MAX_SIZE,"Рост остановлен на максимуме");
+        }
+    }
     private static void check(boolean ok,String message) {
         if (!ok) throw new AssertionError(message);
     }
@@ -377,6 +394,7 @@ public final class AssemblyCheck {
     }
 
     public static void main(String[] args) throws Exception {
+        growth();
         trophies();
         sets();
         HullAbilityCheck.run();

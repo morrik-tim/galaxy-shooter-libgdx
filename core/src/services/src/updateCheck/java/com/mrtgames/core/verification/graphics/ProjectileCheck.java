@@ -56,6 +56,29 @@ final class ProjectileCheck {
                 color(pixels, 252, 236, 0);
                 color(pixels, 252, 36, 0xecf5ff);
             } finally { pixels.dispose(); }
+            ScreenUtils.clear(0,0,0,1);
+            for (int pilot=0;pilot<4;pilot++) for(int tier=0;tier<4;tier++)
+                for(int kind=0;kind<11;kind++)
+                    renderer.queue(35+kind*39,10+pilot*48+tier*12,0,7,kind|(tier<<4)|(pilot<<6));
+            batch.begin();
+            renderer.draw(batch,viewport,java.util.List.of(),35,35,0,0,null);
+            batch.end();
+            if(batch.renderCalls!=1) throw new AssertionError("Projectile atlas batch split");
+            var grid=Pixmap.createFromFrameBuffer(0,0,width,height);
+            try {
+                var trails=new java.util.HashSet<Integer>();
+                for(int p=0;p<4;p++) {
+                    int y=height-1-4*(45+p*48);
+                    trails.add(grid.getPixel(30*4,y));
+                    for(int kind=0;kind<11;kind++) {
+                        int x=(35+kind*39)*4;
+                        if((grid.getPixel(x,y)>>>8)==0 || (grid.getPixel(x-34,y-144)>>>8)==0)
+                            throw new AssertionError("Missing projectile or upgraded trail "+kind);
+                    }
+                }
+                if(trails.size()!=4) throw new AssertionError("Indistinguishable pilot trails");
+                com.badlogic.gdx.graphics.PixmapIO.writePNG(Gdx.files.local("projectile-grid.png"),grid,4,true);
+            } finally { grid.dispose(); }
             checkShips(batch, viewport, renderer, width, height);
         } finally {
             batch.dispose();

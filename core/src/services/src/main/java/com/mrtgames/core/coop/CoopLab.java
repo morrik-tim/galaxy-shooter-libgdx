@@ -34,6 +34,8 @@ import static com.mrtgames.core.coop.CoopBattle.*;
 public final class CoopLab {
     private String recordedCareer="";
     private long nextCareerAttempt;
+    private com.mrtgames.core.save.PilotCareer.Result pendingCareer;
+    private long careerSavedAt;
     static final Color[] COLORS={new Color(0x54defb),new Color(0xffaf42),new Color(0x79f697),new Color(0xe48cff)};
     private final int[] category=new int[4], offers=new int[3], changes=new int[9];
     private int round, waveTime, delay, runId=-1;
@@ -166,6 +168,8 @@ public final class CoopLab {
         int rows=rows(aspect);
         if (width<1120) rows=Math.max(2,rows);
         if (width<680) rows=4;
+        // Настройки паузы рисуются в координатах арены, которая может быть уже окна гостя.
+        com.mrtgames.core.ui.UiLayout.viewport(Math.min(width,Math.round(600f*w/h)),600);
         hudTop=72*rows;
         hudBottom=width<930?96:bottomHeight(rows,aspect);
         // Если арена хоста шире окна, используем свободную высоту для приборов.
@@ -181,6 +185,10 @@ public final class CoopLab {
     boolean finished() { return exit || returnLobby || room.error!=null; }
     boolean returnLobbyRequested() { return returnLobby || room.lobbyRequested; }
     void dispose() {
+        if(pendingCareer!=null) try {
+            var journal=new com.mrtgames.core.save.PilotCareer(GameSettings.pilotId());
+            journal.networkLeave(pendingCareer,room.error!=null && room.terminalReason==null && !exit && !returnLobbyRequested());
+        } catch(IOException e) { Gdx.app.error("Career","Cannot persist interrupted participation",e); }
         closeSettings();
         game.aimCursor(false);
         Sfx.stopEngine();
@@ -210,8 +218,11 @@ public final class CoopLab {
     }
 
     private boolean pauseHit(int cy) {
-        return contains((int)cursor.x,(int)cursor.y,center,cy,360,44);
+        return contains((int)cursor.x,(int)cursor.y,pauseActionsX(),cy,360,44);
     }
+    private int pauseSpread() { return width>=800?Math.min(240,width/4):0; }
+    private int pauseActionsX() { return center+pauseSpread(); }
+    private int pauseRosterX() { return center-pauseSpread(); }
 
     private void pauseInput() {
         if (pressed(Input.Keys.ESCAPE) && kickTarget>0) {
@@ -230,7 +241,7 @@ public final class CoopLab {
         if (!click) return;
         if (host && kickTarget<0) {
             for (int i=0,row=0;i<4;i++) if (hp[i]>=0 || pendingJoin[i]) {
-                if (i>0 && contains((int)cursor.x,(int)cursor.y,center,218+27*row,360,24)) {
+                if (i>0 && contains((int)cursor.x,(int)cursor.y,pauseRosterX(),218+27*row,360,24)) {
                     kickTarget=i;
                     Sfx.CLICK.play();
                     return;
@@ -591,12 +602,25 @@ public final class CoopLab {
                     var text=new com.mrtgames.core.effects.Text(px,py,b&65535,value,new Color(rgb));
                     text.submitAt(atlas,metrics,a&65535);
                 } else if (kind==17) {
-                    if (a==room.slot && phase==OVER && !value.equals(recordedCareer) && System.nanoTime()>=nextCareerAttempt) {
+                    if (a==room.slot && !value.equals(recordedCareer) && System.nanoTime()>=nextCareerAttempt) {
                         try {
                             int split=value.indexOf('|');
+                            var journal=new com.mrtgames.core.save.PilotCareer(GameSettings.pilotId());
+                            if(b==1) {
+                                journal.discardNetwork(value.substring(0,split));
+                                pendingCareer=null; recordedCareer=value;
+                                continue;
+                            }
                             var result=com.mrtgames.core.save.PilotCareer.Result.decode(value.substring(0,split),value.substring(split+1));
-                            new com.mrtgames.core.save.PilotCareer(com.mrtgames.core.screens.settings.GameSettings.pilotId()).record(result);
-                            recordedCareer=value;
+                            if(phase==OVER) {
+                                journal.record(result); pendingCareer=null; recordedCareer=value;
+                            } else {
+                                if(pendingCareer!=null && !pendingCareer.runId().equals(result.runId())) journal.networkLeave(pendingCareer,false);
+                                pendingCareer=result;
+                                if(System.nanoTime()-careerSavedAt>5_000_000_000L) {
+                                    journal.networkPending(result); careerSavedAt=System.nanoTime();
+                                }
+                            }
                         } catch (java.io.IOException unavailable) {
                             nextCareerAttempt=System.nanoTime()+5_000_000_000L;
                             Gdx.app.error("Career","Cannot save run result; will retry",unavailable);
@@ -621,7 +645,7 @@ public final class CoopLab {
                 slowAge=a&65535;
                 slowLength=b&65535;
             } else if (kind==6) {
-                game.queueShot(px,py,a,r/8.0,(b&65535)>>>12);
+                game.queueShot(px,py,a,r/8.0,((b&65535)>>>12)|(((b>>>8)&3)<<4)|(((b>>>10)&3)<<6));
             } else if (kind==8) {
                 if (shotCount==shotViews.length) shotViews=java.util.Arrays.copyOf(shotViews,2*shotCount);
                 shotViews[shotCount++]=px; shotViews[shotCount++]=py;
@@ -634,14 +658,18 @@ public final class CoopLab {
     }
 
     private boolean button(UiCanvas g,String label,int cy,boolean chosen) {
-        boolean hover=contains((int)cursor.x,(int)cursor.y,center,cy,360,44);
-        drawButton(g,label,center,cy,360,44,hover,chosen);
+        int x=phase==PAUSE && !confirmExit?pauseActionsX():center;
+        boolean hover=contains((int)cursor.x,(int)cursor.y,x,cy,360,44);
+        drawButton(g,label,x,cy,360,44,hover,chosen);
         return hover && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
     }
 
     private boolean card(UiCanvas g,int index) {
-        int value=offers[index],cy=211+78*index;
-        boolean hover=contains((int)cursor.x,(int)cursor.y,center,cy,Math.min(486,width-44),72);
+        boolean columns=width>=800;
+        int cell=columns?Math.min(300,(width-96)/3):Math.min(486,width-44);
+        int cx=columns?center+(index-1)*(cell+20):center;
+        int value=offers[index],cy=columns?289:211+78*index;
+        boolean hover=contains((int)cursor.x,(int)cursor.y,cx,cy,cell,columns?172:72);
         boolean chosen=selection==index+1;
         String title,detail,stats;
         if (category[room.slot]==2) {
@@ -662,10 +690,10 @@ public final class CoopLab {
             stats=String.format(java.util.Locale.ROOT,tr("dmg_d_pp_load_1f_kg_thrust_1f_pp"),
                     changes[n],changes[n+1]/10.0,changes[n+2]/10.0);
         }
-        drawButton(g,"",center,cy,Math.min(486,width-44),72,hover,chosen);
-        drawFitted(g,(index+1)+"   "+title,center,cy-11,BUTTON_FONT,chosen?Color.BLACK:TEXT,Math.min(464,width-66));
-        drawFitted(g,detail,center,cy+8,LABEL_FONT,chosen?Color.BLACK:CYAN,Math.min(464,width-66));
-        drawFitted(g,stats,center,cy+26,LABEL_FONT,chosen?Color.BLACK:MUTED,Math.min(464,width-66));
+        drawButton(g,"",cx,cy,cell,columns?172:72,hover,chosen);
+        drawFitted(g,(index+1)+"   "+title,cx,cy-(columns?31:11),BUTTON_FONT,chosen?Color.BLACK:TEXT,cell-22);
+        drawFitted(g,detail,cx,cy+8,LABEL_FONT,chosen?Color.BLACK:CYAN,cell-22);
+        drawFitted(g,stats,cx,cy+(columns?46:26),LABEL_FONT,chosen?Color.BLACK:MUTED,cell-22);
         return hover && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
     }
 
@@ -731,7 +759,7 @@ public final class CoopLab {
         if (confirmExit) {
             g.translate(0,top-56);
             drawPanel(g,center,370,Math.min(470,width-10),270);
-            drawTitle(g,tr("coop.leaveQuestion"),center,270,CYAN);
+            drawFitted(g,tr("coop.leaveQuestion"),center,270,VALUE_FONT,CYAN,Math.min(420,width-36));
             drawFitted(g,tr("coop.leaveDescription"),center,310,BUTTON_FONT,TEXT,Math.min(420,width-36));
             button(g,tr("coop.leaveConfirm"),350,false);
             button(g,tr("coop.leaveCancel"),405,true);
@@ -763,25 +791,25 @@ public final class CoopLab {
                 GameSettings.drawPaused(g);
                 return;
             }
-            drawPanel(g,center,349,Math.min(446,width-10),418);
-            drawTitle(g,tr("paused"),center,185,CYAN);
+            drawPanel(g,center,356,pauseSpread()>0?Math.min(1100,width-32):Math.min(446,width-16),560);
+            drawTitle(g,tr("paused"),center,145,CYAN);
             int row=0;
             for (int i=0;i<4;i++) if (hp[i]>=0 || pendingJoin[i]) {
                 String state=tr(pendingJoin[i]?"coop.pendingJoin":hp[i]==0?"coop.watch":votes[i]==1?"coop.ready":"pause.notReady");
                 String selected=kickTarget==i?"   ·   "+tr("coop.selected"):"";
-                drawFitted(g,room.names[i]+"   ·   "+state+selected,center,218+27*row++,BUTTON_FONT,COLORS[i],Math.min(400,width-36));
+                drawFitted(g,room.names[i]+"   ·   "+state+selected,pauseRosterX(),218+27*row++,BUTTON_FONT,COLORS[i],Math.min(360,width-36));
             }
             if (hp[room.slot]>0)
                 button(g,tr(ready==1?"pause.cancelReady":"coop.ready"),349,ready==0);
-            else drawCenteredText(g,tr("coop.watch"),center,355,BUTTON_FONT,MUTED);
+            else drawCenteredText(g,tr("coop.watch"),pauseActionsX(),355,BUTTON_FONT,MUTED);
             button(g,tr("settings"),403,false);
             if (host) button(g,tr("restart_run"),457,false);
             if (host) button(g,tr(kickTarget>0?(pendingJoin[kickTarget]?"coop.acceptJoin":"coop.kick"):"coop.returnLobby"),511,false);
             button(g,tr(host && kickTarget>0?(pendingJoin[kickTarget]?"coop.rejectJoin":"coop.kickBlock"):"main_menu"),host?565:457,false);
             return;
         }
-        drawPanel(g,center,358,Math.min(540,width-10),568);
-        drawTitle(g,tr(phase==OVER?"game_over":category[room.slot]==2?"ship_evolution":"choose_part"),center,128,CYAN);
+        drawPanel(g,center,358,phase==LEVEL && width>=800?Math.min(1000,width-32):Math.min(540,width-10),568);
+        drawFitted(g,tr(phase==OVER?"game_over":category[room.slot]==2?"ship_evolution":"choose_part"),center,128,VALUE_FONT,CYAN,Math.min(490,width-36));
         drawFitted(g,tr("wave")+" "+wave+"    "+tr("score")+" "+score,center,165,BUTTON_FONT,GOLD,Math.min(450,width-50));
         if (phase==LEVEL && hp[room.slot]>0 && category[room.slot]!=0) {
             for (int i=1;i<=3;i++)

@@ -11,6 +11,7 @@ import com.mrtgames.core.ui.UiCanvas;
 import com.mrtgames.core.entities.player.progression.MissileSpec;
 import com.mrtgames.core.ui.UiTheme;
 import com.mrtgames.core.ui.UiLayout;
+import com.mrtgames.core.ui.ChoiceLayout;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.List;
@@ -95,19 +96,20 @@ public final class PartsMenu {
 
     public boolean update() {
         int x = GamePanel.mouseX, y = GamePanel.mouseY;
-        for (int i = 0; i < 3; i++) if (UiTheme.contains(x, y, 200, CARD_ROWS[i], 340, 112)) select(i);
+        for (int i = 0; i < 3; i++) if (UiTheme.contains(x, y, ChoiceLayout.x(i), ChoiceLayout.y(CARD_ROWS[i]), ChoiceLayout.width(340), UiLayout.wide()?220:112)) select(i);
         return UiTheme.contains(x, y, 200, 525, 285, 42);
     }
 
     public void draw(UiCanvas g) {
         var player = GamePanel.player;
-        UiTheme.drawPanel(g, 200, 300, 372, 560);
+        UiTheme.drawPanel(g, 200, 300, ChoiceLayout.panelWidth(372), 560);
         UiTheme.drawTitle(g, elite ? tr("boss_reward") : tr("choose_part"), 200, 72, UiTheme.CYAN);
         for (int i = 0; i < 3; i++) {
             var part = options.get(i);
             var next = designs[i];
-            int y = CARD_ROWS[i];
-            UiTheme.drawButton(g, (i+1) + "   " + next.at(part.slot).label(), 200, y-31, 316, 34, i==selected, i==selected);
+            int y = ChoiceLayout.y(CARD_ROWS[i]), x=ChoiceLayout.x(i), width=ChoiceLayout.width(340);
+            if(UiLayout.wide()) UiTheme.drawPanel(g,x,y,width,220);
+            UiTheme.drawButton(g, (i+1) + "   " + next.at(part.slot).label(), x, y-31, width-24, 34, i==selected, i==selected);
             boolean pod = part.slot == Loadout.Slot.LEFT_SIDE || part.slot == Loadout.Slot.RIGHT_SIDE;
             String detail = pod ? tr("mk_iii") + " " + Lang.name(MissileSpec.head(part)) : next.count(part.set) + " " + tr("pcs");
             if (part.slot == Loadout.Slot.LEFT_WING || part.slot == Loadout.Slot.RIGHT_WING) {
@@ -117,16 +119,16 @@ public final class PartsMenu {
             }
             if (part == Part.IMPULSE || part == Part.CORROSIVE) detail += " / " + tr("ammo." + part.name());
             UiTheme.drawFitted(g, (part.trophy() ? tr("bossart.trophy") + " / " : "") + Lang.name(part.rarity) + " / " + Lang.name(part.set) + " / " + detail,
-                    200, y+5, UiTheme.LABEL_FONT, COLORS[part.rarity.ordinal()], 330);
+                    x, y+5, UiTheme.LABEL_FONT, COLORS[part.rarity.ordinal()], width-16);
             var current = player.progress().loadout().at(part.slot);
             String change = current.part() == part ? (current.integrity() < 2 ? tr("repair_upgrade") : tr("upgrade"))
                     : tr("replaces") + " " + current.label();
-            UiTheme.drawCenteredText(g, change + "   /   " + tr("slot." + part.slot.name()),
-                    200, y+25, UiTheme.LABEL_FONT, UiTheme.MUTED);
-            UiTheme.drawCenteredText(g, String.format(Locale.ROOT, tr("dmg_d_pp_load_1f_kg_thrust_1f_pp"),
+            UiTheme.drawFitted(g, change + "   /   " + tr("slot." + part.slot.name()),
+                    x, y+25, UiTheme.LABEL_FONT, UiTheme.MUTED,width-16);
+            UiTheme.drawFitted(g, String.format(Locale.ROOT, tr("dmg_d_pp_load_1f_kg_thrust_1f_pp"),
                     player.damagePercent(next) - player.damagePercent(), player.payloadKg(next) - player.payloadKg(),
                     100 * (player.thrustFactor(next) - player.thrustFactor())),
-                    200, y+46, UiTheme.LABEL_FONT, UiTheme.TEXT);
+                    x, y+46, UiTheme.LABEL_FONT, UiTheme.TEXT,width-16);
         }
         var gear = player.progress().loadout();
         var pick = options.get(selected);
@@ -134,10 +136,10 @@ public final class PartsMenu {
         var next = choice();
         String gain = Lang.name(pick.set) + "   /   " + (next.tier(pick.set) == 0 ? tr("1_more_to_activate") :
                 Loadout.effect(pick.set, next.tier(pick.set)));
-        UiTheme.drawCenteredText(g, gain, 200, 470, UiTheme.LABEL_FONT, UiTheme.GOLD);
+        UiTheme.drawFitted(g, gain, 200, 470, UiTheme.LABEL_FONT, UiTheme.GOLD,350);
         if (previous != pick.set && gear.tier(previous) > next.tier(previous)) {
-            UiTheme.drawCenteredText(g, Lang.name(previous) + "   " + Loadout.effect(previous, gear.tier(previous)) +
-                    "  >  " + Loadout.effect(previous, next.tier(previous)), 200, 490, UiTheme.LABEL_FONT, UiTheme.DANGER);
+            UiTheme.drawFitted(g, Lang.name(previous) + "   " + Loadout.effect(previous, gear.tier(previous)) +
+                    "  >  " + Loadout.effect(previous, next.tier(previous)), 200, 490, UiTheme.LABEL_FONT, UiTheme.DANGER,350);
         } else {
             UiTheme.drawCenteredText(g, String.format(Locale.ROOT, tr("result_d_dmg_1f_kg_1f_thrust"),
                     player.damagePercent(next), player.payloadKg(next), 100 * player.thrustFactor(next)),

@@ -36,7 +36,8 @@ final class CoopDirectory {
         show("home");
     }
 
-    CoopDirectory() { CoopRoom.start(this::run); }
+    CoopDirectory() { this(true); }
+    CoopDirectory(boolean connect) { if(connect) CoopRoom.start(this::run); }
 
     void show(String next) {
         name=GameSettings.pilotName();
